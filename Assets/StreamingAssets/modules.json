@@ -1,0 +1,36 @@
+{
+  "modules": [
+    {
+      "id": 1,
+      "title": "Introduction to Networking",
+      "description": "Learn the fundamental concepts of computer networking, including how data travels across networks and the basic components involved.",
+      "category": "Fundamentals",
+      "duration": "15 min",
+      "type": "Lesson"
+    },
+    {
+      "id": 2,
+      "title": "Networking: The Invisible Fabric",
+      "description": "Explore the core concepts, structures, and technologies that connect the modern world — from early computing to cloud and SDN.",
+      "category": "Fundamentals",
+      "duration": "20 min",
+      "type": "Lesson"
+    },
+    {
+      "id": 3,
+      "title": "OSI Model Deep Dive",
+      "description": "Explore all seven layers of the OSI model and understand how each layer contributes to network communication.",
+      "category": "Fundamentals",
+      "duration": "20 min",
+      "type": "Lesson"
+    },
+    {
+      "id": 4,
+      "title": "Star Topology",
+      "description": "Understand how star topology works, its main components, advantages, disadvantages, and real-world applications in modern networks.",
+      "category": "Topology",
+      "duration": "25 min",
+      "type": "Lesson"
+    }
+  ]
+}

@@ -1,0 +1,938 @@
+{
+  "modules": [
+    {
+      "id": 1,
+      "sections": [
+        {
+          "id": 1,
+          "title": "Module Overview",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Basic Network Connection"
+            },
+            {
+              "type": "paragraph",
+              "text": "Level: 1  |  Topic: Basic Network Setup, IP Addressing, and Connectivity Testing  |  Estimated Duration: 10-15 minutes"
+            },
+            {
+              "type": "heading",
+              "text": "Learning Objectives"
+            },
+            {
+              "type": "paragraph",
+              "text": "After completing this module, you should be able to:"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Identify the basic roles of a PC, Router, and Internet/Cloud.",
+                "Connect network devices using Ethernet cables.",
+                "Identify when a Straight-Through cable is appropriate.",
+                "Configure a basic IP address, subnet mask, and default gateway.",
+                "Test basic network connectivity using Ping."
+              ]
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Introduction",
+          "content": [
+            {
+              "type": "heading",
+              "text": "What You Will Build"
+            },
+            {
+              "type": "paragraph",
+              "text": "A computer network allows devices to communicate and exchange data. In a basic network, a router connects a local device such as a PC to another network or the Internet."
+            },
+            {
+              "type": "paragraph",
+              "text": "In this activity, you will build a simple network consisting of:"
+            },
+            {
+              "type": "diagram",
+              "diagram": "  [Internet]\n      |\n   Router\n      |\n     PC"
+            },
+            {
+              "type": "tip",
+              "text": "Your goal is to correctly connect and configure the devices, then verify that they can communicate."
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Know Your Devices",
+          "content": [
+            {
+              "type": "heading",
+              "text": "PC"
+            },
+            {
+              "type": "paragraph",
+              "text": "A PC is an end device that sends and receives data through the network."
+            },
+            {
+              "type": "heading",
+              "text": "Router"
+            },
+            {
+              "type": "paragraph",
+              "text": "A router connects different networks and directs data between them. For this activity, the router will serve as the PC's default gateway."
+            },
+            {
+              "type": "heading",
+              "text": "Internet / Cloud"
+            },
+            {
+              "type": "paragraph",
+              "text": "The Internet/Cloud represents an external network beyond the local network."
+            },
+            {
+              "type": "heading",
+              "text": "Cable Connection"
+            },
+            {
+              "type": "paragraph",
+              "text": "For this activity, use a Straight-Through Ethernet Cable to create:"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Internet to Router",
+                "Router to PC"
+              ]
+            },
+            {
+              "type": "callout",
+              "variant": "warning",
+              "text": "Correct device connections are required before testing the network. The system will validate whether the correct cable and ports are used."
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "IP Addressing",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Device Configuration"
+            },
+            {
+              "type": "paragraph",
+              "text": "Every device participating in an IP network needs an appropriate IP configuration. For this activity, use the following:"
+            },
+            {
+              "type": "heading",
+              "text": "Router Settings"
+            },
+            {
+              "type": "diagram",
+              "diagram": "  IP Address  : 192.168.0.1\n  Subnet Mask : 255.255.255.0"
+            },
+            {
+              "type": "heading",
+              "text": "PC Settings"
+            },
+            {
+              "type": "diagram",
+              "diagram": "  IP Address      : 192.168.0.2\n  Subnet Mask     : 255.255.255.0\n  Default Gateway : 192.168.0.1"
+            },
+            {
+              "type": "callout",
+              "variant": "info",
+              "text": "The PC uses the router as its default gateway when it needs to communicate beyond its local network. That is why the gateway is 192.168.0.1."
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Activity: Build the Network",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Tasks"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Task 1 — Place the Internet/Cloud on the detected surface.",
+                "Task 2 — Place the Router near the Internet.",
+                "Task 3 — Place the PC near the Router.",
+                "Task 4 — Connect the Internet to the Router using a Straight-Through Ethernet Cable.",
+                "Task 5 — Connect the Router to the PC using a Straight-Through Ethernet Cable."
+              ]
+            },
+            {
+              "type": "heading",
+              "text": "Configure the Router"
+            },
+            {
+              "type": "paragraph",
+              "text": "Open the Router configuration panel and enter:"
+            },
+            {
+              "type": "diagram",
+              "diagram": "  IP Address  : 192.168.0.1\n  Subnet Mask : 255.255.255.0\n\n  Then save the configuration."
+            },
+            {
+              "type": "callout",
+              "variant": "success",
+              "text": "Checkpoint: The system verifies correct IP address, correct subnet mask, and configuration saved."
+            },
+            {
+              "type": "heading",
+              "text": "Configure the PC"
+            },
+            {
+              "type": "paragraph",
+              "text": "Open the PC configuration panel and enter:"
+            },
+            {
+              "type": "diagram",
+              "diagram": "  IP Address      : 192.168.0.2\n  Subnet Mask     : 255.255.255.0\n  Default Gateway : 192.168.0.1\n\n  Then save the configuration."
+            },
+            {
+              "type": "callout",
+              "variant": "success",
+              "text": "Checkpoint: The system verifies correct PC network settings."
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Test Connectivity",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Using Ping"
+            },
+            {
+              "type": "paragraph",
+              "text": "Now test whether the PC can reach the Router. Open the PC's simulated command interface and enter:"
+            },
+            {
+              "type": "diagram",
+              "diagram": "  ping 192.168.0.1"
+            },
+            {
+              "type": "heading",
+              "text": "Successful Result"
+            },
+            {
+              "type": "diagram",
+              "diagram": "  Reply from 192.168.0.1\n  Reply from 192.168.0.1\n  Reply from 192.168.0.1\n\n  Ping successful! The PC can communicate with the Router."
+            },
+            {
+              "type": "callout",
+              "variant": "warning",
+              "text": "If ping fails: Check the cable connection and IP configuration."
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "title": "Module Completion",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Module 1 Complete!"
+            },
+            {
+              "type": "paragraph",
+              "text": "You successfully built a basic network, configured IP addressing, and tested connectivity using Ping."
+            },
+            {
+              "type": "heading",
+              "text": "Key Takeaways"
+            },
+            {
+              "type": "tip",
+              "text": "Remember: Connect, then Configure, then Test."
+            },
+            {
+              "type": "diagram",
+              "diagram": "  Connect devices\n        |\n  Configure IP addresses\n        |\n  Set the gateway\n        |\n  Test with Ping"
+            },
+            {
+              "type": "callout",
+              "variant": "success",
+              "text": "You have completed Module 1: Basic Network Connection. You are ready for Module 2."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "sections": [
+        {
+          "id": 1,
+          "title": "From Silos to Systems",
+          "content": [
+            {
+              "type": "heading",
+              "text": "The Evolution of Networking"
+            },
+            {
+              "type": "paragraph",
+              "text": "Every digital interaction — from a simple email to a global video call — depends on the invisible architecture of networks."
+            },
+            {
+              "type": "heading",
+              "text": "The Old Way"
+            },
+            {
+              "type": "paragraph",
+              "text": "Early computing relied on time-sharing — multiple users accessing one central machine with no connectivity between systems."
+            },
+            {
+              "type": "heading",
+              "text": "The Shift"
+            },
+            {
+              "type": "paragraph",
+              "text": "Connecting standalone systems unlocked the ability to share data, hardware, and internet access across entire organizations."
+            },
+            {
+              "type": "callout",
+              "variant": "info",
+              "text": "Networking is fundamentally about communication and resource sharing — the backbone of every modern business and institution."
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Building Blocks of Connectivity",
+          "content": [
+            {
+              "type": "heading",
+              "text": "What Makes a Network"
+            },
+            {
+              "type": "paragraph",
+              "text": "A network is a collection of devices connected by transmission media — fiber, copper, or wireless signals — enabling data to flow between endpoints."
+            },
+            {
+              "type": "heading",
+              "text": "Core Hardware Components"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "NIC (Network Interface Card) — the physical bridge between a device and the network.",
+                "Hubs and Switches — manage local data flow, directing traffic to the correct destination port.",
+                "Routers — determine the best path for data across interconnected networks."
+              ]
+            },
+            {
+              "type": "tip",
+              "text": "Switches are smarter than hubs — they send data only to the intended destination port rather than broadcasting to all ports."
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Peer-to-Peer vs Client-Server",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Choosing the Right Model"
+            },
+            {
+              "type": "paragraph",
+              "text": "The choice between Peer-to-Peer and Client-Server depends on scale, security requirements, and administrative needs."
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Peer-to-Peer — best for small teams; simple, low-cost, decentralized. Each device can act as both client and server.",
+                "Client-Server — essential for enterprises; centralized security, authentication, and management at scale."
+              ]
+            },
+            {
+              "type": "callout",
+              "variant": "info",
+              "text": "Centralized administration in Client-Server environments enables efficient tracking, diagnostics, and IT support at scale."
+            },
+            {
+              "type": "diagram",
+              "diagram": "  Peer-to-Peer:\n  PC1 <--> PC2 <--> PC3\n\n  Client-Server:\n  PC1 --|                |--> PC1\n  PC2 --|--> Server --> |--> PC2\n  PC3 --|                |--> PC3"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Geography of Networks",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Network Types by Scale"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "LAN (Local Area Network) — confined to a single office, building, or campus. High speed, low latency.",
+                "MAN (Metropolitan Area Network) — interconnects resources across a city or region, bridging multiple LANs.",
+                "WAN (Wide Area Network) — the global backbone connecting geographically distinct LANs and MANs across continents."
+              ]
+            },
+            {
+              "type": "callout",
+              "variant": "info",
+              "text": "The Internet is the largest WAN in existence — a global network of interconnected networks."
+            },
+            {
+              "type": "diagram",
+              "diagram": "  LAN  <-->  MAN  <-->  WAN\n (building)  (city)  (global)"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Protocols and Communication",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Protocols: The Rulebooks of Networking"
+            },
+            {
+              "type": "paragraph",
+              "text": "Protocols govern how information is formatted, addressed, transmitted, and received across a network. Without agreed-upon rules, devices cannot communicate."
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "TCP/IP — the foundational protocol suite powering the modern Internet.",
+                "IP Address — a unique identifier assigned to every device on a network.",
+                "DNS — translates human-readable domain names into IP addresses for routing."
+              ]
+            },
+            {
+              "type": "heading",
+              "text": "Circuit vs Packet Switching"
+            },
+            {
+              "type": "paragraph",
+              "text": "Modern networks rely on packet switching — data is broken into small fragments, each routed independently across shared paths."
+            },
+            {
+              "type": "diagram",
+              "diagram": "  Circuit Switching:\n  Dedicated channel reserved end-to-end\n  (consistent, low jitter)\n\n  Packet Switching:\n  Data split into packets, each routed\n  independently (efficient, shared paths)"
+            },
+            {
+              "type": "callout",
+              "variant": "info",
+              "text": "The Internet operates as a network of networks, interconnected via ISPs using packet switching."
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "The Internet Revolution",
+          "content": [
+            {
+              "type": "heading",
+              "text": "How the Internet Evolved"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "1960s — Early packet-switching principles laid the theoretical groundwork for connected networks.",
+                "1980s-90s — TCP/IP became the universal standard; the Internet opened to commercial and public use.",
+                "2000s — ISPs interconnected globally; BGP routing protocols managed complex multi-provider data paths.",
+                "Today — Modern networks balance speed, performance, and reliability while managing scarce IP address resources."
+              ]
+            },
+            {
+              "type": "callout",
+              "variant": "info",
+              "text": "IPv4 is running out of addresses. IPv6 with 128-bit addressing was introduced to solve this — providing trillions of unique addresses."
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "title": "Security and the Future",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Securing the Digital Edge"
+            },
+            {
+              "type": "paragraph",
+              "text": "Networks are under constant attack. Security must be built into the architecture — not added as an afterthought."
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Firewalls — act as sentinels on the network path, filtering unauthorized traffic before it reaches internal systems.",
+                "IPS (Intrusion Prevention Systems) — actively monitor and block threats in real time.",
+                "Data Security — critical for protecting mission-critical applications and sensitive organizational data."
+              ]
+            },
+            {
+              "type": "heading",
+              "text": "The Future of the Connected World"
+            },
+            {
+              "type": "paragraph",
+              "text": "Networks have evolved from a luxury into a required utility — as essential as electricity or water for global business and society."
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Cloud Integration — seamless hybrid and multi-cloud architectures reshaping how organizations deploy infrastructure.",
+                "Software-Defined Networking (SDN) — decouples control from hardware, enabling programmable and scalable network management."
+              ]
+            },
+            {
+              "type": "callout",
+              "variant": "success",
+              "text": "You have completed Networking: The Invisible Fabric. Network professionals build the systems that connect billions of people worldwide."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "sections": [
+        {
+          "id": 1,
+          "title": "Why the OSI Model?",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Purpose"
+            },
+            {
+              "type": "paragraph",
+              "text": "The OSI (Open Systems Interconnection) model is a conceptual framework that standardizes network communication into seven distinct layers. It was developed by ISO to allow different systems and vendors to interoperate."
+            },
+            {
+              "type": "callout",
+              "variant": "info",
+              "text": "The OSI model does not describe a physical implementation — it is a reference model used for understanding and troubleshooting."
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Layers 1-3: Lower Layers",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Physical, Data Link, Network"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Layer 1 — Physical: raw bit transmission over cables, fiber, or radio; defines voltage levels, pin layouts, cable specs.",
+                "Layer 2 — Data Link: frames data for transmission, handles MAC addresses and error detection (Ethernet, Wi-Fi).",
+                "Layer 3 — Network: logical addressing and routing using IP addresses; routers operate here."
+              ]
+            },
+            {
+              "type": "tip",
+              "text": "A switch operates at Layer 2 using MAC addresses. A router operates at Layer 3 using IP addresses."
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Layers 4-5: Middle Layers",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Transport and Session"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Layer 4 — Transport: end-to-end communication, segmentation, flow control, and error recovery; TCP and UDP live here.",
+                "Layer 5 — Session: establishes, maintains, and terminates sessions between applications; handles authentication and reconnection."
+              ]
+            },
+            {
+              "type": "callout",
+              "variant": "info",
+              "text": "TCP at Layer 4 guarantees delivery. UDP does not — it trades reliability for speed."
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Layers 6-7: Upper Layers",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Presentation and Application"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Layer 6 — Presentation: data translation, encryption, and compression; converts data to a format the application can use.",
+                "Layer 7 — Application: the layer end users interact with; HTTP, FTP, SMTP, DNS all operate here."
+              ]
+            },
+            {
+              "type": "callout",
+              "variant": "warning",
+              "text": "When developers say application layer protocol they mean Layer 7, not the application itself."
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Data Encapsulation",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Headers Added at Each Layer"
+            },
+            {
+              "type": "paragraph",
+              "text": "As data travels down the OSI stack from the sender, each layer adds its own header. This process is called encapsulation. At the receiver, each layer strips its header as data travels back up."
+            },
+            {
+              "type": "diagram",
+              "diagram": "  Application  -->  [Data]\n  Transport    -->  [TCP Header][Data]\n  Network      -->  [IP Header][TCP Header][Data]\n  Data Link    -->  [ETH Header][IP][TCP][Data][ETH Trailer]\n  Physical     -->  bits on the wire"
+            },
+            {
+              "type": "tip",
+              "text": "Names change per layer: data -> segment (L4) -> packet (L3) -> frame (L2) -> bits (L1)."
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Troubleshooting with OSI",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Bottom-Up Approach"
+            },
+            {
+              "type": "paragraph",
+              "text": "When troubleshooting, always start at Layer 1 and work upward. This avoids chasing application bugs when the cable is simply unplugged."
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Layer 1: Is the cable plugged in? Are link lights on?",
+                "Layer 2: Is the MAC address resolving? Any duplex mismatch?",
+                "Layer 3: Is the IP address correct? Can you ping the gateway?",
+                "Layer 4: Is the correct port open? Any firewall blocking TCP/UDP?",
+                "Layer 7: Is the application configured correctly?"
+              ]
+            },
+            {
+              "type": "callout",
+              "variant": "success",
+              "text": "You have completed OSI Model Deep Dive. You are ready for Star Topology."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "sections": [
+        {
+          "id": 1,
+          "title": "Introduction",
+          "content": [
+            {
+              "type": "heading",
+              "text": "What Is Star Topology?"
+            },
+            {
+              "type": "paragraph",
+              "text": "A star topology is one of the most commonly used network topologies in modern computer networks. Every device in the network is connected to a central networking device, such as a switch, hub, or wireless access point."
+            },
+            {
+              "type": "paragraph",
+              "text": "The central device acts as the main connection point. Instead of computers connecting directly to one another, each computer sends and receives data through the central device."
+            },
+            {
+              "type": "diagram",
+              "diagram": "        PC 1\n          |\nPC 2 --- SWITCH --- PC 3\n          |\n        PC 4\n          |\n        Printer"
+            },
+            {
+              "type": "tip",
+              "text": "The name comes from its appearance: the central device is in the middle with devices extending outward like the points of a star."
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Main Components",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Switch"
+            },
+            {
+              "type": "paragraph",
+              "text": "A switch is the most commonly used central device in a modern star network. It receives data from one device and forwards it only to the appropriate destination device."
+            },
+            {
+              "type": "diagram",
+              "diagram": "  PC 1 -> Switch -> PC 3"
+            },
+            {
+              "type": "heading",
+              "text": "Hub"
+            },
+            {
+              "type": "paragraph",
+              "text": "A hub can also serve as the central device, but it is less efficient. A hub sends incoming data to all connected devices. Switches are preferred in modern networks."
+            },
+            {
+              "type": "heading",
+              "text": "Other Devices"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Computers (PCs) — end devices that connect to the switch via cable or wireless.",
+                "Server — provides shared files, accounts, applications, and network resources.",
+                "Printer — a network printer connected to the switch can be shared by all computers.",
+                "Ethernet cables — Cat5e, Cat6, or Cat6a cables are commonly used for wired connections."
+              ]
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "How It Works",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Data Flow"
+            },
+            {
+              "type": "paragraph",
+              "text": "Suppose a computer laboratory has four computers connected to one switch. If PC 1 wants to send data to PC 3, the communication follows this path:"
+            },
+            {
+              "type": "diagram",
+              "diagram": "  PC 1 -> Switch -> PC 3\n\n  PC 2 -> Switch -> Server"
+            },
+            {
+              "type": "paragraph",
+              "text": "The central switch manages all communication within the network. Each device sends its data to the switch, which then forwards it to the correct destination."
+            },
+            {
+              "type": "heading",
+              "text": "Why the Switch Is Important"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Connects multiple network devices.",
+                "Receives data from connected devices.",
+                "Determines where data should be forwarded.",
+                "Allows devices to communicate with one another.",
+                "Reduces unnecessary network traffic compared with a hub."
+              ]
+            },
+            {
+              "type": "callout",
+              "variant": "info",
+              "text": "PC 1 does not need a direct cable to PC 4. The switch provides the connection between them."
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Physical vs Logical",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Physical Star"
+            },
+            {
+              "type": "paragraph",
+              "text": "A physical star topology means that the actual cables from the network devices connect to a central device. Every device physically connects to the central switch."
+            },
+            {
+              "type": "diagram",
+              "diagram": "     PC\n      |\nPC - Switch - PC\n      |\n   Server"
+            },
+            {
+              "type": "heading",
+              "text": "Logical Star"
+            },
+            {
+              "type": "paragraph",
+              "text": "The logical structure describes how data moves through the network. In a typical switched Ethernet network, devices communicate through the central switch even if the communication appears direct from the user's perspective."
+            },
+            {
+              "type": "tip",
+              "text": "Physical topology = how cables are laid. Logical topology = how data actually flows."
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Advantages",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Why Star Topology Is Popular"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Easy to Install — every device has a dedicated connection to the central device.",
+                "Easy to Manage — administrators monitor and manage devices through the central switch.",
+                "Easy to Troubleshoot — a problem is isolated to one device and its cable or port.",
+                "Single cable failure affects only one device — other devices continue communicating.",
+                "Easy to Add Devices — connect to an available port on the switch without redesigning the network.",
+                "Better Performance — switches intelligently forward traffic to the appropriate destination."
+              ]
+            },
+            {
+              "type": "diagram",
+              "diagram": "  PC 1 -- Working\n  PC 2 -- Working\n  PC 3 -- Problem  (isolated fault)\n  PC 4 -- Working"
+            },
+            {
+              "type": "callout",
+              "variant": "success",
+              "text": "A single cable failure only disconnects that one device. The rest of the network keeps running normally."
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Disadvantages",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Limitations of Star Topology"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Central device failure — if the switch fails, all connected devices lose connectivity.",
+                "Requires more cable — each device needs its own connection to the switch.",
+                "Higher cost — a central networking device and individual cables cost more than a bus topology.",
+                "Limited by switch ports — more devices require an additional switch."
+              ]
+            },
+            {
+              "type": "diagram",
+              "diagram": "  PC 1\n    |\nPC 2 -- X -- PC 3   (X = failed switch)\n    |\n  PC 4"
+            },
+            {
+              "type": "callout",
+              "variant": "warning",
+              "text": "The switch is the single most critical component. If it fails, the entire network segment goes down."
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "title": "Star vs Bus and Real-World Use",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Star vs Bus Topology"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Central device: Star requires one; Bus does not.",
+                "Cabling: Star uses individual cables; Bus uses one shared backbone cable.",
+                "Troubleshooting: Star is easier; Bus is more difficult.",
+                "Scalability: Star is easier to expand; Bus is more limited.",
+                "Single device failure: Star isolates it; Bus can affect the whole network.",
+                "Modern usage: Star is very common; Bus is largely obsolete."
+              ]
+            },
+            {
+              "type": "heading",
+              "text": "Real-World Example: Computer Laboratory"
+            },
+            {
+              "type": "paragraph",
+              "text": "A school lab with 10 student PCs, 1 teacher PC, 1 server, 1 printer, and 1 switch uses star topology. All communication passes through the switch:"
+            },
+            {
+              "type": "diagram",
+              "diagram": "  Student PC -> Switch -> Server\n  Student PC -> Switch -> Printer\n  Teacher PC -> Switch -> Server"
+            },
+            {
+              "type": "heading",
+              "text": "Common Applications"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "School computer laboratories",
+                "Office and business networks",
+                "Home Ethernet networks",
+                "Internet cafes, banks, hospitals, libraries",
+                "Government offices and small-to-medium organizations"
+              ]
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "title": "Fault Scenarios and Summary",
+          "content": [
+            {
+              "type": "heading",
+              "text": "When a Cable Fails"
+            },
+            {
+              "type": "paragraph",
+              "text": "If the cable between PC 2 and the switch is disconnected, PC 2 loses its connection. PC 1, PC 3, and the server continue communicating normally because they have their own connections."
+            },
+            {
+              "type": "diagram",
+              "diagram": "  PC 1 ────────┐\n  PC 2 ──── X  ├── Switch\n  PC 3 ────────┘"
+            },
+            {
+              "type": "heading",
+              "text": "When the Switch Fails"
+            },
+            {
+              "type": "paragraph",
+              "text": "If the switch stops working, all connected devices lose network communication. This is the biggest risk in a star topology."
+            },
+            {
+              "type": "callout",
+              "variant": "warning",
+              "text": "Individual connection failures are isolated. Central device failure affects the entire network."
+            },
+            {
+              "type": "heading",
+              "text": "Summary"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Every device has its own dedicated connection to the central switch.",
+                "The central switch manages all communication between devices.",
+                "A single cable failure affects only the one connected device.",
+                "Adding a new device is easy — just use an available switch port.",
+                "The central device is the critical point of failure.",
+                "Star topology is widely used in schools, offices, and modern networks."
+              ]
+            },
+            {
+              "type": "callout",
+              "variant": "success",
+              "text": "Key concept: Device -> Central Switch -> Destination Device. You have completed the Star Topology module."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

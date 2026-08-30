@@ -1,0 +1,1192 @@
+using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using System.Collections.Generic;
+using UnityEngine.XR.ARFoundation;
+
+/// <summary>
+/// Level 2: Basic LAN Configuration
+/// Tasks: Place Router, Place PC1, Place PC2, Connect cables, Configure IPs, Ping test
+/// </summary>
+public class Level2Manager : MonoBehaviour
+{
+    public enum TaskType
+    {
+        PlaceRouter = 1,
+        PlacePC1 = 2,
+        PlacePC2 = 3,
+        ConnectPC1 = 4,
+        ConnectPC2 = 5,
+        ConfigureIPs = 6,
+        PingTest = 7
+    }
+
+    [SerializeField] private TextMeshProUGUI taskText;
+    [SerializeField] private TextMeshProUGUI progressText;
+    [SerializeField] private TextMeshProUGUI checklistText;
+    
+    [SerializeField] private Button routerButton;
+    [SerializeField] private Button pcButton;  // Single PC button for both PC1 and PC2
+    [SerializeField] private Button stCableButton;
+    [SerializeField] private Button coCableButton;        // CO_Cable button for Level 2
+    [SerializeField] private Button configureButton;      // Button to open PC configuration
+    [SerializeField] private Button evaluationButton;     // Button to redirect to Evaluation scene
+    [SerializeField] private Button backButton;           // Button to return to Task Selection scene
+    
+    [SerializeField] private GameObject levelCanvas;      // The Level 2 gameplay canvas to activate
+    
+    [SerializeField] private GameObject routerPrefab;
+    [SerializeField] private GameObject pcPrefab;
+    [SerializeField] private PCConfigurationLevel2 pcConfigurationPanel;  // Reference to PC Configuration UI
+
+    // Visual indicators for cable selection
+    [SerializeField] private GameObject cableBgPanel;     // The Cable_Bg panel that contains buttons
+    [SerializeField] private GameObject stCableIndicator;  // Child object with blue circle for ST_Cable
+    [SerializeField] private GameObject coCableIndicator;  // Child object for CO_Cable
+
+    private ARInteractionHandler arInteractionHandler;
+    private CableManager cableManager;
+    private TaskType currentTask = TaskType.PlaceRouter;
+    private bool[] completedTasks = new bool[7];
+    
+    // Device placement
+    private enum DeviceMode
+    {
+        None,
+        PlacingRouter,
+        PlacingPC1,
+        PlacingPC2
+    }
+    
+    private DeviceMode currentMode = DeviceMode.None;
+    private GameObject routerDevice;
+    private GameObject pc1Device;
+    private GameObject pc2Device;
+    
+    // Placement mode management
+    private bool isPlacementModeActive = false;
+    private float placementModeStartTime = 0f;
+    private const float PLACEMENT_MODE_DELAY = 0.2f;
+
+    // Connection check cooldown
+    private float lastConnectionCheckTime = 0f;
+    private const float CONNECTION_CHECK_INTERVAL = 0.5f;
+
+    // Checklist symbols
+    private const string UNCHECKED = "[ ]";
+    private const string CHECKED = "[✓]";
+    private const string STRIKETHROUGH = "<s>";
+    private const string END_STRIKETHROUGH = "</s>";
+
+    // Error display system
+    private float errorDisplayEndTime = 0f;
+    private string originalTaskInstruction = "";
+    private Color originalTaskTextColor = new Color(0x59 / 255f, 0x16 / 255f, 0x8B / 255f, 1f); // #59168B
+
+    private void Awake()
+    {
+        arInteractionHandler = FindAnyObjectByType<ARInteractionHandler>();
+        if (arInteractionHandler == null)
+        {
+            Debug.LogError("ARInteractionHandler not found in scene!");
+            return;
+        }
+
+        cableManager = FindAnyObjectByType<CableManager>();
+        if (cableManager == null)
+        {
+            Debug.LogWarning("CableManager not found in scene!");
+        }
+    }
+
+    private void Start()
+    {
+        // CRITICAL: Initialize LevelScorer IMMEDIATELY before any gameplay interactions
+        // Players might interact with UI before AR finishes loading, so we need scoring active now
+        
+        // Ensure LevelScorer exists - create if needed
+        if (LevelScorer.Instance == null)
+        {
+            Debug.LogWarning("⚠️  LevelScorer.Instance is NULL - attempting to create it...");
+            GameObject scorerGO = new GameObject("LevelScorer");
+            LevelScorer scorer = scorerGO.AddComponent<LevelScorer>();
+            DontDestroyOnLoad(scorerGO);
+            Debug.Log("✓ Created LevelScorer GameObject");
+        }
+        
+        if (LevelScorer.Instance != null)
+        {
+            LevelScorer.Instance.StartLevel(2);
+            Debug.Log("✓ Level 2 Scorer initialized (immediate)");
+        }
+
+        // DEFERRED: Initialize AR only when this level's canvas is shown (OnEnable)
+        // This prevents freeze on Poco F7 by not initializing heavy AR systems during loading screen
+        // See OnEnable() for actual AR initialization
+        Debug.Log("⏳ Level 2 Start() complete - AR initialization deferred to OnEnable()");
+    }
+
+    private void OnEnable()
+    {
+        // Trigger AR initialization via DeferredARLoader when level becomes visible
+        // This happens AFTER the loading screen completes
+        if (!arInitialized)
+        {
+            Debug.Log("📱 Level 2 enabled - triggering deferred AR initialization");
+            
+            DeferredARLoader arLoader = FindAnyObjectByType<DeferredARLoader>();
+            if (arLoader != null)
+            {
+                if (!arLoader.IsARInitialized)
+                {
+                    Debug.Log("🔄 Calling DeferredARLoader.InitializeARManually()");
+                    arLoader.InitializeARManually();
+                }
+                else
+                {
+                    Debug.Log("✓ AR already initialized by DeferredARLoader");
+                }
+            }
+            else
+            {
+                Debug.LogWarning("⚠️ DeferredARLoader not found in scene - AR may not initialize properly");
+            }
+            
+            // Begin level initialization
+            StartCoroutine(WaitForARInitialization());
+        }
+    }
+
+    private bool arInitialized = false;
+
+    private System.Collections.IEnumerator WaitForARInitialization()
+    {
+        Debug.Log("⏳ Waiting for AR Foundation to be ready...");
+        
+        // Wait for DeferredARLoader to finish initializing
+        DeferredARLoader arLoader = FindAnyObjectByType<DeferredARLoader>();
+        float timeout = 15f;  // Max 15 seconds to wait
+        float elapsed = 0f;
+        
+        while (elapsed < timeout && (arLoader == null || !arLoader.IsARInitialized))
+        {
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+        
+        if (arLoader != null && arLoader.IsARInitialized)
+        {
+            Debug.Log("✓ AR Foundation is ready");
+        }
+        else if (elapsed >= timeout)
+        {
+            Debug.LogWarning("⚠️ AR initialization timeout - proceeding anyway");
+        }
+        
+        // Reset AR Session to ensure clean state for this level
+        try
+        {
+            ARSession arSession = FindAnyObjectByType<ARSession>();
+            if (arSession != null)
+            {
+                arSession.Reset();
+                Debug.Log("✓ AR Session reset on level load");
+            }
+            else
+            {
+                Debug.LogWarning("⚠️ AR Session not found");
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning($"⚠️ Could not reset AR Session: {e.Message}");
+        }
+
+        // Ensure AR Camera Manager is enabled
+        try
+        {
+            ARCameraManager arCameraManager = FindAnyObjectByType<ARCameraManager>();
+            if (arCameraManager != null)
+            {
+                arCameraManager.enabled = true;
+                arCameraManager.gameObject.SetActive(true);
+                Debug.Log("✓ AR Camera Manager enabled");
+            }
+            else
+            {
+                Debug.LogWarning("⚠️ AR Camera Manager not found");
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning($"⚠️ Could not enable AR Camera: {e.Message}");
+        }
+
+        // Ensure AR Plane Manager is enabled
+        try
+        {
+            ARPlaneManager arPlaneManager = FindAnyObjectByType<ARPlaneManager>();
+            if (arPlaneManager != null)
+            {
+                arPlaneManager.enabled = true;
+                arPlaneManager.gameObject.SetActive(true);
+                Debug.Log("✓ AR Plane Manager enabled");
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning($"⚠️ Could not enable AR Plane Manager: {e.Message}");
+        }
+
+        arInteractionHandler = FindAnyObjectByType<ARInteractionHandler>();
+        if (arInteractionHandler == null)
+        {
+            Debug.LogWarning("⚠️ ARInteractionHandler not found");
+        }
+        else
+        {
+            Debug.Log("✓ ARInteractionHandler found");
+        }
+
+        // Mark AR as fully initialized
+        arInitialized = true;
+        Debug.Log("✓ Level 2 AR initialization complete, starting level");
+        InitializeLevel();
+    }
+
+    private void InitializeLevel()
+    {
+        // Reset level state in case of retry
+        ResetLevelState();
+
+        // NOTE: LevelScorer.StartLevel() is already called in Start()
+        // No need to call it again here - we need it active BEFORE AR loads
+
+        // Attach button listeners
+        if (routerButton != null)
+            routerButton.onClick.AddListener(OnRouterButtonClicked);
+        
+        if (pcButton != null)
+            pcButton.onClick.AddListener(OnPCButtonClicked);
+
+        if (stCableButton != null)
+            stCableButton.onClick.AddListener(OnSTCableButtonClicked);
+
+        if (coCableButton != null)
+            coCableButton.onClick.AddListener(OnCOCableButtonClicked);
+
+        if (configureButton != null)
+            configureButton.onClick.AddListener(OnConfigureButtonClicked);
+
+        if (evaluationButton != null)
+            evaluationButton.onClick.AddListener(OnEvaluationButtonClicked);
+
+        if (backButton != null)
+            backButton.onClick.AddListener(OnBackButtonClicked);
+
+        // Debug: Check if fields are assigned
+        Debug.Log($"taskText assigned: {taskText != null}");
+        Debug.Log($"progressText assigned: {progressText != null}");
+        Debug.Log($"checklistText assigned: {checklistText != null}");
+
+        // Initialize original color
+        if (taskText != null)
+            originalTaskTextColor = taskText.color;
+
+        // Initialize cable indicators - Both OFF at start
+        if (stCableIndicator != null)
+            stCableIndicator.SetActive(false);
+        if (coCableIndicator != null)
+            coCableIndicator.SetActive(false);
+
+        UpdateTaskUI();
+    }
+
+    private void Update()
+    {
+        // Check for automatic task advancement (connections)
+        CheckConnectionTasks();
+
+        // Reset error message after 3 seconds
+        if (errorDisplayEndTime > 0 && Time.time >= errorDisplayEndTime)
+        {
+            if (taskText != null)
+            {
+                taskText.text = originalTaskInstruction;
+                taskText.color = originalTaskTextColor;
+            }
+            errorDisplayEndTime = 0f;
+        }
+
+        // Handle AR taps for placement
+        if (currentMode != DeviceMode.None)
+        {
+            // Only allow placement after delay
+            if (Time.time - placementModeStartTime >= PLACEMENT_MODE_DELAY)
+            {
+                // Use new Input System - Mouse for editor, Touchscreen for mobile
+                if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+                {
+                    HandlePlacementTap(Mouse.current.position.ReadValue());
+                }
+
+                // Mobile touch support
+                if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
+                {
+                    HandlePlacementTap(Touchscreen.current.primaryTouch.position.ReadValue());
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Handle placement tap at screen position
+    /// </summary>
+    private void HandlePlacementTap(Vector2 screenPosition)
+    {
+        Debug.Log($"Tap detected at: {screenPosition}");
+
+        // Check if tap hit UI element - if so, ignore it
+        if (IsPointerOverUIElement(screenPosition))
+        {
+            Debug.Log("⚠️ Tap hit UI element - ignoring placement");
+            return;
+        }
+
+        // Get AR pose from tap
+        if (!arInteractionHandler.TryGetARHitPose(screenPosition, out Pose hitPose))
+        {
+            ShowValidationError("❌ NO AR PLANE\nEnsure AR plane is detected\n(lighting icon visible)");
+            Debug.Log("❌ No AR plane detected at tap position");
+            return;
+        }
+
+        Debug.Log($"✓ AR plane detected at: {hitPose.position}");
+
+        switch (currentMode)
+        {
+            case DeviceMode.PlacingRouter:
+                PlaceRouter(hitPose);
+                break;
+            case DeviceMode.PlacingPC1:
+                PlacePC1(hitPose);
+                break;
+            case DeviceMode.PlacingPC2:
+                PlacePC2(hitPose);
+                break;
+        }
+
+        currentMode = DeviceMode.None; // Reset mode after placement
+    }
+
+    /// <summary>
+    /// Check if pointer is over UI element
+    /// </summary>
+    private bool IsPointerOverUIElement(Vector2 screenPosition)
+    {
+        PointerEventData eventData = new PointerEventData(EventSystem.current);
+        eventData.position = screenPosition;
+        List<RaycastResult> results = new List<RaycastResult>();
+        EventSystem.current.RaycastAll(eventData, results);
+        return results.Count > 0;
+    }
+
+    /// <summary>
+    /// Router button clicked
+    /// </summary>
+    private void OnRouterButtonClicked()
+    {
+        if (currentTask != TaskType.PlaceRouter)
+        {
+            ShowValidationError($"❌ INVALID ACTION\nRouter is required for Task 1");
+            return;
+        }
+
+        if (isPlacementModeActive)
+        {
+            Debug.Log("⚠️ Already in placement mode");
+            return;
+        }
+
+        currentMode = DeviceMode.PlacingRouter;
+        isPlacementModeActive = true;
+        placementModeStartTime = Time.time;
+        Debug.Log("📡 Router placement mode active - Tap to place");
+    }
+
+    /// <summary>
+    /// PC button clicked - intelligently places PC1 or PC2 based on current task
+    /// </summary>
+    private void OnPCButtonClicked()
+    {
+        // Determine which PC to place based on current task
+        if (currentTask == TaskType.PlacePC1)
+        {
+            if (pc1Device != null)
+            {
+                ShowValidationError("❌ PC1 ALREADY PLACED\nMove to next task");
+                return;
+            }
+            StartPCPlacement(DeviceMode.PlacingPC1, "PC1");
+        }
+        else if (currentTask == TaskType.PlacePC2)
+        {
+            if (pc2Device != null)
+            {
+                ShowValidationError("❌ PC2 ALREADY PLACED\nMove to next task");
+                return;
+            }
+            StartPCPlacement(DeviceMode.PlacingPC2, "PC2");
+        }
+        else
+        {
+            ShowValidationError($"❌ INVALID ACTION\nPC placement not required now");
+            return;
+        }
+    }
+
+    /// <summary>
+    /// Helper to start PC placement mode
+    /// </summary>
+    private void StartPCPlacement(DeviceMode mode, string pcName)
+    {
+        if (isPlacementModeActive)
+        {
+            Debug.Log("⚠️ Already in placement mode");
+            return;
+        }
+
+        currentMode = mode;
+        isPlacementModeActive = true;
+        placementModeStartTime = Time.time;
+        Debug.Log($"💻 {pcName} placement mode active - Tap to place");
+    }
+
+    /// <summary>
+    /// ST Cable button clicked - enable cable dragging
+    /// </summary>
+    private void OnSTCableButtonClicked()
+    {
+        // Enable dragging in CableManager
+        if (cableManager != null)
+        {
+            cableManager.SetCableType(true); // true = ST_Cable
+            cableManager.EnableDragging();
+        }
+        else
+        {
+            Debug.LogError("❌ CableManager not found!");
+            return;
+        }
+
+        // Update visual indicators
+        UpdateCableIndicators(true); // true = ST_Cable selected
+
+        Debug.Log("📘 ST_Cable (Straight-Through) mode active - Drag from port to port to connect");
+    }
+
+    /// <summary>
+    /// CO Cable button clicked - enable cable dragging with CO_Cable
+    /// </summary>
+    private void OnCOCableButtonClicked()
+    {
+        // Enable dragging in CableManager (allow user to try, but validation will fail on Level 2)
+        if (cableManager != null)
+        {
+            cableManager.SetCableType(false); // false = CO_Cable
+            cableManager.EnableDragging();
+        }
+        else
+        {
+            Debug.LogError("❌ CableManager not found!");
+            return;
+        }
+
+        // Update visual indicators
+        UpdateCableIndicators(false); // false = CO_Cable selected
+
+        Debug.Log("🔘 CO_Cable (Crossover) mode selected - (will fail validation for Level 2)");
+    }
+
+    /// <summary>
+    /// Toggle visual indicator between ST_Cable and CO_Cable
+    /// </summary>
+    private void UpdateCableIndicators(bool isSTCableSelected)
+    {
+        if (stCableIndicator != null)
+            stCableIndicator.SetActive(isSTCableSelected);
+        
+        if (coCableIndicator != null)
+            coCableIndicator.SetActive(!isSTCableSelected);
+        
+        Debug.Log($"🔌 Cable indicator: {(isSTCableSelected ? "ST_Cable (Blue) ON" : "CO_Cable (Grey) ON")}");
+    }
+
+    /// <summary>
+    /// Configure button clicked - open PC configuration panel
+    /// </summary>
+    private void OnConfigureButtonClicked()
+    {
+        // Configuration is only during Task 6
+        if (currentTask != TaskType.ConfigureIPs)
+        {
+            ShowValidationError("❌ CONFIGURATION\nNot available for this task");
+            Debug.Log("❌ Configuration is not the current task");
+            return;
+        }
+
+        // Validate both PCs are placed
+        if (pc1Device == null || pc2Device == null)
+        {
+            ShowValidationError("❌ CONFIGURATION ERROR\nBoth PC1 and PC2 must be placed first");
+            Debug.Log("❌ Both PCs must be placed before configuration");
+            return;
+        }
+
+        // Open configuration panel for PC1 first
+        if (pcConfigurationPanel != null)
+        {
+            pcConfigurationPanel.OpenConfigurationForPC(1);
+            Debug.Log("🔧 PC Configuration panel opened for PC1");
+        }
+        else
+        {
+            Debug.LogError("❌ PC Configuration panel not found!");
+        }
+    }
+
+    /// <summary>
+    /// Evaluation button clicked - complete level and return to main menu
+    /// </summary>
+    private void OnEvaluationButtonClicked()
+    {
+        Debug.Log("Evaluation button clicked");
+        try
+        {
+            GameFlowController flowController = FindAnyObjectByType<GameFlowController>();
+            if (flowController != null)
+            {
+                flowController.OnEvaluationButtonClicked();
+            }
+            else
+            {
+                Debug.LogError("GameFlowController not found!");
+            }
+            
+            this.enabled = false;
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError("Failed to start evaluation: " + e.Message);
+        }
+    }
+
+    private void OnBackButtonClicked()
+    {
+        Debug.Log("Back button clicked - returning to Level Selection...");
+        try
+        {
+            GameFlowController flowController = FindAnyObjectByType<GameFlowController>();
+            if (flowController != null)
+            {
+                flowController.ReturnToLevelSelection();
+                this.enabled = false;
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError("Failed to return to Level Selection: " + e.Message);
+        }
+    }
+
+    /// <summary>
+    /// Reset all level state for retry
+    /// </summary>
+    public void ResetLevelState()
+    {
+        Debug.Log("🔄 Resetting Level 2 state...");
+        
+        // Reset AR initialization flag to allow re-initialization on retry
+        arInitialized = false;
+        Debug.Log("✓ AR re-initialization flag reset for retry");
+        
+        // Reset task tracking
+        currentTask = TaskType.PlaceRouter;
+        currentMode = DeviceMode.None;
+        isPlacementModeActive = false;
+        
+        // Reset completed tasks
+        completedTasks = new bool[7];
+        
+        // Clear placed devices
+        if (routerDevice != null) Destroy(routerDevice);
+        if (pc1Device != null) Destroy(pc1Device);
+        if (pc2Device != null) Destroy(pc2Device);
+        routerDevice = null;
+        pc1Device = null;
+        pc2Device = null;
+        
+        // Clear all cable connections
+        if (cableManager != null)
+        {
+            cableManager.ClearAllConnections();
+        }
+
+        // Reset PC configuration panel
+        if (pcConfigurationPanel != null)
+        {
+            pcConfigurationPanel.ResetForRetry();
+        }
+        
+        Debug.Log("✓ Level 2 state reset complete");
+    }
+
+    public void ReinitializeUI()
+    {
+        Debug.Log("🔄 Reinitializing Level 2 UI...");
+        UpdateTaskUI();
+        UpdatePortVisibility();
+        
+        // CRITICAL: Explicitly hide evaluation button when resetting for replay
+        if (evaluationButton != null)
+        {
+            evaluationButton.gameObject.SetActive(false);
+            Debug.Log("✓ Evaluation button hidden for replay");
+        }
+        
+        Debug.Log("✓ Level 2 UI reinitialized to Task 1");
+    }
+
+    /// <summary>
+    /// Place Router at given pose with name label
+    /// </summary>
+    private void PlaceRouter(Pose pose)
+    {
+        if (routerDevice != null)
+            Destroy(routerDevice);
+
+        if (routerPrefab != null)
+        {
+            routerDevice = Instantiate(routerPrefab, pose.position, pose.rotation);
+            // Labels removed - will add during polish phase
+            Debug.Log("✓ Router placed successfully");
+            isPlacementModeActive = false;
+            CompleteCurrentTask();
+        }
+        else
+        {
+            Debug.LogError("Router prefab not assigned!");
+        }
+    }
+
+    /// <summary>
+    /// Place PC1 at given pose with name label
+    /// </summary>
+    private void PlacePC1(Pose pose)
+    {
+        if (pc1Device != null)
+            Destroy(pc1Device);
+
+        if (pcPrefab != null)
+        {
+            pc1Device = Instantiate(pcPrefab, pose.position, pose.rotation);
+            // Labels removed - will add during polish phase
+            AddPCPorts(pc1Device, "PC1");
+            Debug.Log("✓ PC1 placed successfully with ports");
+            isPlacementModeActive = false;
+            CompleteCurrentTask();
+        }
+        else
+        {
+            Debug.LogError("PC prefab not assigned!");
+        }
+    }
+
+    /// <summary>
+    /// Place PC2 at given pose with name label
+    /// </summary>
+    private void PlacePC2(Pose pose)
+    {
+        if (pc2Device != null)
+            Destroy(pc2Device);
+
+        if (pcPrefab != null)
+        {
+            pc2Device = Instantiate(pcPrefab, pose.position, pose.rotation);
+            // Labels removed - will add during polish phase
+            AddPCPorts(pc2Device, "PC2");
+            Debug.Log("✓ PC2 placed successfully with ports");
+            isPlacementModeActive = false;
+            CompleteCurrentTask();
+        }
+        else
+        {
+            Debug.LogError("PC prefab not assigned!");
+        }
+    }
+
+    /// <summary>
+    /// Add a text label above a device showing its name
+    /// </summary>
+    private void AddDeviceLabel(GameObject device, string deviceName)
+    {
+        Debug.Log($"🏷️ AddDeviceLabel called for {deviceName}");
+        
+        if (deviceName == "Router")
+        {
+            // Router label - keep original settings (already configured perfectly)
+            GameObject textObj = new GameObject("DeviceLabel");
+            textObj.transform.SetParent(device.transform);
+            textObj.transform.localPosition = Vector3.up * 2;
+            textObj.transform.localRotation = Quaternion.identity;
+            textObj.transform.localScale = new Vector3(0.3f, 0.3f, 0.3f);
+
+            TextMesh textMesh = textObj.AddComponent<TextMesh>();
+            textMesh.text = deviceName;
+            textMesh.fontSize = 40;
+            textMesh.anchor = TextAnchor.MiddleCenter;
+            textMesh.alignment = TextAlignment.Center;
+            textMesh.color = Color.white;
+
+            MeshRenderer renderer = textObj.GetComponent<MeshRenderer>();
+            renderer.material.color = Color.white;
+
+            Debug.Log($"✓ Router label added (original settings)");
+        }
+        else if (deviceName == "PC1" || deviceName == "PC2")
+        {
+            // PC labels - adjusted settings
+            GameObject textObj = new GameObject("DeviceLabel");
+            textObj.transform.SetParent(device.transform);
+            textObj.transform.localPosition = Vector3.up * 0.8f;
+            textObj.transform.localRotation = Quaternion.identity;
+            textObj.transform.localScale = new Vector3(0.12f, 0.12f, 0.12f);
+
+            TextMesh textMesh = textObj.AddComponent<TextMesh>();
+            textMesh.text = deviceName;
+            textMesh.fontSize = 16;
+            textMesh.anchor = TextAnchor.MiddleCenter;
+            textMesh.alignment = TextAlignment.Center;
+            textMesh.color = Color.white;
+
+            MeshRenderer renderer = textObj.GetComponent<MeshRenderer>();
+            renderer.material.color = Color.white;
+
+            Debug.Log($"✓ {deviceName} label added (adjusted settings)");
+        }
+    }
+
+    /// <summary>
+    /// Add port components to a PC device
+    /// </summary>
+    private void AddPCPorts(GameObject pcDevice, string pcName)
+    {
+        if (pcDevice == null)
+        {
+            Debug.LogWarning($"⚠️ AddPCPorts: Device is null for {pcName}");
+            return;
+        }
+
+        // Create port 1
+        GameObject port1Obj = new GameObject("PC_Port_In1");
+        port1Obj.transform.SetParent(pcDevice.transform);
+        port1Obj.transform.localPosition = new Vector3(0.1f, 0, 0);
+        
+        Port port1 = port1Obj.AddComponent<Port>();
+        SphereCollider collider1 = port1Obj.AddComponent<SphereCollider>();
+        collider1.radius = 0.05f;
+        collider1.isTrigger = true;
+        
+        Debug.Log($"✓ Created port PC_Port_In1 for {pcName}");
+
+        // Create port 2
+        GameObject port2Obj = new GameObject("PC_Port_In2");
+        port2Obj.transform.SetParent(pcDevice.transform);
+        port2Obj.transform.localPosition = new Vector3(-0.1f, 0, 0);
+        
+        Port port2 = port2Obj.AddComponent<Port>();
+        SphereCollider collider2 = port2Obj.AddComponent<SphereCollider>();
+        collider2.radius = 0.05f;
+        collider2.isTrigger = true;
+        
+        Debug.Log($"✓ Created port PC_Port_In2 for {pcName}");
+    }
+
+    /// <summary>
+    /// Check for cable connections and advance tasks automatically
+    /// </summary>
+    private void CheckConnectionTasks()
+    {
+        if (cableManager == null)
+            return;
+
+        // Only check connections every 0.5 seconds to reduce spam
+        if (Time.time - lastConnectionCheckTime < CONNECTION_CHECK_INTERVAL)
+            return;
+
+        lastConnectionCheckTime = Time.time;
+
+        // Task 4: Check if PC1→Router is connected
+        if (currentTask == TaskType.ConnectPC1)
+        {
+            bool isConnected = cableManager.IsPC1ToRouterConnected();
+            if (isConnected)
+            {
+                Debug.Log("✓ PC1 → Router connected! Advancing to Task 5...");
+                CompleteCurrentTask();
+                return;
+            }
+        }
+
+        // Task 5: Check if PC2→Router is connected
+        if (currentTask == TaskType.ConnectPC2)
+        {
+            bool isConnected = cableManager.IsPC2ToRouterConnected();
+            if (isConnected)
+            {
+                Debug.Log("✓ PC2 → Router connected! Advancing to Task 6...");
+                CompleteCurrentTask();
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Update UI to show current task
+    /// </summary>
+    private void UpdateTaskUI()
+    {
+        string taskInstruction = currentTask switch
+        {
+            TaskType.PlaceRouter => "Click Router button, then tap to place\nNetwork Router\n\n" +
+                                    "Router manages traffic between all connected \ndevices using routing tables.",
+            
+            TaskType.PlacePC1 => "Click PC button, then tap to place\nPersonal Computer 1\n\n" +
+                                "PC1 connects to network via Fa0/1 interface\nto send and receive data.",
+            
+            TaskType.PlacePC2 => "Click PC button, then tap to place\nPersonal Computer 2\n\n" +
+                                "PC2 connects to network via Fa0/1 interface\nto send and receive data.",
+            
+            TaskType.ConnectPC1 => "Click Straight-Through Cable button\nDrag from Router Port-Out to PC1 Port-In\n\n" +
+                                  "Straight-Through cable connects PC1 to Router's primary output\nfor LAN communication.",
+            
+            TaskType.ConnectPC2 => "Click Straight-Through Cable button\nDrag from Router Port-In to PC2 Port-In\n\n" +
+                                  "Straight-Through cable connects PC2 to Router's secondary input\nfor LAN communication.",
+            
+            TaskType.ConfigureIPs => "Enter IP addresses for each device:\n\n" +
+                                    "Router: 192.168.10.1\n" +
+                                    "PC1: 192.168.10.2 (Gateway: 192.168.10.1)\n" +
+                                    "PC2: 192.168.10.3 (Gateway: 192.168.10.1)",
+            
+            TaskType.PingTest => "Click Ping button on PC1\nTest connectivity to 192.168.10.3 (PC2)\n\n" +
+                                "Ping verifies end-to-end path and confirms\nnetwork is properly configured.",
+            
+            _ => "Unknown Task"
+        };
+
+        // After Task 7, show completion message
+        if ((int)currentTask > 7)
+        {
+            taskInstruction = "✓ LEVEL 2 COMPLETE\n\n" +
+                             "Successfully configured a LAN with multiple devices\nand validated network connectivity.";
+        }
+
+        Debug.Log($"[LEVEL 2 - Task {(int)currentTask}] {taskInstruction}");
+
+        originalTaskInstruction = taskInstruction;
+        if (taskText != null)
+        {
+            taskText.text = taskInstruction;
+            taskText.color = originalTaskTextColor;
+        }
+
+        UpdateProgressUI();
+        UpdatePortVisibility();
+    }
+
+    /// <summary>
+    /// Update progress percentage
+    /// </summary>
+    private void UpdateProgressUI()
+    {
+        // Total tasks: 7
+        int totalTasks = 7;
+        int completedCount = 0;
+        for (int i = 0; i < completedTasks.Length; i++)
+            if (completedTasks[i]) completedCount++;
+
+        int progressPercent = (completedCount * 100) / totalTasks;
+
+        if (progressText != null)
+            progressText.text = $"{progressPercent}%";
+
+        UpdateChecklistUI();
+        Debug.Log($"[PROGRESS] {completedCount}/{totalTasks} tasks completed - {progressPercent}%");
+    }
+
+    /// <summary>
+    /// Update checklist display
+    /// </summary>
+    private void UpdateChecklistUI()
+    {
+        if (checklistText == null)
+            return;
+
+        string[] taskNames = new string[]
+        {
+            "Place Router",
+            "Place PC1",
+            "Place PC2",
+            "Connect PC1 → Router",
+            "Connect PC2 → Router",
+            "Configure Network IPs",
+            "Test Connectivity"
+        };
+
+        string checklist = "";
+        for (int i = 0; i < taskNames.Length; i++)
+        {
+            bool isDone = completedTasks[i];
+            
+            if (isDone)
+            {
+                // Green color for entire completed task with checkmark
+                checklist += $"<color=green>[{CHECKED}] {STRIKETHROUGH}{taskNames[i]}{END_STRIKETHROUGH}</color>\n";
+            }
+            else
+            {
+                // White/default color for uncompleted tasks
+                checklist += $"[{UNCHECKED}] {taskNames[i]}\n";
+            }
+        }
+
+        checklistText.text = checklist.TrimEnd();
+    }
+
+    /// <summary>
+    /// Mark current task as completed and advance
+    /// </summary>
+    public void CompleteCurrentTask()
+    {
+        int taskIndex = (int)currentTask - 1;
+        if (taskIndex >= 0 && taskIndex < completedTasks.Length)
+        {
+            completedTasks[taskIndex] = true;
+            Debug.Log($"✓ Marked Task {(int)currentTask} as completed");
+        }
+        AdvanceTask();
+    }
+
+    /// <summary>
+    /// Advance to next task
+    /// </summary>
+    public void AdvanceTask()
+    {
+        if ((int)currentTask <= 7)
+        {
+            currentTask = (TaskType)((int)currentTask + 1);
+            UpdateTaskUI();
+            UpdatePortVisibility();
+            Debug.Log($"✓ Advanced to Task {(int)currentTask}");
+        }
+    }
+
+    /// <summary>
+    /// Get current task
+    /// </summary>
+    public TaskType GetCurrentTask()
+    {
+        return currentTask;
+    }
+
+    public GameObject GetRouterDevice() => routerDevice;
+    public GameObject GetPC1Device() => pc1Device;
+    public GameObject GetPC2Device() => pc2Device;
+
+    /// <summary>
+    /// Check if both PCs are configured with IP addresses
+    /// </summary>
+    public bool IsBothPCsConfigured()
+    {
+        if (pcConfigurationPanel == null)
+            return false;
+        
+        return pcConfigurationPanel.IsPC1Configured() && pcConfigurationPanel.IsPC2Configured();
+    }
+
+    /// <summary>
+    /// Show validation error
+    /// </summary>
+    public void ShowValidationError(string errorMessage)
+    {
+        if (taskText == null)
+            return;
+
+        taskText.text = errorMessage;
+        taskText.color = Color.red;
+        errorDisplayEndTime = Time.time + 3f; // Show for 3 seconds
+
+        // Track error in LevelScorer
+        if (LevelScorer.Instance != null)
+        {
+            LevelScorer.Instance.AddError(errorMessage);
+        }
+
+        Debug.Log($"❌ Validation Error: {errorMessage}");
+    }
+
+    /// <summary>
+    /// Show validation success
+    /// </summary>
+    public void ShowValidationSuccess(string successMessage)
+    {
+        if (taskText == null)
+            return;
+
+        taskText.text = successMessage;
+        taskText.color = Color.green;
+        errorDisplayEndTime = Time.time + 3f; // Show for 3 seconds
+
+        Debug.Log($"✓ Success: {successMessage}");
+    }
+
+    /// <summary>
+    /// Show only the ports relevant to the current task
+    /// </summary>
+    private void UpdatePortVisibility()
+    {
+        // Hide all ports first
+        HideAllPorts();
+
+        // Show configure button only during Task 6
+        if (configureButton != null)
+        {
+            configureButton.gameObject.SetActive(currentTask == TaskType.ConfigureIPs);
+        }
+
+        // Show evaluation button ONLY if all tasks are completed
+        if (evaluationButton != null)
+        {
+            bool allTasksCompleted = (int)currentTask >= 7;
+            evaluationButton.gameObject.SetActive(allTasksCompleted);
+            Debug.Log("Evaluation button: " + (allTasksCompleted ? "VISIBLE" : "HIDDEN") + " (currentTask: " + (int)currentTask + ")");
+        }
+
+        // Show only the ports needed for current task
+        switch (currentTask)
+        {
+            case TaskType.ConnectPC1:
+                Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC1");
+                // Show Router_Port_Out and PC_Port_In1 for PC1
+                ShowPort(routerDevice, "Router_Port_Out");
+                ShowPort(pc1Device, "PC_Port_In1");
+                Debug.Log("👁️ Showing ports: Router_Port_Out → PC_Port_In1");
+                break;
+
+            case TaskType.ConnectPC2:
+                Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC2");
+                // Show Router_Port_In and PC_Port_In2 for PC2
+                ShowPort(routerDevice, "Router_Port_In");
+                ShowPort(pc2Device, "PC_Port_In2");
+                Debug.Log("👁️ Showing ports: Router_Port_In → PC_Port_In2");
+                break;
+
+            default:
+                Debug.Log($"🔄 UpdatePortVisibility - Task: {currentTask} (no ports shown)");
+                // For other tasks (placement), hide all ports
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Show all ports on a device
+    /// </summary>
+    private void ShowAllPortsOnDevice(GameObject device, string deviceName)
+    {
+        if (device == null)
+        {
+            Debug.LogWarning($"⚠️ ShowAllPortsOnDevice: Device is null for {deviceName}");
+            return;
+        }
+
+        Port[] ports = device.GetComponentsInChildren<Port>();
+        Debug.Log($"🔓 ShowAllPortsOnDevice: Found {ports.Length} ports on {deviceName}");
+        
+        foreach (Port port in ports)
+        {
+            port.SetPortVisible(true);
+            port.SetPortEmphasized(true);
+            Debug.Log($"  ⭐ Port emphasized: {port.GetPortName()}");
+        }
+    }
+
+    /// <summary>
+    /// Hide all ports across all devices
+    /// </summary>
+    private void HideAllPorts()
+    {
+        if (routerDevice != null)
+            HideDevicePorts(routerDevice);
+        if (pc1Device != null)
+            HideDevicePorts(pc1Device);
+        if (pc2Device != null)
+            HideDevicePorts(pc2Device);
+    }
+
+    /// <summary>
+    /// Hide all ports on a specific device
+    /// </summary>
+    private void HideDevicePorts(GameObject device)
+    {
+        Port[] ports = device.GetComponentsInChildren<Port>();
+        foreach (Port port in ports)
+        {
+            port.SetPortVisible(false);
+        }
+    }
+
+    /// <summary>
+    /// Show a specific port by name on a device
+    /// </summary>
+    private void ShowPort(GameObject device, string portName)
+    {
+        if (device == null)
+        {
+            Debug.LogWarning($"⚠️ ShowPort: Device is null for port {portName}");
+            return;
+        }
+
+        Port[] ports = device.GetComponentsInChildren<Port>();
+        Debug.Log($"🔍 ShowPort: Looking for '{portName.Trim()}' in device '{device.name}' - found {ports.Length} ports total");
+        
+        bool found = false;
+        foreach (Port port in ports)
+        {
+            string portNameTrimmed = port.GetPortName().Trim();
+            Debug.Log($"  - Checking port: '{portNameTrimmed}' (looking for '{portName.Trim()}')");
+            
+            // Case-insensitive comparison for more reliable matching
+            if (portNameTrimmed.Equals(portName.Trim(), System.StringComparison.OrdinalIgnoreCase))
+            {
+                port.SetPortVisible(true);
+                port.SetPortEmphasized(true); // Emphasize it - yellow and bigger
+                Debug.Log($"✅ Showing & emphasizing port: {portName}");
+                found = true;
+            }
+        }
+        
+        if (!found)
+        {
+            Debug.LogWarning($"❌ Port '{portName.Trim()}' not found in device '{device.name}'");
+            // Debug: List all available ports
+            Debug.Log($"   Available ports on {device.name}:");
+            foreach (Port port in ports)
+            {
+                Debug.Log($"     - '{port.GetPortName()}'");
+            }
+        }
+    }
+
+}

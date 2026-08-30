@@ -1,0 +1,256 @@
+using UnityEngine;
+using TMPro;
+using UnityEngine.UI;
+using System.Collections;
+
+/// <summary>
+/// Handles PC Network Configuration for Level 2 Task 6
+/// Dynamically configures PC1 and PC2 with their respective IPs
+/// Shows which PC is being configured in UI
+/// </summary>
+public class PCConfigurationLevel2 : MonoBehaviour
+{
+    [SerializeField] private TextMeshProUGUI pcHeaderText;      // Shows "Configuring PC-01" or "PC-02"
+    [SerializeField] private TMP_InputField ipAddressField;
+    [SerializeField] private Button saveButton;
+
+    private Level2Manager level2Manager;
+    private int currentPCIndex = 1;  // 1 for PC1, 2 for PC2
+    private bool pc1Configured = false;
+    private bool pc2Configured = false;
+    private string pc1IPInput = "";  // Remember PC1 input
+    private string pc2IPInput = "";  // Remember PC2 input
+
+    // Correct IPs for each PC
+    private const string PC1_IP = "192.168.10.2";
+    private const string PC2_IP = "192.168.10.3";
+    private const string ROUTER_IP = "192.168.10.1";
+    private const float SUCCESS_MESSAGE_DURATION = 2f;
+
+    private void Start()
+    {
+        level2Manager = FindAnyObjectByType<Level2Manager>();
+        
+        if (level2Manager == null)
+        {
+            Debug.LogError("❌ PCConfigurationLevel2: Level2Manager not found!");
+            return;
+        }
+        
+        Debug.Log("✓ PCConfigurationLevel2: Level2Manager found");
+        
+        if (saveButton != null)
+        {
+            saveButton.onClick.AddListener(OnSaveButtonClicked);
+            Debug.Log("✓ PCConfigurationLevel2: Save button listener added");
+        }
+        else
+            Debug.LogError("❌ PCConfigurationLevel2: Save button not assigned!");
+
+        if (ipAddressField == null)
+            Debug.LogError("❌ PCConfigurationLevel2: IP Address field not assigned!");
+
+        if (pcHeaderText == null)
+            Debug.LogError("❌ PCConfigurationLevel2: PC Header text not assigned!");
+
+        // Start with PC1
+        currentPCIndex = 1;
+        UpdatePCHeader();
+        UpdateInputFields();
+    }
+
+    /// <summary>
+    /// Update the header to show which PC is being configured
+    /// </summary>
+    private void UpdatePCHeader()
+    {
+        if (pcHeaderText != null)
+        {
+            string pcName = currentPCIndex == 1 ? "PC-01" : "PC-02";
+            string ipToSet = currentPCIndex == 1 ? PC1_IP : PC2_IP;
+            
+            pcHeaderText.text = pcName;
+            pcHeaderText.color = currentPCIndex == 1 ? new Color(0.2f, 0.8f, 1f, 1f) : new Color(1f, 0.6f, 0.2f, 1f);
+            
+            Debug.Log($"📌 Sub-Header updated: {pcName} (IP: {ipToSet})");
+        }
+    }
+
+    /// <summary>
+    /// Clear or restore input fields based on saved state
+    /// </summary>
+    private void UpdateInputFields()
+    {
+        if (ipAddressField != null)
+        {
+            // Restore previous input or show placeholder
+            if (currentPCIndex == 1)
+            {
+                ipAddressField.text = pc1IPInput;
+                ipAddressField.placeholder.GetComponent<TextMeshProUGUI>().text = $"Enter {PC1_IP}";
+            }
+            else
+            {
+                ipAddressField.text = pc2IPInput;
+                ipAddressField.placeholder.GetComponent<TextMeshProUGUI>().text = $"Enter {PC2_IP}";
+            }
+        }
+    }
+
+    /// <summary>
+    /// Save input before switching PCs
+    /// </summary>
+    private void SaveCurrentInput()
+    {
+        if (ipAddressField != null)
+        {
+            if (currentPCIndex == 1)
+                pc1IPInput = ipAddressField.text;
+            else
+                pc2IPInput = ipAddressField.text;
+        }
+    }
+
+    /// <summary>
+    /// Save button clicked
+    /// </summary>
+    private void OnSaveButtonClicked()
+    {
+        Debug.Log($"🔘 Save button clicked for PC{currentPCIndex}");
+
+        string ipAddress = ipAddressField != null ? ipAddressField.text.Trim() : "";
+        string expectedIP = currentPCIndex == 1 ? PC1_IP : PC2_IP;
+
+        Debug.Log($"📝 Input IP: '{ipAddress}', Expected: '{expectedIP}'");
+
+        if (string.IsNullOrEmpty(ipAddress))
+        {
+            ShowError($"❌ IP Address cannot be empty\nExpected: {expectedIP}");
+            return;
+        }
+
+        if (ipAddress != expectedIP)
+        {
+            ShowError($"❌ Incorrect IP Address\nCorrect IP: {expectedIP}");
+            return;
+        }
+
+        Debug.Log($"✓ PC{currentPCIndex} configuration validated!");
+        ShowSuccess();
+    }
+
+    /// <summary>
+    /// <summary>
+    /// Show error message
+    /// </summary>
+    private void ShowError(string errorMessage)
+    {
+        if (level2Manager == null)
+            return;
+
+        level2Manager.ShowValidationError(errorMessage);
+        Debug.Log(errorMessage);
+    }
+
+    /// <summary>
+    /// Show success message and advance
+    /// </summary>
+    private void ShowSuccess()
+    {
+        if (level2Manager == null)
+            return;
+
+        string pcName = currentPCIndex == 1 ? "PC-01" : "PC-02";
+        level2Manager.ShowValidationSuccess($"✓ {pcName} Configuration Complete");
+        Debug.Log($"✓ {pcName} configured successfully");
+
+        // Mark this PC as configured
+        if (currentPCIndex == 1)
+            pc1Configured = true;
+        else
+            pc2Configured = true;
+
+        StartCoroutine(AdvanceAfterDelay());
+    }
+
+    /// <summary>
+    /// After configuration, advance or switch to next PC
+    /// </summary>
+    private IEnumerator AdvanceAfterDelay()
+    {
+        yield return new WaitForSeconds(SUCCESS_MESSAGE_DURATION);
+
+        // If both PCs configured, advance task but KEEP PANEL OPEN for Ping test
+        if (pc1Configured && pc2Configured)
+        {
+            Debug.Log("✓ Both PCs configured! Panel stays open for Ping test...");
+            level2Manager.CompleteCurrentTask();
+            // Panel stays active - don't close it
+        }
+        // If only PC1 done, switch to PC2
+        else if (pc1Configured && !pc2Configured)
+        {
+            Debug.Log("✓ PC1 done! Switching to PC2...");
+            SaveCurrentInput();
+            currentPCIndex = 2;
+            UpdatePCHeader();
+            UpdateInputFields();
+        }
+        // If only PC2 done, switch to PC1
+        else if (pc2Configured && !pc1Configured)
+        {
+            Debug.Log("✓ PC2 done! Switching to PC1...");
+            SaveCurrentInput();
+            currentPCIndex = 1;
+            UpdatePCHeader();
+            UpdateInputFields();
+        }
+    }
+
+    /// <summary>
+    /// Public method to open configuration for specific PC (called from Level2Manager)
+    /// </summary>
+    public void OpenConfigurationForPC(int pcIndex)
+    {
+        currentPCIndex = pcIndex;
+        UpdatePCHeader();
+        UpdateInputFields();
+        gameObject.SetActive(true);
+        Debug.Log($"🔧 Configuration panel opened for PC{pcIndex}");
+    }
+
+    /// <summary>
+    /// Check if PC1 is configured
+    /// </summary>
+    public bool IsPC1Configured() => pc1Configured;
+
+    /// <summary>
+    /// Check if PC2 is configured
+    /// </summary>
+    public bool IsPC2Configured() => pc2Configured;
+
+    /// <summary>
+    /// Reset configuration state (for testing or restart)
+    /// </summary>
+    public void ResetConfiguration()
+    {
+        pc1Configured = false;
+        pc2Configured = false;
+        pc1IPInput = "";
+        pc2IPInput = "";
+        currentPCIndex = 1;
+        UpdatePCHeader();
+        UpdateInputFields();
+        gameObject.SetActive(false);
+        Debug.Log("🔄 PC Configuration reset");
+    }
+
+    /// <summary>
+    /// Called when level is retried - full reset
+    /// </summary>
+    public void ResetForRetry()
+    {
+        ResetConfiguration();
+        Debug.Log("🔄 PCConfigurationLevel2 reset for retry");
+    }
+}
