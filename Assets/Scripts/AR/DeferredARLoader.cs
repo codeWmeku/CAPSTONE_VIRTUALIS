@@ -1,97 +1,70 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.XR.Management;
+using UnityEngine.XR.ARFoundation;
 
 /// <summary>
-/// Deferred AR Loader
-/// Manually initializes ARCore AFTER the loading screen completes.
-/// This prevents app freeze on low-end devices like Poco F7.
-/// 
-/// Attach this to an object in the level scene that activates AFTER loading screen finishes.
+/// Since XR initializes on startup, this script just waits for ARSession
+/// to become ready then recycles ARCameraBackground so URP binds the feed.
 /// </summary>
 public class DeferredARLoader : MonoBehaviour
 {
-    [Header("Settings")]
-    [SerializeField] private float delayBeforeInitialization = 0.5f;
-    [Tooltip("If true, initializes AR when this script starts. If false, call InitializeARManually() from another script.")]
-    [SerializeField] private bool initializeOnStart = true;
+    [SerializeField] private float recycleDelay = 1.0f;
 
     private bool isARInitialized = false;
 
     private void Start()
     {
-        if (initializeOnStart)
-        {
-            StartCoroutine(LoadARSubsystemAsync());
-        }
+        StartCoroutine(WaitAndRecycleBackground());
     }
 
-    /// <summary>
-    /// Public method to manually trigger AR initialization from level managers
-    /// </summary>
-    public void InitializeARManually()
+    private IEnumerator WaitAndRecycleBackground()
     {
-        if (!isARInitialized)
+        // Wait for ARSession to move past NotStarted/CheckingAvailability
+        float timeout = 15f;
+        float elapsed = 0f;
+
+        while (elapsed < timeout)
         {
-            StartCoroutine(LoadARSubsystemAsync());
+            if (ARSession.state >= ARSessionState.SessionInitializing)
+                break;
+            elapsed += Time.deltaTime;
+            yield return null;
         }
-    }
 
-    private IEnumerator LoadARSubsystemAsync()
-    {
-        Debug.Log("[AR Initialization] Waiting before ARCore framework initialization...");
-        
-        // Give the engine time to transition scenes and settle UI
-        yield return new WaitForSeconds(delayBeforeInitialization);
+        Debug.Log($"[DeferredARLoader] AR Session state: {ARSession.state} after {elapsed:F1}s");
 
-        Debug.Log("[AR Initialization] Starting ARCore framework manually...");
+        // Extra settle time
+        yield return new WaitForSeconds(recycleDelay);
 
-        // Initialize the XR Loader backend asynchronously
-        if (XRGeneralSettings.Instance != null && XRGeneralSettings.Instance.Manager != null)
+        // Recycle ARCameraBackground so URP re-binds the camera texture
+        ARCameraBackground bg = FindAnyObjectByType<ARCameraBackground>();
+        if (bg != null)
         {
-            if (!XRGeneralSettings.Instance.Manager.isInitializationComplete)
-            {
-                Debug.Log("[AR Initialization] XR Manager not initialized - initializing loader...");
-                yield return XRGeneralSettings.Instance.Manager.InitializeLoader();
-            }
-
-            if (XRGeneralSettings.Instance.Manager.isInitializationComplete)
-            {
-                Debug.Log("[AR Initialization] Loader ready. Starting subsystems (Camera/Tracking)...");
-
-                // Start the hardware systems (Camera sensor, tracking, etc.)
-                XRGeneralSettings.Instance.Manager.StartSubsystems();
-
-                isARInitialized = true;
-                Debug.Log("[AR Initialization] ✓ ARCore active and running smoothly!");
-            }
-            else
-            {
-                Debug.LogError("[AR Initialization] ✗ ARCore loader failed to initialize.");
-            }
+            bg.enabled = false;
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            bg.enabled = true;
+            Debug.Log("[DeferredARLoader] ARCameraBackground recycled - camera feed should now show");
         }
         else
         {
-            Debug.LogError("[AR Initialization] ✗ XRGeneralSettings.Instance or Manager is NULL!");
+            Debug.LogWarning("[DeferredARLoader] ARCameraBackground not found");
         }
-    }
 
-    /// <summary>
-    /// Clean up subsystems when leaving AR mode or closing the app
-    /// </summary>
-    private void OnDestroy()
-    {
-        if (isARInitialized && XRGeneralSettings.Instance != null && XRGeneralSettings.Instance.Manager != null)
+        // Ensure camera clear flags are correct
+        Camera cam = Camera.main;
+        if (cam != null)
         {
-            if (XRGeneralSettings.Instance.Manager.isInitializationComplete)
-            {
-                Debug.Log("[AR Cleanup] Shutting down AR subsystems...");
-                XRGeneralSettings.Instance.Manager.StopSubsystems();
-                XRGeneralSettings.Instance.Manager.DeinitializeLoader();
-                Debug.Log("[AR Cleanup] ✓ AR subsystems shutdown completed.");
-            }
+            cam.clearFlags = CameraClearFlags.Depth;
+            Debug.Log("[DeferredARLoader] Camera clear flags -> Depth");
         }
+
+        isARInitialized = true;
     }
 
+    // Keep this for compatibility with Level managers that check it
     public bool IsARInitialized => isARInitialized;
+
+    // No-op since XR starts automatically now
+    public void InitializeARManually() { }
 }

@@ -9207,6 +9207,7 @@ GameObject:
   - component: {fileID: 425620760}
   - component: {fileID: 425620759}
   - component: {fileID: 425620764}
+  - component: {fileID: 425620765}
   m_Layer: 0
   m_Name: AR Session
   m_TagString: Untagged
@@ -9268,6 +9269,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 86a5f5cb65a3bf14fb3743177c3556bb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ARInteractionHandler
+--- !u!114 &425620765
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 425620757}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4a350c71d07a8a84dbf2a7a00ca65aa3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeferredARLoader
+  delayBeforeInitialization: 0.5
+  initializeOnStart: 1
 --- !u!1 &429369547
 GameObject:
   m_ObjectHideFlags: 0

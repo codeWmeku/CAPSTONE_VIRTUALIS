@@ -67,6 +67,6 @@
         "*.sln": "*.csproj",
         "*.slnx": "*.csproj"
     },
-    "dotnet.defaultSolution": "virtualis_UI.slnx",
+    "dotnet.defaultSolution": "VIRTUALIS-2026-08-24_20-58-15.slnx",
     "dotnet.enableWorkspaceBasedDevelopment": false
 }

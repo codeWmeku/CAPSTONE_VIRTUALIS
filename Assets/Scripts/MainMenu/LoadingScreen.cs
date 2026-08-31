@@ -114,23 +114,24 @@ public class LoadingScreen : MonoBehaviour
 
     static bool AnyInputThisFrame()
     {
-        // Primary: New Input System (preferred but sometimes fails on certain devices)
+        // Mouse click (editor / PC)
         if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
         {
             Debug.Log("✓ Mouse input detected");
             return true;
         }
-        
+
+        // Touch (Android / iOS)
         if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
         {
             Debug.Log("✓ Touchscreen input detected");
             return true;
         }
 
-        // Fallback: Legacy Input System (works on all devices including Poco F7)
-        if (Input.GetMouseButtonDown(0))
+        // Any keyboard key (editor convenience)
+        if (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame)
         {
-            Debug.Log("✓ Input detected via legacy Input system");
+            Debug.Log("✓ Keyboard input detected");
             return true;
         }
 
