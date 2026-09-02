@@ -11,6 +11,7 @@ using System.Collections;
 public class PCConfigurationLevel2 : MonoBehaviour
 {
     [SerializeField] private TextMeshProUGUI pcHeaderText;      // Shows "Configuring PC-01" or "PC-02"
+    [SerializeField] private TMP_InputField hostNameField;     // Host-Name (read-only, auto-generated)
     [SerializeField] private TMP_InputField ipAddressField;
     [SerializeField] private Button saveButton;
 
@@ -26,6 +27,10 @@ public class PCConfigurationLevel2 : MonoBehaviour
     private const string PC2_IP = "192.168.10.3";
     private const string ROUTER_IP = "192.168.10.1";
     private const float SUCCESS_MESSAGE_DURATION = 2f;
+
+    // Host names for each PC
+    private const string PC1_HOSTNAME = "CCSEPC-01";
+    private const string PC2_HOSTNAME = "CCSEPC-02";
 
     private void Start()
     {
@@ -46,6 +51,9 @@ public class PCConfigurationLevel2 : MonoBehaviour
         }
         else
             Debug.LogError("❌ PCConfigurationLevel2: Save button not assigned!");
+
+        if (hostNameField == null)
+            Debug.LogError("❌ PCConfigurationLevel2: Host-Name field not assigned!");
 
         if (ipAddressField == null)
             Debug.LogError("❌ PCConfigurationLevel2: IP Address field not assigned!");
@@ -81,6 +89,17 @@ public class PCConfigurationLevel2 : MonoBehaviour
     /// </summary>
     private void UpdateInputFields()
     {
+        // Auto-set Host-Name field (read-only)
+        if (hostNameField != null)
+        {
+            string hostName = currentPCIndex == 1 ? PC1_HOSTNAME : PC2_HOSTNAME;
+            hostNameField.text = hostName;
+            hostNameField.readOnly = true;  // Make it read-only
+            hostNameField.interactable = false;  // Also disable interaction
+            Debug.Log($"🔒 Host-Name set to: {hostName} (read-only)");
+        }
+
+        // Set IP Address field (editable)
         if (ipAddressField != null)
         {
             // Restore previous input or show placeholder

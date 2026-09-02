@@ -28,6 +28,12 @@ public class Port : MonoBehaviour
 
     private void Awake()
     {
+        // Handle null portName - use gameObject name as fallback
+        if (string.IsNullOrEmpty(portName))
+        {
+            portName = gameObject.name;
+        }
+        
         // Trim portName to remove any whitespace
         portName = portName.Trim();
         SetupPortVisuals();

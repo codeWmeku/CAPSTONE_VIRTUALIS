@@ -48,6 +48,7 @@ public class Level2Manager : MonoBehaviour
 
     private ARInteractionHandler arInteractionHandler;
     private CableManager cableManager;
+    private CollisionChecker collisionChecker;
     private TaskType currentTask = TaskType.PlaceRouter;
     private bool[] completedTasks = new bool[7];
     
@@ -98,6 +99,13 @@ public class Level2Manager : MonoBehaviour
         if (cableManager == null)
         {
             Debug.LogWarning("CableManager not found in scene!");
+        }
+
+        collisionChecker = GetComponent<CollisionChecker>();
+        if (collisionChecker == null)
+        {
+            collisionChecker = gameObject.AddComponent<CollisionChecker>();
+            Debug.Log("✓ CollisionChecker added to Level2Manager");
         }
     }
 
@@ -628,6 +636,12 @@ public class Level2Manager : MonoBehaviour
         pc1Device = null;
         pc2Device = null;
         
+        // Clear collision tracking
+        if (collisionChecker != null)
+        {
+            collisionChecker.ClearAllDevices();
+        }
+        
         // Clear all cable connections
         if (cableManager != null)
         {
@@ -665,12 +679,26 @@ public class Level2Manager : MonoBehaviour
     private void PlaceRouter(Pose pose)
     {
         if (routerDevice != null)
+        {
+            collisionChecker.UnregisterDevice(routerDevice);
             Destroy(routerDevice);
+        }
 
         if (routerPrefab != null)
         {
+            // Check for collisions before placing
+            float routerRadius = 0.1f; // Approximate radius for router
+            if (!collisionChecker.CanPlaceDevice(pose.position, routerRadius))
+            {
+                ShowValidationError("❌ TOO CLOSE\nDevice too close to another\nMove further away");
+                Debug.Log("❌ Router placement blocked - collision detected");
+                isPlacementModeActive = false; // Reset flag so user can try again
+                return;
+            }
+
             routerDevice = Instantiate(routerPrefab, pose.position, pose.rotation);
-            // Labels removed - will add during polish phase
+            collisionChecker.RegisterDevice(routerDevice);
+            
             Debug.Log("✓ Router placed successfully");
             isPlacementModeActive = false;
             CompleteCurrentTask();
@@ -687,14 +715,28 @@ public class Level2Manager : MonoBehaviour
     private void PlacePC1(Pose pose)
     {
         if (pc1Device != null)
+        {
+            collisionChecker.UnregisterDevice(pc1Device);
             Destroy(pc1Device);
+        }
 
         if (pcPrefab != null)
         {
+            // Check for collisions before placing
+            float pcRadius = 0.08f; // Approximate radius for PC
+            if (!collisionChecker.CanPlaceDevice(pose.position, pcRadius))
+            {
+                ShowValidationError("❌ TOO CLOSE\nDevice too close to another\nMove further away");
+                Debug.Log("❌ PC1 placement blocked - collision detected");
+                isPlacementModeActive = false; // Reset flag so user can try again
+                return;
+            }
+
             pc1Device = Instantiate(pcPrefab, pose.position, pose.rotation);
-            // Labels removed - will add during polish phase
-            AddPCPorts(pc1Device, "PC1");
-            Debug.Log("✓ PC1 placed successfully with ports");
+            collisionChecker.RegisterDevice(pc1Device);
+            
+            // Ports already exist in prefab - no need to add them
+            Debug.Log("✓ PC1 placed successfully");
             isPlacementModeActive = false;
             CompleteCurrentTask();
         }
@@ -710,14 +752,28 @@ public class Level2Manager : MonoBehaviour
     private void PlacePC2(Pose pose)
     {
         if (pc2Device != null)
+        {
+            collisionChecker.UnregisterDevice(pc2Device);
             Destroy(pc2Device);
+        }
 
         if (pcPrefab != null)
         {
+            // Check for collisions before placing
+            float pcRadius = 0.08f; // Approximate radius for PC
+            if (!collisionChecker.CanPlaceDevice(pose.position, pcRadius))
+            {
+                ShowValidationError("❌ TOO CLOSE\nDevice too close to another\nMove further away");
+                Debug.Log("❌ PC2 placement blocked - collision detected");
+                isPlacementModeActive = false; // Reset flag so user can try again
+                return;
+            }
+
             pc2Device = Instantiate(pcPrefab, pose.position, pose.rotation);
-            // Labels removed - will add during polish phase
-            AddPCPorts(pc2Device, "PC2");
-            Debug.Log("✓ PC2 placed successfully with ports");
+            collisionChecker.RegisterDevice(pc2Device);
+            
+            // Ports already exist in prefab - no need to add them
+            Debug.Log("✓ PC2 placed successfully");
             isPlacementModeActive = false;
             CompleteCurrentTask();
         }
@@ -1066,10 +1122,10 @@ public class Level2Manager : MonoBehaviour
             configureButton.gameObject.SetActive(currentTask == TaskType.ConfigureIPs);
         }
 
-        // Show evaluation button ONLY if all tasks are completed
+        // Show evaluation button ONLY if all tasks are completed (after PingTest)
         if (evaluationButton != null)
         {
-            bool allTasksCompleted = (int)currentTask >= 7;
+            bool allTasksCompleted = (int)currentTask > 7;
             evaluationButton.gameObject.SetActive(allTasksCompleted);
             Debug.Log("Evaluation button: " + (allTasksCompleted ? "VISIBLE" : "HIDDEN") + " (currentTask: " + (int)currentTask + ")");
         }

@@ -157,7 +157,9 @@ public class CableManager : MonoBehaviour
             if (port != null)
             {
                 dragStartPort = port;
-                Debug.Log($"🔌 Drag started from port: {port.name} at position {port.transform.position}");
+                Debug.Log($"🔌 Drag started from port: {port.GetPortName()} (GameObject: {port.gameObject.name})");
+                Debug.Log($"   Port position: {port.transform.position}");
+                Debug.Log($"   Parent device: {port.transform.parent?.name ?? "None"}");
 
                 // Create LineRenderer for visualization
                 GameObject lineObj = new GameObject("DragLine");
@@ -331,9 +333,11 @@ public class CableManager : MonoBehaviour
                                (fromName == "Router_Port_In" && toName == "PC_Port_In2");
 
         // Check if this is a Level 3 connection task that requires ST_Cable
-        bool isLevel3Task5or6or7 = (fromName == "Router_Port_Out" && toName == "Switch_Port_In") ||
-                                  (fromName == "Switch_Port_Out" && toName == "PC_Port_In1") ||
-                                  (fromName == "Switch_Port_Out" && toName == "PC_Port_In2");
+        bool isLevel3Task5or6or7 = (fromName == "Router_Port_Out" && (toName == "LanPort1" || toName == "LanPort2" || 
+                                                                       toName == "LanPort3" || toName == "LanPort4")) ||
+                                  ((fromName == "LanPort1" || fromName == "LanPort2" || 
+                                    fromName == "LanPort3" || fromName == "LanPort4") && 
+                                   (toName == "PC_Port_In1" || toName == "PC_Port_In2"));
 
         // All levels require ST_Cable - reject CO_Cable
         bool isConnectionTaskRequiringST = isLevel1Task4or5 || isLevel2Task4or5 || isLevel3Task5or6or7;
@@ -399,26 +403,21 @@ public class CableManager : MonoBehaviour
             return true;
         }
 
-        // LEVEL 3 TASK 5: Router_Port_Out → Switch_Port_In (Router to Switch)
-        if (fromName == "Router_Port_Out" && toName == "Switch_Port_In")
+        // LEVEL 3 TASK 5: Router_Port_Out → LanPort1/2/3/4 (Router to Switch - any port)
+        if (fromName == "Router_Port_Out" && (toName == "LanPort1" || toName == "LanPort2" || 
+                                               toName == "LanPort3" || toName == "LanPort4"))
         {
-            Debug.Log("✅ Valid connection: Router_Port_Out → Switch_Port_In (Level 3 - Router to Switch)");
+            Debug.Log($"✅ Valid connection: Router_Port_Out → {toName} (Level 3 - Router to Switch)");
             CreateCable(fromPort, toPort, isSTCableSelected); // Use selected cable type
             return true;
         }
 
-        // LEVEL 3 TASK 6: Switch_Port_Out → PC_Port_In1 (Switch to PC1)
-        if (fromName == "Switch_Port_Out" && toName == "PC_Port_In1")
+        // LEVEL 3 TASK 6-9: LanPort1/2/3/4 → PC_Port_In1 (Switch to any PC)
+        if ((fromName == "LanPort1" || fromName == "LanPort2" || 
+             fromName == "LanPort3" || fromName == "LanPort4") && 
+            (toName == "PC_Port_In1" || toName == "PC_Port_In2"))
         {
-            Debug.Log("✅ Valid connection: Switch_Port_Out → PC_Port_In1 (Level 3 - Switch to PC1)");
-            CreateCable(fromPort, toPort, isSTCableSelected); // Use selected cable type
-            return true;
-        }
-
-        // LEVEL 3 TASK 7: Switch_Port_Out → PC_Port_In2 (Switch to PC2)
-        if (fromName == "Switch_Port_Out" && toName == "PC_Port_In2")
-        {
-            Debug.Log("✅ Valid connection: Switch_Port_Out → PC_Port_In2 (Level 3 - Switch to PC2)");
+            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 3 - Switch to PC)");
             CreateCable(fromPort, toPort, isSTCableSelected); // Use selected cable type
             return true;
         }
@@ -629,9 +628,11 @@ public class CableManager : MonoBehaviour
         {
             string fromName = conn.fromPort.name.Trim();
             string toName = conn.toPort.name.Trim();
-            // Check: Router_Port_Out → Switch_Port_In
-            if ((fromName == "Router_Port_Out" && toName == "Switch_Port_In") ||
-                (fromName == "Switch_Port_In" && toName == "Router_Port_Out"))
+            // Check: Router_Port_Out → LanPort1/2/3/4 (any switch port)
+            if ((fromName == "Router_Port_Out" && (toName == "LanPort1" || toName == "LanPort2" || 
+                                                    toName == "LanPort3" || toName == "LanPort4")) ||
+                ((fromName == "LanPort1" || fromName == "LanPort2" || 
+                  fromName == "LanPort3" || fromName == "LanPort4") && toName == "Router_Port_Out"))
             {
                 Debug.Log($"✓ Router→Switch connection FOUND: {fromName} → {toName}");
                 return true;
@@ -644,21 +645,55 @@ public class CableManager : MonoBehaviour
     /// <summary>
     /// Check if Switch→PC1 is connected (Level 3 - Task 6)
     /// </summary>
-    public bool IsSwitchToPC1Connected()
+    /// <summary>
+    /// Check if Switch→PC is connected by verifying both PC references and port names
+    /// </summary>
+    public bool IsSwitchToPCConnected(GameObject pcDevice)
     {
+        if (pcDevice == null) return false;
+
         foreach (var conn in connections)
         {
+            // Get ports' parent GameObjects to identify which device they belong to
+            GameObject fromDeviceParent = conn.fromPort.transform.root.gameObject;
+            GameObject toDeviceParent = conn.toPort.transform.root.gameObject;
+
             string fromName = conn.fromPort.name.Trim();
             string toName = conn.toPort.name.Trim();
-            // Check: Switch_Port_Out → PC_Port_In1
-            if ((fromName == "Switch_Port_Out" && toName == "PC_Port_In1") ||
-                (fromName == "PC_Port_In1" && toName == "Switch_Port_Out"))
+
+            bool isSwitchPort = (fromName == "LanPort1" || fromName == "LanPort2" ||
+                                fromName == "LanPort3" || fromName == "LanPort4");
+            bool isPCPortIn = (toName == "PC_Port_In1" || toName == "PC_Port_In2");
+
+            // Check: Switch → Target PC
+            if (isSwitchPort && isPCPortIn && toDeviceParent == pcDevice)
             {
-                Debug.Log($"✓ Switch→PC1 connection FOUND: {fromName} → {toName}");
+                Debug.Log($"✓ Switch→PC connection FOUND: {fromName} → {toName}");
+                return true;
+            }
+
+            // Check: Target PC → Switch (reverse direction)
+            if (isPCPortIn && isSwitchPort && fromDeviceParent == pcDevice)
+            {
+                Debug.Log($"✓ PC→Switch connection FOUND: {fromName} → {toName}");
                 return true;
             }
         }
-        Debug.Log($"✗ Switch→PC1 connection NOT FOUND (checked {connections.Count} connections)");
+
+        Debug.Log($"✗ Switch→PC connection NOT FOUND for PC (checked {connections.Count} connections)");
+        return false;
+    }
+
+    /// <summary>
+    /// Check if Switch→PC1 is connected (Level 3 - Task 6)
+    /// </summary>
+    public bool IsSwitchToPC1Connected()
+    {
+        var level3Manager = FindObjectOfType<Level3Manager>();
+        if (level3Manager != null)
+        {
+            return IsSwitchToPCConnected(level3Manager.GetPC1Device());
+        }
         return false;
     }
 
@@ -667,19 +702,11 @@ public class CableManager : MonoBehaviour
     /// </summary>
     public bool IsSwitchToPC2Connected()
     {
-        foreach (var conn in connections)
+        var level3Manager = FindObjectOfType<Level3Manager>();
+        if (level3Manager != null)
         {
-            string fromName = conn.fromPort.name.Trim();
-            string toName = conn.toPort.name.Trim();
-            // Check: Switch_Port_Out → PC_Port_In2
-            if ((fromName == "Switch_Port_Out" && toName == "PC_Port_In2") ||
-                (fromName == "PC_Port_In2" && toName == "Switch_Port_Out"))
-            {
-                Debug.Log($"✓ Switch→PC2 connection FOUND: {fromName} → {toName}");
-                return true;
-            }
+            return IsSwitchToPCConnected(level3Manager.GetPC2Device());
         }
-        Debug.Log($"✗ Switch→PC2 connection NOT FOUND (checked {connections.Count} connections)");
         return false;
     }
 
@@ -688,22 +715,11 @@ public class CableManager : MonoBehaviour
     /// </summary>
     public bool IsSwitchToPC3Connected()
     {
-        foreach (var conn in connections)
+        var level3Manager = FindObjectOfType<Level3Manager>();
+        if (level3Manager != null)
         {
-            string fromName = conn.fromPort.name.Trim();
-            string toName = conn.toPort.name.Trim();
-            // Check: Switch_Port_Out → PC_Port_In1 (on PC3)
-            // Note: We need to distinguish PC3 from others - may need device tracking
-            // For now, we'll use a generic approach that works if ports are named consistently
-            if ((fromName == "Switch_Port_Out" && toName == "PC_Port_In1") ||
-                (fromName == "PC_Port_In1" && toName == "Switch_Port_Out"))
-            {
-                // This is a simplified check - in production you'd track which PC is which
-                Debug.Log($"✓ Switch→PC (connection check) FOUND: {fromName} → {toName}");
-                return true;
-            }
+            return IsSwitchToPCConnected(level3Manager.GetPC3Device());
         }
-        Debug.Log($"✗ Switch→PC connection NOT FOUND (checked {connections.Count} connections)");
         return false;
     }
 
@@ -712,19 +728,11 @@ public class CableManager : MonoBehaviour
     /// </summary>
     public bool IsSwitchToPC4Connected()
     {
-        foreach (var conn in connections)
+        var level3Manager = FindObjectOfType<Level3Manager>();
+        if (level3Manager != null)
         {
-            string fromName = conn.fromPort.name.Trim();
-            string toName = conn.toPort.name.Trim();
-            // Check: Switch_Port_Out → PC_Port_In2 (on PC4)
-            if ((fromName == "Switch_Port_Out" && toName == "PC_Port_In2") ||
-                (fromName == "PC_Port_In2" && toName == "Switch_Port_Out"))
-            {
-                Debug.Log($"✓ Switch→PC4 connection FOUND: {fromName} → {toName}");
-                return true;
-            }
+            return IsSwitchToPCConnected(level3Manager.GetPC4Device());
         }
-        Debug.Log($"✗ Switch→PC4 connection NOT FOUND (checked {connections.Count} connections)");
         return false;
     }
 

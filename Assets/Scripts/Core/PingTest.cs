@@ -18,6 +18,10 @@ public class PingTest : MonoBehaviour
     private Level2Manager level2Manager;
     private Level3Manager level3Manager;
     private CableManager cableManager;
+    
+    // Level 3 specific: Track which ping tests have passed
+    private bool level3_PC1PC3Pinged = false;
+    private bool level3_PC2PC4Pinged = false;
 
     private void Start()
     {
@@ -52,15 +56,8 @@ public class PingTest : MonoBehaviour
 
         if (level3Active)
         {
-            // Level 3 - Star Topology with 4 PCs
-            if (IsNetworkValidLevel3())
-            {
-                StartCoroutine(SimulatePingSuccessLevel3());
-            }
-            else
-            {
-                StartCoroutine(SimulatePingFailureLevel3());
-            }
+            // Level 3 - Sequential ping tests (PC1→PC3, then PC2→PC4)
+            StartCoroutine(PingLevel3PCs());
         }
         else if (level2Active)
         {
@@ -82,6 +79,124 @@ public class PingTest : MonoBehaviour
         else
         {
             Debug.LogError("❌ No active level manager found!");
+        }
+    }
+
+    /// <summary>
+    /// Level 3: Sequential ping tests - PC1→PC3, then PC2→PC4
+    /// Each successful ping turns the respective cables green
+    /// </summary>
+    private IEnumerator PingLevel3PCs()
+    {
+        Debug.Log("🔍 Level 3 Ping: Testing PC1 → PC3 connectivity...");
+
+        // Validate Level 3 network configuration
+        if (!IsNetworkValidLevel3())
+        {
+            Debug.Log("❌ Network not properly configured for ping");
+            StartCoroutine(SimulatePingFailureLevel3());
+            yield break;
+        }
+
+        // First ping: PC1 → PC3
+        Debug.Log("▶ Test 1: PC1 → PC3");
+        level3Manager.ShowValidationSuccess("🔄 Pinging PC1 → PC3...");
+        yield return new WaitForSeconds(testDuration);
+
+        // Turn PC1-PC3 cables green
+        TurnPC1PC3CablesGreen();
+        level3Manager.ShowValidationSuccess("✓ PC1 → PC3 Connected!");
+        level3_PC1PC3Pinged = true;
+
+        yield return new WaitForSeconds(1f);
+
+        // Second ping: PC2 → PC4
+        Debug.Log("▶ Test 2: PC2 → PC4");
+        level3Manager.ShowValidationSuccess("🔄 Pinging PC2 → PC4...");
+        yield return new WaitForSeconds(testDuration);
+
+        // Turn PC2-PC4 cables green
+        TurnPC2PC4CablesGreen();
+        level3Manager.ShowValidationSuccess("✓ PC2 → PC4 Connected!");
+        level3_PC2PC4Pinged = true;
+
+        yield return new WaitForSeconds(1f);
+
+        // All tests passed
+        Debug.Log("✓ All ping tests passed!");
+        level3Manager.ShowValidationSuccess("✓ All Connections Verified!\n✓ Star Topology Complete!");
+
+        yield return new WaitForSeconds(1f);
+
+        // Mark level as complete
+        if (level3Manager.GetCurrentTask() == Level3Manager.TaskType.PingTest)
+        {
+            Debug.Log("✓ Level 3 Complete!");
+            level3Manager.CompleteCurrentTask();
+        }
+    }
+
+    /// <summary>
+    /// Turn PC1 and PC3 cable lines green
+    /// </summary>
+    private void TurnPC1PC3CablesGreen()
+    {
+        if (cableManager == null) return;
+
+        var connections = cableManager.GetConnections();
+        foreach (var conn in connections)
+        {
+            string fromPort = conn.fromPort.name.Trim();
+            string toPort = conn.toPort.name.Trim();
+
+            // PC1 connections: LanPort1 ↔ PC1_Port_In1
+            bool isPC1Connection = (fromPort == "LanPort1" && toPort == "PC_Port_In1") ||
+                                  (fromPort == "PC_Port_In1" && toPort == "LanPort1");
+
+            // PC3 connections: LanPort3 ↔ PC3_Port_In1
+            bool isPC3Connection = (fromPort == "LanPort3" && toPort == "PC_Port_In1") ||
+                                  (fromPort == "PC_Port_In1" && toPort == "LanPort3");
+
+            if (isPC1Connection || isPC3Connection)
+            {
+                if (conn.lineRenderer != null)
+                {
+                    conn.lineRenderer.material.color = Color.green;
+                    Debug.Log($"🟢 {fromPort} → {toPort} turned GREEN");
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Turn PC2 and PC4 cable lines green
+    /// </summary>
+    private void TurnPC2PC4CablesGreen()
+    {
+        if (cableManager == null) return;
+
+        var connections = cableManager.GetConnections();
+        foreach (var conn in connections)
+        {
+            string fromPort = conn.fromPort.name.Trim();
+            string toPort = conn.toPort.name.Trim();
+
+            // PC2 connections: LanPort2 ↔ PC2_Port_In1
+            bool isPC2Connection = (fromPort == "LanPort2" && toPort == "PC_Port_In1") ||
+                                  (fromPort == "PC_Port_In1" && toPort == "LanPort2");
+
+            // PC4 connections: LanPort4 ↔ PC4_Port_In1
+            bool isPC4Connection = (fromPort == "LanPort4" && toPort == "PC_Port_In1") ||
+                                  (fromPort == "PC_Port_In1" && toPort == "LanPort4");
+
+            if (isPC2Connection || isPC4Connection)
+            {
+                if (conn.lineRenderer != null)
+                {
+                    conn.lineRenderer.material.color = Color.green;
+                    Debug.Log($"🟢 {fromPort} → {toPort} turned GREEN");
+                }
+            }
         }
     }
 
@@ -239,7 +354,7 @@ public class PingTest : MonoBehaviour
         }
 
         // Check if all PCs are configured
-        if (!level3Manager.IsBothPCsConfigured())
+        if (!level3Manager.AreAllPCsConfigured())
         {
             Debug.Log("❌ PCs not configured with IP addresses");
             return false;
@@ -248,33 +363,9 @@ public class PingTest : MonoBehaviour
         Debug.Log("✓ Level 3 network configuration valid!");
         return true;
     }
-
-    private IEnumerator SimulatePingSuccessLevel3()
-    {
-        Debug.Log("✓ Ping test SUCCESS (Level 3 - Star Topology)");
-
-        // Change all cable lines to green
-        ChangeCableColors(successColor);
-
-        // Show success message
-        level3Manager.ShowValidationSuccess("✓ Ping Successful - Star Topology Complete!");
-
-        yield return new WaitForSeconds(testDuration);
-
-        // Mark level as complete
-        if (level3Manager.GetCurrentTask() == Level3Manager.TaskType.PingTest)
-        {
-            Debug.Log("✓ Level 3 Complete!");
-            level3Manager.CompleteCurrentTask();
-        }
-    }
-
     private IEnumerator SimulatePingFailureLevel3()
     {
         Debug.Log("❌ Ping test FAILED (Level 3)");
-
-        // Change all cable lines to red
-        ChangeCableColors(failureColor);
 
         // Show failure message
         level3Manager.ShowValidationError("❌ Ping Failed\nCheck all 4 PC connections and configurations");

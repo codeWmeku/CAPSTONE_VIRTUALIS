@@ -60,6 +60,7 @@ public class Level1Manager : MonoBehaviour
 
     private ARInteractionHandler arInteractionHandler;
     private CableManager cableManager;
+    private CollisionChecker collisionChecker;
     private DeviceMode currentMode = DeviceMode.None;
     private TaskType currentTask = TaskType.PlaceWiFi;
 
@@ -107,6 +108,13 @@ public class Level1Manager : MonoBehaviour
         if (cableManager == null)
         {
             Debug.LogWarning("CableManager not found in scene!");
+        }
+
+        collisionChecker = GetComponent<CollisionChecker>();
+        if (collisionChecker == null)
+        {
+            collisionChecker = gameObject.AddComponent<CollisionChecker>();
+            Debug.Log("✓ CollisionChecker added to Level1Manager");
         }
     }
 
@@ -545,6 +553,12 @@ public class Level1Manager : MonoBehaviour
             pcDevice = null;
         }
         
+        // Clear collision tracking
+        if (collisionChecker != null)
+        {
+            collisionChecker.ClearAllDevices();
+        }
+        
         // Clear all cable connections
         Debug.Log("   Clearing cables...");
         if (cableManager != null)
@@ -638,11 +652,26 @@ public class Level1Manager : MonoBehaviour
     private void PlaceWiFi(Pose pose)
     {
         if (wifiDevice != null)
+        {
+            collisionChecker.UnregisterDevice(wifiDevice);
             Destroy(wifiDevice);
+        }
 
         if (wifiPrefab != null)
         {
+            // Check for collisions before placing
+            float wifiRadius = 0.08f; // Approximate radius for WiFi router
+            if (!collisionChecker.CanPlaceDevice(pose.position, wifiRadius))
+            {
+                ShowValidationError("❌ TOO CLOSE\nDevice too close to another\nMove further away");
+                Debug.Log("❌ WiFi placement blocked - collision detected");
+                isPlacementModeActive = false; // Reset flag so user can try again
+                return;
+            }
+
             wifiDevice = Instantiate(wifiPrefab, pose.position, pose.rotation);
+            collisionChecker.RegisterDevice(wifiDevice);
+            
             Debug.Log("✓ WiFi placed successfully");
             isPlacementModeActive = false; // Reset flag
             AdvanceTask();
@@ -656,11 +685,26 @@ public class Level1Manager : MonoBehaviour
     private void PlaceRouter(Pose pose)
     {
         if (routerDevice != null)
+        {
+            collisionChecker.UnregisterDevice(routerDevice);
             Destroy(routerDevice);
+        }
 
         if (routerPrefab != null)
         {
+            // Check for collisions before placing
+            float routerRadius = 0.1f; // Approximate radius for router
+            if (!collisionChecker.CanPlaceDevice(pose.position, routerRadius))
+            {
+                ShowValidationError("❌ TOO CLOSE\nDevice too close to another\nMove further away");
+                Debug.Log("❌ Router placement blocked - collision detected");
+                isPlacementModeActive = false; // Reset flag so user can try again
+                return;
+            }
+
             routerDevice = Instantiate(routerPrefab, pose.position, pose.rotation);
+            collisionChecker.RegisterDevice(routerDevice);
+            
             Debug.Log("✓ Router placed successfully");
             isPlacementModeActive = false; // Reset flag
             AdvanceTask();
@@ -674,11 +718,26 @@ public class Level1Manager : MonoBehaviour
     private void PlacePC(Pose pose)
     {
         if (pcDevice != null)
+        {
+            collisionChecker.UnregisterDevice(pcDevice);
             Destroy(pcDevice);
+        }
 
         if (pcPrefab != null)
         {
+            // Check for collisions before placing
+            float pcRadius = 0.08f; // Approximate radius for PC
+            if (!collisionChecker.CanPlaceDevice(pose.position, pcRadius))
+            {
+                ShowValidationError("❌ TOO CLOSE\nDevice too close to another\nMove further away");
+                Debug.Log("❌ PC placement blocked - collision detected");
+                isPlacementModeActive = false; // Reset flag so user can try again
+                return;
+            }
+
             pcDevice = Instantiate(pcPrefab, pose.position, pose.rotation);
+            collisionChecker.RegisterDevice(pcDevice);
+            
             Debug.Log("✓ PC placed successfully");
             isPlacementModeActive = false; // Reset flag
             AdvanceTask();
@@ -699,12 +758,9 @@ public class Level1Manager : MonoBehaviour
 
         currentTask++;
         
-        // Check if we've completed all tasks
-        if ((int)currentTask > completedTasks.Length)
-        {
-            Debug.Log("All tasks completed!");
-            currentTask = (TaskType)completedTasks.Length; // Cap at last task
-        }
+        // Allow task to go beyond array length (e.g., task 8 after 7 tasks)
+        // Don't cap it - let it advance so evaluation button can show
+        Debug.Log($"✓ Advanced to Task {(int)currentTask}");
         
         currentMode = DeviceMode.None;
         isPlacementModeActive = false;
@@ -909,10 +965,10 @@ public class Level1Manager : MonoBehaviour
             Debug.Log($"Configure button visibility: {(currentTask >= TaskType.ConfigurePC ? "VISIBLE" : "HIDDEN")} (currentTask: {(int)currentTask})");
         }
 
-        // Show evaluation button ONLY if all tasks are completed
+        // Show evaluation button ONLY if all tasks are completed (after TestConnection ping succeeds)
         if (evaluationButton != null)
         {
-            bool allTasksCompleted = currentTask >= TaskType.TestConnection;
+            bool allTasksCompleted = currentTask > TaskType.TestConnection;
             if (evaluationButton != null)
                 evaluationButton.gameObject.SetActive(allTasksCompleted);
             Debug.Log("Evaluation button: " + (allTasksCompleted ? "VISIBLE" : "HIDDEN") + " (currentTask: " + (int)currentTask + ")");

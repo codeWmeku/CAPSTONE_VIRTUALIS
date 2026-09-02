@@ -25,7 +25,8 @@ public class Level3Manager : MonoBehaviour
         ConnectPC3 = 8,
         ConnectPC4 = 9,
         ConfigureIPs = 10,
-        PingTest = 11
+        PingTest = 11,
+        Complete = 12  // Level complete - evaluation button shows
     }
 
     [SerializeField] private TextMeshProUGUI taskText;
@@ -717,8 +718,8 @@ public class Level3Manager : MonoBehaviour
         if (switchPrefab != null)
         {
             switchDevice = Instantiate(switchPrefab, pose.position, pose.rotation);
-            AddSwitchPorts(switchDevice);
-            Debug.Log("✓ Switch placed successfully with ports");
+            // Ports are now created manually in the prefab (LanPort1, LanPort2, LanPort3, LanPort4)
+            Debug.Log("✓ Switch placed successfully (ports already in prefab)");
             isPlacementModeActive = false;
             CompleteCurrentTask();
         }
@@ -739,8 +740,8 @@ public class Level3Manager : MonoBehaviour
         if (pcPrefab != null)
         {
             pc1Device = Instantiate(pcPrefab, pose.position, pose.rotation);
-            AddPCPorts(pc1Device, "PC1");
-            Debug.Log("✓ PC1 placed successfully with ports");
+            // Ports already exist in prefab - no need to add them
+            Debug.Log("✓ PC1 placed successfully");
             isPlacementModeActive = false;
             CompleteCurrentTask();
         }
@@ -761,8 +762,8 @@ public class Level3Manager : MonoBehaviour
         if (pcPrefab != null)
         {
             pc2Device = Instantiate(pcPrefab, pose.position, pose.rotation);
-            AddPCPorts(pc2Device, "PC2");
-            Debug.Log("✓ PC2 placed successfully with ports");
+            // Ports already exist in prefab - no need to add them
+            Debug.Log("✓ PC2 placed successfully");
             isPlacementModeActive = false;
             CompleteCurrentTask();
         }
@@ -783,8 +784,8 @@ public class Level3Manager : MonoBehaviour
         if (pcPrefab != null)
         {
             pc3Device = Instantiate(pcPrefab, pose.position, pose.rotation);
-            AddPCPorts(pc3Device, "PC3");
-            Debug.Log("✓ PC3 placed successfully with ports");
+            // Ports already exist in prefab - no need to add them
+            Debug.Log("✓ PC3 placed successfully");
             isPlacementModeActive = false;
             CompleteCurrentTask();
         }
@@ -805,8 +806,8 @@ public class Level3Manager : MonoBehaviour
         if (pcPrefab != null)
         {
             pc4Device = Instantiate(pcPrefab, pose.position, pose.rotation);
-            AddPCPorts(pc4Device, "PC4");
-            Debug.Log("✓ PC4 placed successfully with ports");
+            // Ports already exist in prefab - no need to add them
+            Debug.Log("✓ PC4 placed successfully");
             isPlacementModeActive = false;
             CompleteCurrentTask();
         }
@@ -817,77 +818,6 @@ public class Level3Manager : MonoBehaviour
     }
 
     /// <summary>
-    /// Add port components to a Switch device (has multiple ports)
-    /// </summary>
-    private void AddSwitchPorts(GameObject switchDevice)
-    {
-        if (switchDevice == null)
-        {
-            Debug.LogWarning($"⚠️ AddSwitchPorts: Device is null");
-            return;
-        }
-
-        // Create output port
-        GameObject portOutObj = new GameObject("Switch_Port_Out");
-        portOutObj.transform.SetParent(switchDevice.transform);
-        portOutObj.transform.localPosition = new Vector3(0.1f, 0, 0);
-        
-        Port portOut = portOutObj.AddComponent<Port>();
-        SphereCollider colliderOut = portOutObj.AddComponent<SphereCollider>();
-        colliderOut.radius = 0.05f;
-        colliderOut.isTrigger = true;
-        
-        Debug.Log($"✓ Created port Switch_Port_Out");
-
-        // Create input port
-        GameObject portInObj = new GameObject("Switch_Port_In");
-        portInObj.transform.SetParent(switchDevice.transform);
-        portInObj.transform.localPosition = new Vector3(-0.1f, 0, 0);
-        
-        Port portIn = portInObj.AddComponent<Port>();
-        SphereCollider colliderIn = portInObj.AddComponent<SphereCollider>();
-        colliderIn.radius = 0.05f;
-        colliderIn.isTrigger = true;
-        
-        Debug.Log($"✓ Created port Switch_Port_In");
-    }
-
-    /// <summary>
-    /// Add port components to a PC device
-    /// </summary>
-    private void AddPCPorts(GameObject pcDevice, string pcName)
-    {
-        if (pcDevice == null)
-        {
-            Debug.LogWarning($"⚠️ AddPCPorts: Device is null for {pcName}");
-            return;
-        }
-
-        // Create port 1
-        GameObject port1Obj = new GameObject("PC_Port_In1");
-        port1Obj.transform.SetParent(pcDevice.transform);
-        port1Obj.transform.localPosition = new Vector3(0.1f, 0, 0);
-        
-        Port port1 = port1Obj.AddComponent<Port>();
-        SphereCollider collider1 = port1Obj.AddComponent<SphereCollider>();
-        collider1.radius = 0.05f;
-        collider1.isTrigger = true;
-        
-        Debug.Log($"✓ Created port PC_Port_In1 for {pcName}");
-
-        // Create port 2
-        GameObject port2Obj = new GameObject("PC_Port_In2");
-        port2Obj.transform.SetParent(pcDevice.transform);
-        port2Obj.transform.localPosition = new Vector3(-0.1f, 0, 0);
-        
-        Port port2 = port2Obj.AddComponent<Port>();
-        SphereCollider collider2 = port2Obj.AddComponent<SphereCollider>();
-        collider2.radius = 0.05f;
-        collider2.isTrigger = true;
-        
-        Debug.Log($"✓ Created port PC_Port_In2 for {pcName}");
-    }
-
     /// <summary>
     /// Check for cable connections and advance tasks automatically
     /// </summary>
@@ -953,7 +883,6 @@ public class Level3Manager : MonoBehaviour
 
     /// <summary>
     /// Update UI to show current task
-    /// </summary>
     private void UpdateTaskUI()
     {
         string taskInstruction = currentTask switch
@@ -990,18 +919,16 @@ public class Level3Manager : MonoBehaviour
                                     "PC3: 192.168.20.4\nPC4: 192.168.20.5\n" +
                                     "Subnet: 255.255.255.0",
             
-            TaskType.PingTest => "Click Ping button on PC1\nTest connectivity to PC3\n\n" +
-                                "Verify the star topology works correctly.",
+            TaskType.PingTest => "Click Ping button on PC1\nTest connectivity:\n\n" +
+                                "▶ Test 1: PC1 → PC3\n" +
+                                "▶ Test 2: PC2 → PC4\n\n" +
+                                "Each test turns cables green if successful.",
+            
+            TaskType.Complete => "✓ LEVEL 3 COMPLETE\n\n" +
+                                "Successfully built and tested a\nStar Topology network!",
             
             _ => "Unknown Task"
         };
-
-        // After Task 11, show completion message
-        if ((int)currentTask > 11)
-        {
-            taskInstruction = "✓ LEVEL 3 COMPLETE\n\n" +
-                             "Successfully built and tested a\nStar Topology network!";
-        }
 
         Debug.Log($"[LEVEL 3 - Task {(int)currentTask}] {taskInstruction}");
 
@@ -1097,16 +1024,17 @@ public class Level3Manager : MonoBehaviour
     /// </summary>
     public void AdvanceTask()
     {
-        // Move to next task
-        if ((int)currentTask < 9)
+        // Move to next task (up to Task 12: Complete)
+        if ((int)currentTask < 12)
         {
             currentTask = (TaskType)((int)currentTask + 1);
+            Debug.Log($"▶ Advanced to Task {(int)currentTask}: {currentTask}");
         }
 
         UpdateTaskUI();
 
         // If all tasks completed, show evaluation button
-        if ((int)currentTask > 9)
+        if ((int)currentTask > (int)TaskType.PingTest)
         {
             Debug.Log("🎉 All tasks completed! Showing evaluation button...");
         }
@@ -1127,9 +1055,10 @@ public class Level3Manager : MonoBehaviour
     public GameObject GetPC4Device() => pc4Device;
 
     /// <summary>
-    /// Check if both PCs are configured
+    /// <summary>
+    /// Check if all 4 PCs are configured
     /// </summary>
-    public bool IsBothPCsConfigured()
+    public bool AreAllPCsConfigured()
     {
         if (pcConfigurationPanel == null)
             return false;
@@ -1169,6 +1098,7 @@ public class Level3Manager : MonoBehaviour
     }
 
     /// <summary>
+    /// <summary>
     /// Update port visibility for current task
     /// </summary>
     private void UpdatePortVisibility()
@@ -1176,10 +1106,12 @@ public class Level3Manager : MonoBehaviour
         // Hide all ports first
         HideAllPorts();
 
-        // Show configure button only during Task 10 (ConfigureIPs)
+        // Show configure button - KEEP VISIBLE during ConfigureIPs and PingTest
+        // (user can reconfigure if needed even during ping testing)
         if (configureButton != null)
         {
-            configureButton.gameObject.SetActive(currentTask == TaskType.ConfigureIPs);
+            bool showConfigureButton = (currentTask == TaskType.ConfigureIPs || currentTask == TaskType.PingTest);
+            configureButton.gameObject.SetActive(showConfigureButton);
         }
 
         // Show ping button only during Task 11 (PingTest)
@@ -1188,12 +1120,13 @@ public class Level3Manager : MonoBehaviour
             pingButton.gameObject.SetActive(currentTask == TaskType.PingTest);
         }
 
-        // Show evaluation button ONLY if all tasks are completed
+        // Show evaluation button ONLY after ALL tasks are truly completed
+        // (currentTask must be > PingTest, meaning we've advanced past it)
         if (evaluationButton != null)
         {
-            bool allTasksCompleted = currentTask >= TaskType.PingTest;
+            bool allTasksCompleted = (int)currentTask > (int)TaskType.PingTest;
             evaluationButton.gameObject.SetActive(allTasksCompleted);
-            Debug.Log("Evaluation button: " + (allTasksCompleted ? "VISIBLE" : "HIDDEN") + " (currentTask: " + (int)currentTask + ")");
+            Debug.Log("Evaluation button: " + (allTasksCompleted ? "VISIBLE" : "HIDDEN") + " (currentTask: " + (int)currentTask + ", PingTest is: " + (int)TaskType.PingTest + ")");
         }
 
         // Show only the ports needed for current task
@@ -1201,26 +1134,30 @@ public class Level3Manager : MonoBehaviour
         {
             case TaskType.ConnectPC1:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC1");
-                ShowAllPortsOnDevice(switchDevice, "Switch");
-                ShowAllPortsOnDevice(pc1Device, "PC1");
+                // Show ONLY LanPort1 on Switch + PC1_Port_In1
+                ShowPort(switchDevice, "LanPort1");
+                ShowPort(pc1Device, "PC_Port_In1");
                 break;
 
             case TaskType.ConnectPC2:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC2");
-                ShowAllPortsOnDevice(switchDevice, "Switch");
-                ShowAllPortsOnDevice(pc2Device, "PC2");
+                // Show ONLY LanPort2 on Switch + PC2_Port_In1
+                ShowPort(switchDevice, "LanPort2");
+                ShowPort(pc2Device, "PC_Port_In1");
                 break;
 
             case TaskType.ConnectPC3:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC3");
-                ShowAllPortsOnDevice(switchDevice, "Switch");
-                ShowAllPortsOnDevice(pc3Device, "PC3");
+                // Show ONLY LanPort3 on Switch + PC3_Port_In1
+                ShowPort(switchDevice, "LanPort3");
+                ShowPort(pc3Device, "PC_Port_In1");
                 break;
 
             case TaskType.ConnectPC4:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC4");
-                ShowAllPortsOnDevice(switchDevice, "Switch");
-                ShowAllPortsOnDevice(pc4Device, "PC4");
+                // Show ONLY LanPort4 on Switch + PC4_Port_In1
+                ShowPort(switchDevice, "LanPort4");
+                ShowPort(pc4Device, "PC_Port_In1");
                 break;
 
             default:
@@ -1241,11 +1178,56 @@ public class Level3Manager : MonoBehaviour
         }
 
         Port[] ports = device.GetComponentsInChildren<Port>();
+        Debug.Log($"🔓 ShowAllPortsOnDevice: Found {ports.Length} ports on {deviceName}");
+        
         foreach (Port port in ports)
         {
             port.SetPortVisible(true);
+            port.SetPortEmphasized(true);  // ✅ Make ports glow/emphasized!
+            Debug.Log($"  ⭐ Port emphasized: {port.GetPortName()}");
         }
-        Debug.Log($"👁️ Showing all ports on {deviceName}");
+    }
+
+    /// <summary>
+    /// Show a specific port by name on a device
+    /// </summary>
+    private void ShowPort(GameObject device, string portName)
+    {
+        if (device == null)
+        {
+            Debug.LogWarning($"⚠️ ShowPort: Device is null for port {portName}");
+            return;
+        }
+
+        Port[] ports = device.GetComponentsInChildren<Port>();
+        Debug.Log($"🔍 ShowPort: Looking for '{portName.Trim()}' in device '{device.name}' - found {ports.Length} ports total");
+        
+        bool found = false;
+        foreach (Port port in ports)
+        {
+            string portNameTrimmed = port.GetPortName().Trim();
+            Debug.Log($"  - Checking port: '{portNameTrimmed}' (looking for '{portName.Trim()}')");
+            
+            // Case-insensitive comparison for more reliable matching
+            if (portNameTrimmed.Equals(portName.Trim(), System.StringComparison.OrdinalIgnoreCase))
+            {
+                port.SetPortVisible(true);
+                port.SetPortEmphasized(true); // Emphasize it - yellow and bigger
+                Debug.Log($"✅ Showing & emphasizing port: {portName}");
+                found = true;
+            }
+        }
+        
+        if (!found)
+        {
+            Debug.LogWarning($"❌ Port '{portName.Trim()}' not found in device '{device.name}'");
+            // Debug: List all available ports
+            Debug.Log($"   Available ports on {device.name}:");
+            foreach (Port port in ports)
+            {
+                Debug.Log($"     - '{port.GetPortName()}'");
+            }
+        }
     }
 
     /// <summary>
