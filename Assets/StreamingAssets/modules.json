@@ -31,6 +31,32 @@
       "category": "Topology",
       "duration": "25 min",
       "type": "Lesson"
+    },
+    {
+      "id": 5,
+      "title": "Mesh Topology",
+      "description": "Learn how mesh topology uses multiple direct connections to provide high reliability, fault tolerance, and redundancy in networks.",
+      "category": "Topology",
+      "duration": "25 min",
+      "type": "Lesson"
+    },
+    {
+      "id": 6,
+      "title": "Ring Topology",
+      "description": "Explore how ring topology connects devices in a closed loop, how data travels around the ring, and the role of token passing in controlling transmission.",
+      "category": "Topology",
+      "duration": "25 min",
+      "type": "Lesson"
+    },
+    {
+      "id": 7,
+      "title": "Tree Topology",
+      "description": "Understand how tree topology organizes devices in a hierarchy of star networks, its components, advantages, disadvantages, and real-world applications.",
+      "category": "Topology",
+      "duration": "25 min",
+      "type": "Lesson"
     }
   ]
 }
+
+

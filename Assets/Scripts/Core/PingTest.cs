@@ -18,10 +18,6 @@ public class PingTest : MonoBehaviour
     private Level2Manager level2Manager;
     private Level3Manager level3Manager;
     private CableManager cableManager;
-    
-    // Level 3 specific: Track which ping tests have passed
-    private bool level3_PC1PC3Pinged = false;
-    private bool level3_PC2PC4Pinged = false;
 
     private void Start()
     {
@@ -98,33 +94,31 @@ public class PingTest : MonoBehaviour
             yield break;
         }
 
-        // First ping: PC1 → PC3
-        Debug.Log("▶ Test 1: PC1 → PC3");
-        level3Manager.ShowValidationSuccess("🔄 Pinging PC1 → PC3...");
+        // First ping: PC1 to PC3
+        Debug.Log("Test 1: PC1 to PC3");
+        level3Manager.ShowValidationSuccess("Pinging PC1 to PC3...");
         yield return new WaitForSeconds(testDuration);
 
         // Turn PC1-PC3 cables green
         TurnPC1PC3CablesGreen();
-        level3Manager.ShowValidationSuccess("✓ PC1 → PC3 Connected!");
-        level3_PC1PC3Pinged = true;
+        level3Manager.ShowValidationSuccess("PC1 to PC3 Connected!");
 
         yield return new WaitForSeconds(1f);
 
         // Second ping: PC2 → PC4
-        Debug.Log("▶ Test 2: PC2 → PC4");
-        level3Manager.ShowValidationSuccess("🔄 Pinging PC2 → PC4...");
+        Debug.Log("Test 2: PC2 to PC4");
+        level3Manager.ShowValidationSuccess("Pinging PC2 to PC4...");
         yield return new WaitForSeconds(testDuration);
 
         // Turn PC2-PC4 cables green
         TurnPC2PC4CablesGreen();
-        level3Manager.ShowValidationSuccess("✓ PC2 → PC4 Connected!");
-        level3_PC2PC4Pinged = true;
+        level3Manager.ShowValidationSuccess("PC2 to PC4 Connected!");
 
         yield return new WaitForSeconds(1f);
 
         // All tests passed
-        Debug.Log("✓ All ping tests passed!");
-        level3Manager.ShowValidationSuccess("✓ All Connections Verified!\n✓ Star Topology Complete!");
+        Debug.Log("All ping tests passed!");
+        level3Manager.ShowValidationSuccess("All Connections Verified!\nStar Topology Complete!");
 
         yield return new WaitForSeconds(1f);
 

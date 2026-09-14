@@ -35,11 +35,15 @@ public class GameFlowController : MonoBehaviour
     [SerializeField] private GameObject level1Canvas;
     [SerializeField] private GameObject level2Canvas;
     [SerializeField] private GameObject level3Canvas;
+    [SerializeField] private GameObject level4Canvas;
+    [SerializeField] private GameObject level5Canvas;
 
     // Level managers
     private Level1Manager level1Manager;
     private Level2Manager level2Manager;
     private Level3Manager level3Manager;
+    private Level4Manager level4Manager;
+    private Level5Manager level5Manager;
     private int currentActiveLevelId = 0;
 
     private void Awake()
@@ -53,6 +57,8 @@ public class GameFlowController : MonoBehaviour
         level1Manager = FindAnyObjectByType<Level1Manager>();
         level2Manager = FindAnyObjectByType<Level2Manager>();
         level3Manager = FindAnyObjectByType<Level3Manager>();
+        level4Manager = FindAnyObjectByType<Level4Manager>();
+        level5Manager = FindAnyObjectByType<Level5Manager>();
 
         if (level1Manager != null)
             level1Manager.enabled = false;
@@ -60,6 +66,10 @@ public class GameFlowController : MonoBehaviour
             level2Manager.enabled = false;
         if (level3Manager != null)
             level3Manager.enabled = false;
+        if (level4Manager != null)
+            level4Manager.enabled = false;
+        if (level5Manager != null)
+            level5Manager.enabled = false;
 
         // Find evaluation panel controller if not assigned in inspector
         if (evaluationPanelController == null)
@@ -226,9 +236,13 @@ public class GameFlowController : MonoBehaviour
         Debug.Log($"   level1Canvas assigned: {level1Canvas != null}");
         Debug.Log($"   level2Canvas assigned: {level2Canvas != null}");
         Debug.Log($"   level3Canvas assigned: {level3Canvas != null}");
+        Debug.Log($"   level4Canvas assigned: {level4Canvas != null}");
+        Debug.Log($"   level5Canvas assigned: {level5Canvas != null}");
         Debug.Log($"   level1Manager assigned: {level1Manager != null}");
         Debug.Log($"   level2Manager assigned: {level2Manager != null}");
         Debug.Log($"   level3Manager assigned: {level3Manager != null}");
+        Debug.Log($"   level4Manager assigned: {level4Manager != null}");
+        Debug.Log($"   level5Manager assigned: {level5Manager != null}");
 
         // CRITICAL: Reset LevelScorer when activating a new level (if not already reset)
         // This prevents old evaluation data from showing up
@@ -253,6 +267,8 @@ public class GameFlowController : MonoBehaviour
         if (level1Canvas != null) level1Canvas.SetActive(false);
         if (level2Canvas != null) level2Canvas.SetActive(false);
         if (level3Canvas != null) level3Canvas.SetActive(false);
+        if (level4Canvas != null) level4Canvas.SetActive(false);
+        if (level5Canvas != null) level5Canvas.SetActive(false);
 
         switch (levelId)
         {
@@ -350,6 +366,68 @@ public class GameFlowController : MonoBehaviour
                 }
                 break;
 
+            case 4:
+                // Activate canvas and manager FIRST
+                if (level4Canvas != null)
+                {
+                    level4Canvas.SetActive(true);
+                    Debug.Log("✓ Level 4 Canvas activated");
+                }
+                else
+                {
+                    Debug.LogError("❌ level4Canvas is null!");
+                }
+                
+                if (level4Manager != null)
+                {
+                    level4Manager.enabled = true;
+                    Debug.Log("✓ Level 4 Manager activated - Start() will initialize LevelScorer");
+                }
+                else
+                {
+                    Debug.LogError("❌ Level4Manager is null!");
+                }
+                
+                // Reset state when loading from level selection (fresh start or replay)
+                if (level4Manager != null)
+                {
+                    level4Manager.ResetLevelState();
+                    level4Manager.ReinitializeUI();
+                    Debug.Log("✓ Level 4 state reset and UI reinitialized for fresh start");
+                }
+                break;
+
+            case 5:
+                // Activate canvas and manager FIRST
+                if (level5Canvas != null)
+                {
+                    level5Canvas.SetActive(true);
+                    Debug.Log("✓ Level 5 Canvas activated");
+                }
+                else
+                {
+                    Debug.LogError("❌ level5Canvas is null!");
+                }
+                
+                if (level5Manager != null)
+                {
+                    level5Manager.enabled = true;
+                    Debug.Log("✓ Level 5 Manager activated - Start() will initialize LevelScorer");
+                }
+                else
+                {
+                    Debug.LogError("❌ Level5Manager is null!");
+                }
+                
+                // Reset state when loading from level selection (fresh start or replay)
+                if (level5Manager != null)
+                {
+                    level5Manager.ResetLevelState();
+                    level5Manager.ReinitializeUI();
+                    Debug.Log("✓ Level 5 state reset and UI reinitialized for fresh start");
+                }
+                break;
+
             default:
                 Debug.LogError($"❌ Unknown level ID: {levelId}");
                 break;
@@ -406,6 +484,36 @@ public class GameFlowController : MonoBehaviour
                     Debug.Log("✓ Level 3 Canvas deactivated");
                 }
                 break;
+
+            case 4:
+                if (level4Manager != null)
+                {
+                    // Reset state and clean up before disabling
+                    level4Manager.ResetLevelState();
+                    level4Manager.enabled = false;
+                    Debug.Log("✓ Level 4 Manager deactivated (state reset)");
+                }
+                if (level4Canvas != null)
+                {
+                    level4Canvas.SetActive(false);
+                    Debug.Log("✓ Level 4 Canvas deactivated");
+                }
+                break;
+
+            case 5:
+                if (level5Manager != null)
+                {
+                    // Reset state and clean up before disabling
+                    level5Manager.ResetLevelState();
+                    level5Manager.enabled = false;
+                    Debug.Log("✓ Level 5 Manager deactivated (state reset)");
+                }
+                if (level5Canvas != null)
+                {
+                    level5Canvas.SetActive(false);
+                    Debug.Log("✓ Level 5 Canvas deactivated");
+                }
+                break;
         }
     }
 
@@ -447,6 +555,16 @@ public class GameFlowController : MonoBehaviour
         {
             level3Manager.ResetLevelState();
             Debug.Log("✓ Level 3 state reset for retry");
+        }
+        else if (currentActiveLevelId == 4 && level4Manager != null)
+        {
+            level4Manager.ResetLevelState();
+            Debug.Log("✓ Level 4 state reset for retry");
+        }
+        else if (currentActiveLevelId == 5 && level5Manager != null)
+        {
+            level5Manager.ResetLevelState();
+            Debug.Log("✓ Level 5 state reset for retry");
         }
         
         // Re-activate the level canvas and manager
@@ -502,6 +620,42 @@ public class GameFlowController : MonoBehaviour
                 level3Manager.enabled = false;
                 level3Manager.enabled = true;
                 Debug.Log("✓ Level 3 Manager re-enabled for retry");
+            }
+        }
+        else if (currentActiveLevelId == 4)
+        {
+            if (level4Canvas != null)
+            {
+                level4Canvas.SetActive(true);
+                Debug.Log("✓ Level 4 Canvas re-activated");
+            }
+            if (level4Manager != null)
+            {
+                // Reinitialize UI first before re-enabling
+                level4Manager.ReinitializeUI();
+                
+                // Disable and re-enable to trigger Start() again
+                level4Manager.enabled = false;
+                level4Manager.enabled = true;
+                Debug.Log("✓ Level 4 Manager re-enabled for retry");
+            }
+        }
+        else if (currentActiveLevelId == 5)
+        {
+            if (level5Canvas != null)
+            {
+                level5Canvas.SetActive(true);
+                Debug.Log("✓ Level 5 Canvas re-activated");
+            }
+            if (level5Manager != null)
+            {
+                // Reinitialize UI first before re-enabling
+                level5Manager.ReinitializeUI();
+                
+                // Disable and re-enable to trigger Start() again
+                level5Manager.enabled = false;
+                level5Manager.enabled = true;
+                Debug.Log("✓ Level 5 Manager re-enabled for retry");
             }
         }
         
@@ -578,6 +732,22 @@ public class GameFlowController : MonoBehaviour
                         level3Manager.ResetLevelState();
                         level3Manager.enabled = false;
                         Debug.Log("✓ Level 3 Manager deactivated");
+                    }
+                    break;
+                case 4:
+                    if (level4Manager != null)
+                    {
+                        level4Manager.ResetLevelState();
+                        level4Manager.enabled = false;
+                        Debug.Log("✓ Level 4 Manager deactivated");
+                    }
+                    break;
+                case 5:
+                    if (level5Manager != null)
+                    {
+                        level5Manager.ResetLevelState();
+                        level5Manager.enabled = false;
+                        Debug.Log("✓ Level 5 Manager deactivated");
                     }
                     break;
             }
@@ -690,6 +860,8 @@ public class GameFlowController : MonoBehaviour
         if (level1Canvas != null) level1Canvas.SetActive(false);
         if (level2Canvas != null) level2Canvas.SetActive(false);
         if (level3Canvas != null) level3Canvas.SetActive(false);
+        if (level4Canvas != null) level4Canvas.SetActive(false);
+        if (level5Canvas != null) level5Canvas.SetActive(false);
     }
 
     // ===== DEBUG HELPERS =====

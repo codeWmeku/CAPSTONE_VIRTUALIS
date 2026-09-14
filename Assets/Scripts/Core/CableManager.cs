@@ -40,7 +40,7 @@ public class CableManager : MonoBehaviour
     {
         isSTCableSelected = isSTCable;
         string cableTypeName = isSTCable ? "ST_Cable (Blue)" : "CO_Cable (Gray)";
-        Debug.Log($"🔌 Cable type set to: {cableTypeName}");
+        Debug.Log($"Cable type set to: {cableTypeName}");
     }
 
     /// <summary>
@@ -49,7 +49,7 @@ public class CableManager : MonoBehaviour
     public void DisableDragging()
     {
         isDraggingEnabled = false;
-        Debug.Log("❌ Cable dragging DISABLED");
+        Debug.Log("Cable dragging disabled");
     }
 
     public struct CableConnection
@@ -80,7 +80,7 @@ public class CableManager : MonoBehaviour
         if (coCableMaterial == null)
             coCableMaterial = Resources.Load<Material>("materials/CO_Cable");
 
-        Debug.Log($"🔌 Cable materials loaded - ST: {stCableMaterial != null}, CO: {coCableMaterial != null}");
+        Debug.Log($"Cable materials loaded - ST: {stCableMaterial != null}, CO: {coCableMaterial != null}");
     }
 
     private void Update()
@@ -157,9 +157,11 @@ public class CableManager : MonoBehaviour
             if (port != null)
             {
                 dragStartPort = port;
-                Debug.Log($"🔌 Drag started from port: {port.GetPortName()} (GameObject: {port.gameObject.name})");
-                Debug.Log($"   Port position: {port.transform.position}");
+                Debug.Log($"Drag started from port: {port.GetPortName()} (GameObject: {port.gameObject.name})");
+                Debug.Log($"   Port name (via .name): {port.gameObject.name}");
+                Debug.Log($"   Port name (via GetPortName): {port.GetPortName()}");
                 Debug.Log($"   Parent device: {port.transform.parent?.name ?? "None"}");
+                Debug.Log($"   Root device: {port.transform.root.gameObject.name}");
 
                 // Create LineRenderer for visualization
                 GameObject lineObj = new GameObject("DragLine");
@@ -219,12 +221,12 @@ public class CableManager : MonoBehaviour
             }
             else
             {
-                Debug.Log($"⚠️ Hit object '{hit.collider.gameObject.name}' but it's not a Port");
+                Debug.Log($"Hit object '{hit.collider.gameObject.name}' but it's not a Port");
             }
         }
         else
         {
-            Debug.Log($"⚠️ No collider hit at screen position {screenPosition}");
+            Debug.Log($"No collider hit at screen position {screenPosition}");
         }
     }
 
@@ -253,14 +255,14 @@ public class CableManager : MonoBehaviour
         RaycastHit[] hits;
         Port endPort = null;
 
-        Debug.Log($"🔍 TryEndDrag at {screenPosition} - looking for target port...");
+        Debug.Log($"TryEndDrag at {screenPosition} - Start port: {dragStartPort.GetPortName()}");
 
         // Get all hits along the ray, sorted by distance
         hits = Physics.RaycastAll(ray, 1000f);
 
         if (hits.Length > 0)
         {
-            Debug.Log($"🔍 Found {hits.Length} hit(s)");
+            Debug.Log($"Found {hits.Length} hit(s)");
             
             // Find the first port that is NOT the start port
             foreach (RaycastHit hit in hits)
@@ -268,12 +270,12 @@ public class CableManager : MonoBehaviour
                 Port potentialPort = hit.collider.GetComponent<Port>();
                 if (potentialPort != null)
                 {
-                    Debug.Log($"🔍 Hit port: {potentialPort.name}, is start port: {potentialPort == dragStartPort}");
+                    Debug.Log($"Hit port: {potentialPort.GetPortName()} (name: {potentialPort.gameObject.name}), is start port: {potentialPort == dragStartPort}");
                     
                     if (potentialPort != dragStartPort)
                     {
                         endPort = potentialPort;
-                        Debug.Log($"✓ Found valid end port: {endPort.name}");
+                        Debug.Log($"Found valid end port: {endPort.GetPortName()}");
                         break;
                     }
                 }
@@ -281,36 +283,48 @@ public class CableManager : MonoBehaviour
         }
         else
         {
-            Debug.Log($"🔍 No hits detected");
+            Debug.Log($"No hits detected");
         }
 
         if (endPort != null && endPort != dragStartPort)
         {
-            Debug.Log($"✓ Valid end port found: {endPort.name}");
+            Debug.Log($"Valid end port found: {endPort.GetPortName()}");
+            Debug.Log($"   Start: {dragStartPort.GetPortName()} / End: {endPort.GetPortName()}");
             // Validate connection and create cable
             if (TryCreateConnection(dragStartPort, endPort))
             {
-                Debug.Log($"✓ Cable connected: {dragStartPort.name} → {endPort.name}");
+                Debug.Log($"Cable connected: {dragStartPort.GetPortName()} → {endPort.GetPortName()}");
                 // Keep the line
-                currentLineRenderer.name = $"Cable_{dragStartPort.name}_to_{endPort.name}";
+                currentLineRenderer.name = $"Cable_{dragStartPort.GetPortName()}_to_{endPort.GetPortName()}";
             }
             else
             {
-                Debug.Log($"❌ Invalid connection: {dragStartPort.name} → {endPort.name}");
-                // Notify Level1Manager of the error
-                Level1Manager level1Mgr = FindAnyObjectByType<Level1Manager>();
-                if (level1Mgr != null)
+                Debug.Log($"Invalid connection: {dragStartPort.GetPortName()} to {endPort.GetPortName()}");
+                string errorMsg = GetConnectionErrorMessage(dragStartPort, endPort);
+                
+                // Try to find Level5Manager first (for Level 5)
+                Level5Manager level5Mgr = FindAnyObjectByType<Level5Manager>();
+                if (level5Mgr != null)
                 {
-                    string errorMsg = GetConnectionErrorMessage(dragStartPort, endPort);
-                    level1Mgr.ShowConnectionError(errorMsg);
+                    level5Mgr.ShowValidationError(errorMsg);
+                    Destroy(currentLineRenderer.gameObject);
                 }
-                Destroy(currentLineRenderer.gameObject);
+                // Try to find Level4Manager (for Level 4)
+                else
+                {
+                    Level4Manager level4Mgr = FindAnyObjectByType<Level4Manager>();
+                    if (level4Mgr != null)
+                    {
+                        level4Mgr.ShowValidationError(errorMsg);
+                    }
+                    Destroy(currentLineRenderer.gameObject);
+                }
             }
         }
         else
         {
             // Invalid end or no target - destroy line
-            Debug.Log($"❌ No valid end port - destroying line");
+            Debug.Log($"No valid end port - destroying line");
             Destroy(currentLineRenderer.gameObject);
         }
 
@@ -339,14 +353,41 @@ public class CableManager : MonoBehaviour
                                     fromName == "LanPort3" || fromName == "LanPort4") && 
                                    (toName == "PC_Port_In1" || toName == "PC_Port_In2"));
 
-        // All levels require ST_Cable - reject CO_Cable
-        bool isConnectionTaskRequiringST = isLevel1Task4or5 || isLevel2Task4or5 || isLevel3Task5or6or7;
+        // Check if this is a Level 4 PC-to-Router connection (requires ST_Cable)
+        bool isLevel4PCToRouter = ((fromName.Contains("FastEthernet") || fromName == "PC_Port_In1" || fromName == "PC_Port_In2") &&
+                                   (toName.Contains("G0/") || toName.Contains("GigabitEthernet") || toName == "Router_Port_Out" || toName == "Router_Port_In")) ||
+                                  ((fromName.Contains("G0/") || fromName.Contains("GigabitEthernet") || fromName == "Router_Port_Out" || fromName == "Router_Port_In") &&
+                                   (toName.Contains("FastEthernet") || toName == "PC_Port_In1" || toName == "PC_Port_In2"));
 
-        if (isConnectionTaskRequiringST && !isSTCableSelected)
+        // Check if this is a Level 4 Router-to-Router connection (requires CO_Cable)
+        bool isLevel4RouterToRouter = ((fromName.Contains("G0/") || fromName.Contains("GigabitEthernet") || fromName == "Router_Port_Out" || fromName == "Router_Port_In") &&
+                                       (toName.Contains("G0/") || toName.Contains("GigabitEthernet") || toName == "Router_Port_Out" || toName == "Router_Port_In")) &&
+                                      !(fromName == toName); // Not same port
+
+        // ST_Cable tasks: reject CO_Cable
+        bool isSTTaskRequiringST = isLevel1Task4or5 || isLevel2Task4or5 || isLevel3Task5or6or7 || isLevel4PCToRouter;
+
+        if (isSTTaskRequiringST && !isSTCableSelected)
         {
-            Debug.Log("❌ WRONG CABLE TYPE: Connection tasks require ST_Cable (Straight-Through), not CO_Cable");
+            Debug.Log("❌ WRONG CABLE TYPE: Connection requires ST_Cable (Straight-Through), not CO_Cable");
             
-            // Try to find Level3Manager first (for Level 3)
+            // Try to find Level5Manager first (for Level 5)
+            Level5Manager level5Mgr = FindAnyObjectByType<Level5Manager>();
+            if (level5Mgr != null)
+            {
+                level5Mgr.ShowValidationError("❌ WRONG CABLE TYPE\nUse ST_Cable for connections\nSwitch to ST and try again");
+                return false;
+            }
+            
+            // Try to find Level4Manager (for Level 4)
+            Level4Manager level4Mgr = FindAnyObjectByType<Level4Manager>();
+            if (level4Mgr != null)
+            {
+                level4Mgr.ShowValidationError("❌ WRONG CABLE TYPE\nUse ST_Cable for PC connections\nSwitch to ST and try again");
+                return false;
+            }
+            
+            // Try to find Level3Manager (for Level 3)
             Level3Manager level3Mgr = FindAnyObjectByType<Level3Manager>();
             if (level3Mgr != null)
             {
@@ -367,6 +408,28 @@ public class CableManager : MonoBehaviour
             if (level1Mgr != null)
             {
                 level1Mgr.ShowConnectionError("❌ WRONG CABLE TYPE\nTasks 4 & 5 require ST_Cable\nSwitch to ST and try again");
+            }
+            return false;
+        }
+
+        // CO_Cable tasks: reject ST_Cable
+        if (isLevel4RouterToRouter && isSTCableSelected)
+        {
+            Debug.Log("❌ WRONG CABLE TYPE: Router-to-Router connections require CO_Cable (Cross-Over), not ST_Cable");
+            
+            // Try to find Level5Manager first (for Level 5)
+            Level5Manager level5Mgr = FindAnyObjectByType<Level5Manager>();
+            if (level5Mgr != null)
+            {
+                level5Mgr.ShowValidationError("❌ WRONG CABLE TYPE\nUse CO_Cable for router connections\nSwitch to CO and try again");
+                return false;
+            }
+            
+            Level4Manager level4Mgr = FindAnyObjectByType<Level4Manager>();
+            if (level4Mgr != null)
+            {
+                level4Mgr.ShowValidationError("❌ WRONG CABLE TYPE\nUse CO_Cable for Router connections\nSwitch to CO and try again");
+                return false;
             }
             return false;
         }
@@ -422,8 +485,91 @@ public class CableManager : MonoBehaviour
             return true;
         }
 
+        // LEVEL 4 TASK 7-9: PC (FastEthernet) → Router (G0/0, Router_Port_Out, etc.) with ST_Cable
+        if ((fromName.Contains("FastEthernet") || fromName == "PC_Port_In1" || fromName == "PC_Port_In2") &&
+            (toName.Contains("G0/") || toName.Contains("GigabitEthernet") || toName == "Router_Port_Out" || toName == "Router_Port_In"))
+        {
+            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 4 - PC to Router with ST_Cable)");
+            CreateCable(fromPort, toPort, isSTCableSelected);
+            return true;
+        }
+
+        // LEVEL 4 TASK 7-9: Router (G0/0, Router_Port_Out, etc.) → PC (FastEthernet) with ST_Cable (reverse direction)
+        if ((fromName.Contains("G0/") || fromName.Contains("GigabitEthernet") || fromName == "Router_Port_Out" || fromName == "Router_Port_In") &&
+            (toName.Contains("FastEthernet") || toName == "PC_Port_In1" || toName == "PC_Port_In2"))
+        {
+            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 4 - Router to PC with ST_Cable)");
+            CreateCable(fromPort, toPort, isSTCableSelected);
+            return true;
+        }
+
+        // LEVEL 4 TASK 10-12: Router (G0/x, Router_Port_Out, Router_Port_In) → Router (same) with CO_Cable (mesh network)
+        if ((fromName.Contains("G0/") || fromName.Contains("GigabitEthernet") || fromName == "Router_Port_Out" || fromName == "Router_Port_In") &&
+            (toName.Contains("G0/") || toName.Contains("GigabitEthernet") || toName == "Router_Port_Out" || toName == "Router_Port_In"))
+        {
+            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 4 - Router to Router with CO_Cable)");
+            CreateCable(fromPort, toPort, isSTCableSelected);
+            return true;
+        }
+
+        // LEVEL 4 FALLBACK: Router_Port_Out/In → Router_Port_Out/In for router-to-router mesh (if using old port names)
+        bool fromIsRouterPort = (fromName == "Router_Port_Out" || fromName == "Router_Port_In");
+        bool toIsRouterPort = (toName == "Router_Port_Out" || toName == "Router_Port_In");
+        
+        if (fromIsRouterPort && toIsRouterPort && !isSTCableSelected)
+        {
+            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 4 - Router to Router mesh with CO_Cable)");
+            CreateCable(fromPort, toPort, isSTCableSelected);
+            return true;
+        }
+
+        // LEVEL 4 PC-to-Router fallback: Accept PC_Port_In + Router_Port combinations for old port names
+        bool isOldPCPort = (fromName == "PC_Port_In1" || fromName == "PC_Port_In2" || fromName == "FastEthernet0");
+        bool isOldRouterPort = (toName == "Router_Port_Out" || toName == "Router_Port_In");
+        
+        if ((isOldPCPort && isOldRouterPort) || (isOldRouterPort && isOldPCPort) && isSTCableSelected)
+        {
+            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 4 - PC to Router with ST_Cable)");
+            CreateCable(fromPort, toPort, isSTCableSelected);
+            return true;
+        }
+
+        // ═════════════════════════════════════════════════════════════════════════════════
+        // LEVEL 5 TREE TOPOLOGY: Switch-to-Switch and PC-to-Switch connections
+        // ═════════════════════════════════════════════════════════════════════════════════
+
+        // LEVEL 5 TASK 11-13: Switch (LanPort1/2/3) → Switch (LanPort1/2/3) with ST_Cable (tree hierarchy)
+        if ((fromName == "LanPort1" || fromName == "LanPort2" || fromName == "LanPort3" || fromName == "LanPort4") &&
+            (toName == "LanPort1" || toName == "LanPort2" || toName == "LanPort3" || toName == "LanPort4") &&
+            isSTCableSelected)
+        {
+            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 5 - Switch to Switch with ST_Cable)");
+            CreateCable(fromPort, toPort, isSTCableSelected);
+            return true;
+        }
+
+        // LEVEL 5 TASK 14-19: PC (PC_Port_In1) → Switch (LanPort1/2/3/4) with ST_Cable
+        if ((fromName == "PC_Port_In1" || fromName == "PC_Port_In2") &&
+            (toName == "LanPort1" || toName == "LanPort2" || toName == "LanPort3" || toName == "LanPort4") &&
+            isSTCableSelected)
+        {
+            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 5 - PC to Switch with ST_Cable)");
+            CreateCable(fromPort, toPort, isSTCableSelected);
+            return true;
+        }
+
+        // LEVEL 5 REVERSE: Switch (LanPort) → PC (PC_Port_In1) with ST_Cable (reverse direction)
+        if ((fromName == "LanPort1" || fromName == "LanPort2" || fromName == "LanPort3" || fromName == "LanPort4") &&
+            (toName == "PC_Port_In1" || toName == "PC_Port_In2") &&
+            isSTCableSelected)
+        {
+            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 5 - Switch to PC with ST_Cable)");
+            CreateCable(fromPort, toPort, isSTCableSelected);
+            return true;
+        }
+
         // Invalid connection
-        Debug.LogWarning($"⚠️ Invalid connection attempted: {fromName} → {toName}");
+        Debug.LogWarning($"Invalid connection attempted: {fromName} → {toName}");
         return false;
     }
 
@@ -433,26 +579,26 @@ public class CableManager : MonoBehaviour
     public string GetConnectionErrorMessage(Port fromPort, Port toPort)
     {
         if (fromPort == null || toPort == null)
-            return "❌ INVALID CONNECTION\nCannot connect - invalid ports";
+            return "INVALID CONNECTION - Cannot connect invalid ports";
 
         string fromName = fromPort.name.Trim();
         string toName = toPort.name.Trim();
 
         // Check if trying to connect same port to itself
         if (fromPort == toPort)
-            return "❌ INVALID CONNECTION\nCannot connect port to itself";
+            return "INVALID CONNECTION - Cannot connect port to itself";
 
         // Check for output to output or input to input
         if ((fromName.Contains("_Out") && toName.Contains("_Out")) || 
             (fromName.Contains("_In") && toName.Contains("_In")))
-            return "❌ INVALID CONNECTION\nConnect output port to input port";
+            return "INVALID CONNECTION - Connect output port to input port";
 
         // Wrong direction (trying to connect input to output)
         if (fromName.Contains("_In") && toName.Contains("_Out"))
-            return "❌ INVALID CONNECTION\nConnect FROM output TO input port";
+            return "INVALID CONNECTION - Connect FROM output TO input port";
 
         // Generic invalid connection
-        return $"❌ INVALID CONNECTION\n{fromName} cannot connect to {toName}";
+        return $"INVALID CONNECTION - {fromName} cannot connect to {toName}";
     }
 
     private bool DetermineCableType(Port fromPort, Port toPort)
@@ -548,11 +694,11 @@ public class CableManager : MonoBehaviour
             string toName = conn.toPort.name.Trim();
             if (fromName == "WiFi_Port_Out" && toName == "Router_Port_In")
             {
-                Debug.Log($"✓ WiFi→Router connection FOUND: {fromName} → {toName}");
+                Debug.Log($"WiFi to Router connection FOUND: {fromName} → {toName}");
                 return true;
             }
         }
-        Debug.Log($"✗ WiFi→Router connection NOT FOUND (checked {connections.Count} connections)");
+        Debug.Log($"WiFi to Router connection NOT FOUND (checked {connections.Count} connections)");
         return false;
     }
 
@@ -567,11 +713,11 @@ public class CableManager : MonoBehaviour
             string toName = conn.toPort.name.Trim();
             if (fromName == "Router_Port_Out" && (toName == "PC_Port_In1" || toName == "PC_Port_In2"))
             {
-                Debug.Log($"✓ Router→PC connection FOUND: {fromName} → {toName}");
+                Debug.Log($"Router to PC connection FOUND: {fromName} → {toName}");
                 return true;
             }
         }
-        Debug.Log($"✗ Router→PC connection NOT FOUND (checked {connections.Count} connections)");
+        Debug.Log($"Router to PC connection NOT FOUND (checked {connections.Count} connections)");
         return false;
     }
 
@@ -588,11 +734,11 @@ public class CableManager : MonoBehaviour
             if ((fromName == "Router_Port_Out" && toName == "PC_Port_In1") ||
                 (fromName == "PC_Port_In1" && toName == "Router_Port_Out"))
             {
-                Debug.Log($"✓ PC1→Router connection FOUND: {fromName} → {toName}");
+                Debug.Log($"PC1 to Router connection FOUND: {fromName} → {toName}");
                 return true;
             }
         }
-        Debug.Log($"✗ PC1→Router connection NOT FOUND (checked {connections.Count} connections)");
+        Debug.Log($"PC1 to Router connection NOT FOUND (checked {connections.Count} connections)");
         return false;
     }
 
@@ -611,11 +757,11 @@ public class CableManager : MonoBehaviour
                 (fromName == "Router_Port_Out" && toName == "PC_Port_In2") ||
                 (fromName == "PC_Port_In2" && toName == "Router_Port_Out"))
             {
-                Debug.Log($"✓ PC2→Router connection FOUND: {fromName} → {toName}");
+                Debug.Log($"PC2 to Router connection FOUND: {fromName} → {toName}");
                 return true;
             }
         }
-        Debug.Log($"✗ PC2→Router connection NOT FOUND (checked {connections.Count} connections)");
+        Debug.Log($"PC2 to Router connection NOT FOUND (checked {connections.Count} connections)");
         return false;
     }
 
@@ -634,11 +780,11 @@ public class CableManager : MonoBehaviour
                 ((fromName == "LanPort1" || fromName == "LanPort2" || 
                   fromName == "LanPort3" || fromName == "LanPort4") && toName == "Router_Port_Out"))
             {
-                Debug.Log($"✓ Router→Switch connection FOUND: {fromName} → {toName}");
+                Debug.Log($"Router to Switch connection FOUND: {fromName} → {toName}");
                 return true;
             }
         }
-        Debug.Log($"✗ Router→Switch connection NOT FOUND (checked {connections.Count} connections)");
+        Debug.Log($"Router to Switch connection NOT FOUND (checked {connections.Count} connections)");
         return false;
     }
 
@@ -668,19 +814,19 @@ public class CableManager : MonoBehaviour
             // Check: Switch → Target PC
             if (isSwitchPort && isPCPortIn && toDeviceParent == pcDevice)
             {
-                Debug.Log($"✓ Switch→PC connection FOUND: {fromName} → {toName}");
+                Debug.Log($"Switch to PC connection FOUND: {fromName} → {toName}");
                 return true;
             }
 
             // Check: Target PC → Switch (reverse direction)
             if (isPCPortIn && isSwitchPort && fromDeviceParent == pcDevice)
             {
-                Debug.Log($"✓ PC→Switch connection FOUND: {fromName} → {toName}");
+                Debug.Log($"PC to Switch connection FOUND: {fromName} → {toName}");
                 return true;
             }
         }
 
-        Debug.Log($"✗ Switch→PC connection NOT FOUND for PC (checked {connections.Count} connections)");
+        Debug.Log($"Switch to PC connection NOT FOUND for PC (checked {connections.Count} connections)");
         return false;
     }
 
@@ -689,7 +835,7 @@ public class CableManager : MonoBehaviour
     /// </summary>
     public bool IsSwitchToPC1Connected()
     {
-        var level3Manager = FindObjectOfType<Level3Manager>();
+        var level3Manager = FindAnyObjectByType<Level3Manager>();
         if (level3Manager != null)
         {
             return IsSwitchToPCConnected(level3Manager.GetPC1Device());
@@ -702,7 +848,7 @@ public class CableManager : MonoBehaviour
     /// </summary>
     public bool IsSwitchToPC2Connected()
     {
-        var level3Manager = FindObjectOfType<Level3Manager>();
+        var level3Manager = FindAnyObjectByType<Level3Manager>();
         if (level3Manager != null)
         {
             return IsSwitchToPCConnected(level3Manager.GetPC2Device());
@@ -715,7 +861,7 @@ public class CableManager : MonoBehaviour
     /// </summary>
     public bool IsSwitchToPC3Connected()
     {
-        var level3Manager = FindObjectOfType<Level3Manager>();
+        var level3Manager = FindAnyObjectByType<Level3Manager>();
         if (level3Manager != null)
         {
             return IsSwitchToPCConnected(level3Manager.GetPC3Device());
@@ -728,11 +874,214 @@ public class CableManager : MonoBehaviour
     /// </summary>
     public bool IsSwitchToPC4Connected()
     {
-        var level3Manager = FindObjectOfType<Level3Manager>();
+        var level3Manager = FindAnyObjectByType<Level3Manager>();
         if (level3Manager != null)
         {
             return IsSwitchToPCConnected(level3Manager.GetPC4Device());
         }
+        return false;
+    }
+
+    /// <summary>
+    /// Check if PC1→Router1 is connected (Level 4 - Task 7)
+    /// </summary>
+    public bool IsPC1ToRouter1Connected()
+    {
+        var level4Manager = FindAnyObjectByType<Level4Manager>();
+        if (level4Manager != null)
+        {
+            return IsPCToRouterConnected(level4Manager.GetPC1Device(), level4Manager.GetRouter1Device());
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Check if PC2→Router2 is connected (Level 4 - Task 8)
+    /// </summary>
+    public bool IsPC2ToRouter2Connected()
+    {
+        var level4Manager = FindAnyObjectByType<Level4Manager>();
+        if (level4Manager != null)
+        {
+            return IsPCToRouterConnected(level4Manager.GetPC2Device(), level4Manager.GetRouter2Device());
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Check if PC3→Router3 is connected (Level 4 - Task 9)
+    /// </summary>
+    public bool IsPC3ToRouter3Connected()
+    {
+        var level4Manager = FindAnyObjectByType<Level4Manager>();
+        if (level4Manager != null)
+        {
+            return IsPCToRouterConnected(level4Manager.GetPC3Device(), level4Manager.GetRouter3Device());
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Generic check: PC device connected to Router device (Level 4)
+    /// </summary>
+    public bool IsPCToRouterConnected(GameObject pcDevice, GameObject routerDevice)
+    {
+        if (pcDevice == null || routerDevice == null)
+        {
+            Debug.LogWarning($"IsPCToRouterConnected: pcDevice={pcDevice}, routerDevice={routerDevice}");
+            return false;
+        }
+
+        Debug.Log($"Checking PC to Router connection: {pcDevice.name} to {routerDevice.name}");
+        Debug.Log($"   Total connections stored: {connections.Count}");
+
+        foreach (var conn in connections)
+        {
+            if (conn.fromPort == null || conn.toPort == null)
+                continue;
+
+            GameObject fromDeviceParent = conn.fromPort.transform.root.gameObject;
+            GameObject toDeviceParent = conn.toPort.transform.root.gameObject;
+
+            string fromName = conn.fromPort.name.Trim();
+            string toName = conn.toPort.name.Trim();
+
+            Debug.Log($"   Checking connection: {fromName} ({fromDeviceParent.name}) → {toName} ({toDeviceParent.name})");
+
+            // Check if cable is ST_Cable (required for PC-to-Router connections)
+            if (!conn.isSTCable)
+            {
+                Debug.Log($"   Cable type is CO (Cross-Over), need ST (Straight-Through)");
+                continue;
+            }
+
+            // PC port types
+            bool isPCPort = (fromName.Contains("FastEthernet") || fromName == "PC_Port_In1" || fromName == "PC_Port_In2");
+            // Router_Port_Out is specifically for PC-to-Router connections
+            bool isRouterPortForPC = (toName == "Router_Port_Out" || toName.Contains("G0/") || toName.Contains("GigabitEthernet"));
+
+            if (isPCPort && isRouterPortForPC)
+            {
+                if ((fromDeviceParent == pcDevice && toDeviceParent == routerDevice) ||
+                    (fromDeviceParent == routerDevice && toDeviceParent == pcDevice))
+                {
+                    Debug.Log($"PC to Router connection FOUND: {fromName} → {toName}");
+                    return true;
+                }
+            }
+
+            // Also check reverse connections (Router port first)
+            bool fromIsRouterPortForPC = (fromName == "Router_Port_Out" || fromName.Contains("G0/") || fromName.Contains("GigabitEthernet"));
+            bool toIsPCPort = (toName.Contains("FastEthernet") || toName == "PC_Port_In1" || toName == "PC_Port_In2");
+
+            if (fromIsRouterPortForPC && toIsPCPort)
+            {
+                if ((fromDeviceParent == routerDevice && toDeviceParent == pcDevice) ||
+                    (fromDeviceParent == pcDevice && toDeviceParent == routerDevice))
+                {
+                    Debug.Log($"Router to PC connection FOUND: {fromName} → {toName}");
+                    return true;
+                }
+            }
+        }
+
+        Debug.Log($"PC to Router connection NOT FOUND (checked {connections.Count} connections)");
+        return false;
+    }
+
+    /// <summary>
+    /// Check if Router1→Router2 is connected (Level 4 - Task 10)
+    /// Routers must be connected with Cross-Over cable
+    /// </summary>
+    public bool IsRouter1ToRouter2Connected()
+    {
+        var level4Manager = FindAnyObjectByType<Level4Manager>();
+        if (level4Manager != null)
+        {
+            return IsRouterToRouterConnected(level4Manager.GetRouter1Device(), level4Manager.GetRouter2Device());
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Check if Router1→Router3 is connected (Level 4 - Task 11)
+    /// </summary>
+    public bool IsRouter1ToRouter3Connected()
+    {
+        var level4Manager = FindAnyObjectByType<Level4Manager>();
+        if (level4Manager != null)
+        {
+            return IsRouterToRouterConnected(level4Manager.GetRouter1Device(), level4Manager.GetRouter3Device());
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Check if Router2→Router3 is connected (Level 4 - Task 12)
+    /// </summary>
+    public bool IsRouter2ToRouter3Connected()
+    {
+        var level4Manager = FindAnyObjectByType<Level4Manager>();
+        if (level4Manager != null)
+        {
+            return IsRouterToRouterConnected(level4Manager.GetRouter2Device(), level4Manager.GetRouter3Device());
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Generic check: Two routers connected with Cross-Over cable (Level 4 mesh network)
+    /// </summary>
+    public bool IsRouterToRouterConnected(GameObject router1Device, GameObject router2Device)
+    {
+        if (router1Device == null || router2Device == null) return false;
+
+        Debug.Log($"Checking Router to Router connection: {router1Device.name} to {router2Device.name}");
+        Debug.Log($"Total connections stored: {connections.Count}");
+
+        foreach (var conn in connections)
+        {
+            if (conn.fromPort == null || conn.toPort == null)
+                continue;
+
+            GameObject fromDeviceParent = conn.fromPort.transform.root.gameObject;
+            GameObject toDeviceParent = conn.toPort.transform.root.gameObject;
+
+            string fromName = conn.fromPort.name.Trim();
+            string toName = conn.toPort.name.Trim();
+
+            Debug.Log($"Checking: {fromName} ({fromDeviceParent.name}) to {toName} ({toDeviceParent.name})");
+
+            // Check if cable is CO_Cable (required for Router-to-Router connections)
+            if (conn.isSTCable)
+            {
+                Debug.Log($"Cable type is ST, need CO");
+                continue; // Skip ST cables - only CO allowed for router-to-router
+            }
+
+            // Check for Router_Port_Out → Router_Port_In pattern (one router's output to another's input)
+            bool isOutToInPattern = (fromName == "Router_Port_Out" && toName == "Router_Port_In") ||
+                                   (fromName == "Router_Port_In" && toName == "Router_Port_Out");
+            
+            // Also accept G0/x patterns for compatibility
+            bool fromIsRouterPort = (fromName.Contains("G0/") || fromName.Contains("GigabitEthernet") || 
+                                    fromName == "Router_Port_Out" || fromName == "Router_Port_In");
+            bool toIsRouterPort = (toName.Contains("G0/") || toName.Contains("GigabitEthernet") || 
+                                  toName == "Router_Port_Out" || toName == "Router_Port_In");
+
+            if ((isOutToInPattern || (fromIsRouterPort && toIsRouterPort)))
+            {
+                // Check if one end connects to router1 and other to router2
+                if ((fromDeviceParent == router1Device && toDeviceParent == router2Device) ||
+                    (fromDeviceParent == router2Device && toDeviceParent == router1Device))
+                {
+                    Debug.Log($"Router to Router connection FOUND: {fromName} to {toName}");
+                    return true;
+                }
+            }
+        }
+
+        Debug.Log($"✗ Router↔Router connection NOT FOUND (checked {connections.Count} connections)");
         return false;
     }
 
@@ -748,4 +1097,115 @@ public class CableManager : MonoBehaviour
         connections.Clear();
         Debug.Log("🔧 All cables cleared");
     }
+
+    // ═══════════════════════════════════════════════════════════════════════════════
+    // LEVEL 5: TREE TOPOLOGY - Switch to Switch and PC to Switch Connections
+    // ═══════════════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Generic check: Two switches connected (Level 5 tree topology)
+    /// </summary>
+    public bool IsSwitchToSwitchConnected(GameObject switch1Device, GameObject switch2Device)
+    {
+        if (switch1Device == null || switch2Device == null) 
+        {
+            Debug.Log($"IsSwitchToSwitchConnected: One or both switches are null - switch1: {switch1Device?.name}, switch2: {switch2Device?.name}");
+            return false;
+        }
+
+        int switch1ID = switch1Device.GetHashCode();
+        int switch2ID = switch2Device.GetHashCode();
+        
+        Debug.Log($"🔍 Checking Switch-to-Switch: {switch1Device.name} (ID: {switch1ID}) ↔ {switch2Device.name} (ID: {switch2ID})");
+        Debug.Log($"   Total connections: {connections.Count}");
+
+        foreach (var conn in connections)
+        {
+            if (conn.lineRenderer == null)
+            {
+                Debug.Log($"   - Skipping connection with null lineRenderer");
+                continue;
+            }
+
+            GameObject fromDeviceParent = conn.fromPort?.transform.root.gameObject;
+            GameObject toDeviceParent = conn.toPort?.transform.root.gameObject;
+
+            if (fromDeviceParent == null || toDeviceParent == null)
+            {
+                Debug.Log($"   - Skipping connection with null device parent");
+                continue;
+            }
+
+            int fromDeviceID = fromDeviceParent.GetHashCode();
+            int toDeviceID = toDeviceParent.GetHashCode();
+            
+            Debug.Log($"   - Connection: {fromDeviceParent.name} ({fromDeviceID}) → {toDeviceParent.name} ({toDeviceID})");
+            Debug.Log($"       Ports: {conn.fromPort?.GetPortName()} → {conn.toPort?.GetPortName()}");
+
+            // Check if one switch connects to the other (bidirectional)
+            if ((fromDeviceID == switch1ID && toDeviceID == switch2ID) ||
+                (fromDeviceID == switch2ID && toDeviceID == switch1ID))
+            {
+                Debug.Log($"✅ Switch to Switch connection FOUND: {switch1Device.name} ↔ {switch2Device.name}");
+                return true;
+            }
+        }
+
+        Debug.Log($"❌ Switch to Switch connection NOT FOUND");
+        return false;
+    }
+
+    /// <summary>
+    /// Generic check: PC connected to Switch (Level 5 tree topology)
+    /// </summary>
+    public bool IsPCToSwitchConnected(GameObject pcDevice, GameObject switchDevice)
+    {
+        if (pcDevice == null || switchDevice == null)
+        {
+            Debug.Log($"IsPCToSwitchConnected: One or both devices are null - PC: {pcDevice?.name}, Switch: {switchDevice?.name}");
+            return false;
+        }
+
+        int pcID = pcDevice.GetHashCode();
+        int switchID = switchDevice.GetHashCode();
+        
+        Debug.Log($"🔍 Checking PC-to-Switch: {pcDevice.name} (ID: {pcID}) ↔ {switchDevice.name} (ID: {switchID})");
+        Debug.Log($"   Total connections: {connections.Count}");
+
+        foreach (var conn in connections)
+        {
+            if (conn.lineRenderer == null)
+            {
+                Debug.Log($"   - Skipping connection with null lineRenderer");
+                continue;
+            }
+
+            GameObject fromDeviceParent = conn.fromPort?.transform.root.gameObject;
+            GameObject toDeviceParent = conn.toPort?.transform.root.gameObject;
+
+            if (fromDeviceParent == null || toDeviceParent == null)
+            {
+                Debug.Log($"   - Skipping connection with null device parent");
+                continue;
+            }
+
+            int fromDeviceID = fromDeviceParent.GetHashCode();
+            int toDeviceID = toDeviceParent.GetHashCode();
+            
+            Debug.Log($"   - Connection: {fromDeviceParent.name} ({fromDeviceID}) → {toDeviceParent.name} ({toDeviceID})");
+            Debug.Log($"       Ports: {conn.fromPort?.GetPortName()} → {conn.toPort?.GetPortName()}");
+
+            // Check if PC connects to Switch (bidirectional)
+            if ((fromDeviceID == pcID && toDeviceID == switchID) ||
+                (fromDeviceID == switchID && toDeviceID == pcID))
+            {
+                Debug.Log($"✅ PC to Switch connection FOUND: {pcDevice.name} ↔ {switchDevice.name}");
+                return true;
+            }
+        }
+
+        Debug.Log($"❌ PC to Switch connection NOT FOUND");
+        return false;
+    }
 }
+

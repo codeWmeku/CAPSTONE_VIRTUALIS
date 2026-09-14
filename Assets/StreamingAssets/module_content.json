@@ -933,6 +933,918 @@
           ]
         }
       ]
+    },
+    {
+      "id": 5,
+      "sections": [
+        {
+          "id": 1,
+          "title": "Introduction",
+          "content": [
+            {
+              "type": "heading",
+              "text": "What Is Mesh Topology?"
+            },
+            {
+              "type": "paragraph",
+              "text": "A mesh topology is a network topology in which devices are connected to other devices through multiple direct connections. Unlike a star topology, where devices communicate through one central switch, mesh topology provides several possible paths for data to travel."
+            },
+            {
+              "type": "paragraph",
+              "text": "Mesh topology is commonly used in networks where reliability, redundancy, and continuous communication are important."
+            },
+            {
+              "type": "tip",
+              "text": "Think of mesh as a web of connections — if one path breaks, data can still travel through another."
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "How Mesh Topology Works",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Multiple Paths Between Devices"
+            },
+            {
+              "type": "paragraph",
+              "text": "In a mesh network, each device has connections to one or more other devices. For example, with four computers (PC1, PC2, PC3, PC4), a full mesh gives every computer a direct connection to every other computer."
+            },
+            {
+              "type": "diagram",
+              "diagram": "   PC1\n  / | \\\nPC2-+-PC3\n  \\ | /\n   PC4"
+            },
+            {
+              "type": "paragraph",
+              "text": "This creates multiple communication paths. If PC1 needs to reach PC4 and the direct link fails, another path through PC2 or PC3 can be used instead."
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Types: Full Mesh",
+          "content": [
+            {
+              "type": "heading",
+              "text": "A. Full Mesh"
+            },
+            {
+              "type": "paragraph",
+              "text": "In a full mesh topology, every device is directly connected to every other device."
+            },
+            {
+              "type": "diagram",
+              "diagram": "  PC1 --- PC2\n  | X     X |\n  PC3 --- PC4\n\n  (every device links to all others)"
+            },
+            {
+              "type": "heading",
+              "text": "Full Mesh Advantages"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Very reliable — multiple paths are always available.",
+                "One failed connection does not stop communication.",
+                "Good fault tolerance across the entire network.",
+                "Devices can communicate directly without a central hub."
+              ]
+            },
+            {
+              "type": "heading",
+              "text": "Full Mesh Disadvantages"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Requires many cables or connections.",
+                "Expensive to install and maintain.",
+                "Difficult to configure as the network grows.",
+                "Each device needs multiple network interfaces or ports."
+              ]
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Types: Partial Mesh",
+          "content": [
+            {
+              "type": "heading",
+              "text": "B. Partial Mesh"
+            },
+            {
+              "type": "paragraph",
+              "text": "In a partial mesh topology, only some devices have multiple connections. Others may have just one or two links."
+            },
+            {
+              "type": "diagram",
+              "diagram": "   PC1\n  /   \\\nPC2---PC3\n      |\n     PC4"
+            },
+            {
+              "type": "paragraph",
+              "text": "Partial mesh is generally less expensive and easier to manage than a full mesh, while still providing redundancy on the most critical links."
+            },
+            {
+              "type": "callout",
+              "variant": "info",
+              "text": "Partial mesh is a practical compromise — redundancy where it matters most, without the full cost of connecting every device to every other."
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Number of Connections",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Connection Formula"
+            },
+            {
+              "type": "paragraph",
+              "text": "The number of connections in a full mesh grows rapidly as more devices are added. The formula is:"
+            },
+            {
+              "type": "diagram",
+              "diagram": "  Connections = n(n - 1) / 2\n\n  n = number of devices"
+            },
+            {
+              "type": "heading",
+              "text": "Connection Count Examples"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "2 devices  =  1 connection",
+                "3 devices  =  3 connections",
+                "4 devices  =  6 connections",
+                "5 devices  =  10 connections",
+                "6 devices  =  15 connections",
+                "10 devices =  45 connections"
+              ]
+            },
+            {
+              "type": "callout",
+              "variant": "warning",
+              "text": "This rapid growth in connections is why full mesh becomes expensive and difficult to manage in large networks."
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Advantages",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Why Use Mesh Topology?"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "High Reliability — the network keeps running even if one connection fails.",
+                "Fault Tolerance — a broken link does not affect the entire network.",
+                "Multiple Paths — data can travel through different routes to reach its destination.",
+                "Better Privacy — devices communicate directly without passing through a shared central device.",
+                "Easy Fault Identification — independent connections make it easier to isolate a failed link."
+              ]
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "title": "Disadvantages",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Limitations of Mesh Topology"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Expensive — requires many cables, ports, and network interfaces.",
+                "Complex Installation — many individual connections are difficult to set up.",
+                "Difficult Maintenance — more connections means more to manage as the network grows.",
+                "More Hardware Required — each device needs multiple ports for direct connections.",
+                "Not Practical for Large Networks — cost and complexity grow too quickly with scale."
+              ]
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "title": "Real-Life Applications",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Where Mesh Topology Is Used"
+            },
+            {
+              "type": "paragraph",
+              "text": "Mesh topology is best suited for environments where network availability is critical."
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Wireless Mesh Networks — Wi-Fi access points link to each other for wider coverage.",
+                "Military Networks — multiple paths maintain connectivity when some links go down.",
+                "Smart Cities — sensors and devices communicate across redundant network paths.",
+                "Industrial Networks — factories use redundant links between machines and control systems.",
+                "Internet Infrastructure — key routers are interconnected with redundant paths for reliability."
+              ]
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "title": "Mesh vs. Star Topology",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Comparison"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Central device: Star requires one; Mesh does not.",
+                "Reliability: Star is moderate to high; Mesh is very high.",
+                "Cost: Star is lower; Mesh is higher.",
+                "Installation: Star is easier; Mesh is more complex.",
+                "Redundancy: Star is limited; Mesh is high.",
+                "Troubleshooting: Star is straightforward; Mesh is more complex.",
+                "Scalability: Star scales well; Full mesh becomes costly at scale.",
+                "Failure impact: Star central device failure affects all; Mesh link failure has limited impact."
+              ]
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "title": "Simple Example",
+          "content": [
+            {
+              "type": "heading",
+              "text": "College Campus Network"
+            },
+            {
+              "type": "paragraph",
+              "text": "Imagine a campus connecting four buildings: Administration, Library, Computer Lab, and Engineering. With mesh topology, each building has multiple paths to reach the others."
+            },
+            {
+              "type": "diagram",
+              "diagram": "  Admin --- Library\n    |  \\ /  |\n    |  / \\  |\n  Eng ----- Lab"
+            },
+            {
+              "type": "callout",
+              "variant": "info",
+              "text": "If the direct link between Admin and Library fails, communication can continue through Engineering or the Computer Lab."
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "title": "Summary",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Key Points to Remember"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Mesh topology connects devices through multiple direct paths.",
+                "Full mesh: every device connects directly to every other device.",
+                "Partial mesh: only selected devices have multiple connections.",
+                "High reliability and fault tolerance are its greatest strengths.",
+                "High cost and complexity are its greatest weaknesses.",
+                "Best suited for critical environments where uptime is a priority."
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "Mesh topology is ideal when reliability and redundancy matter more than cost and simplicity. Its strength is multiple communication paths; its weakness is the expense and complexity of maintaining those connections."
+            },
+            {
+              "type": "callout",
+              "variant": "success",
+              "text": "You have completed the Mesh Topology module. You now understand how mesh networks provide redundancy through multiple direct connections."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "sections": [
+        {
+          "id": 1,
+          "title": "Introduction",
+          "content": [
+            {
+              "type": "heading",
+              "text": "What Is Ring Topology?"
+            },
+            {
+              "type": "paragraph",
+              "text": "A Ring Topology is a network topology in which each device is connected to exactly two other devices, forming a closed loop. Data travels from one device to the next around the ring until it reaches its destination."
+            },
+            {
+              "type": "diagram",
+              "diagram": "    PC1\n   /   \\\n PC2   PC5\n  |     |\n PC3---PC4"
+            },
+            {
+              "type": "paragraph",
+              "text": "Unlike a star topology, there is usually no central switch. Each device connects only to its two immediate neighbors in the ring."
+            },
+            {
+              "type": "tip",
+              "text": "Think of ring topology like a relay race — data is passed from one device to the next all the way around the loop."
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "How Ring Topology Works",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Data Travel Around the Ring"
+            },
+            {
+              "type": "paragraph",
+              "text": "Each device in the ring has exactly two connections — one to the device before it and one to the device after it."
+            },
+            {
+              "type": "diagram",
+              "diagram": "PC1->PC2->PC3->PC4->PC5\n^                    |\n|____________________|"
+            },
+            {
+              "type": "paragraph",
+              "text": "When PC1 wants to send data to PC4, the data travels through the ring: PC1 -> PC2 -> PC3 -> PC4."
+            },
+            {
+              "type": "heading",
+              "text": "Unidirectional Ring"
+            },
+            {
+              "type": "paragraph",
+              "text": "In a unidirectional ring, data travels in only one direction around the loop."
+            },
+            {
+              "type": "diagram",
+              "diagram": "PC1->PC2->PC3->PC4->PC5\n^                    |\n|____________________|"
+            },
+            {
+              "type": "heading",
+              "text": "Bidirectional Ring"
+            },
+            {
+              "type": "paragraph",
+              "text": "In a bidirectional ring, data can travel in either direction. This provides an alternative path if one direction becomes unavailable."
+            },
+            {
+              "type": "diagram",
+              "diagram": "  ->->->->\nPC1       PC2\n^           v\nPC5       PC3\n  <-<PC4<-<"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Token Passing",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Controlling Who Transmits"
+            },
+            {
+              "type": "paragraph",
+              "text": "One important concept in ring networks is token passing. A small control frame called a token circulates continuously around the ring. A device must obtain the token before it can transmit data."
+            },
+            {
+              "type": "diagram",
+              "diagram": "  [TOKEN]->\nPC1->PC2->PC3->PC4->PC5\n^                    |\n|____________________|"
+            },
+            {
+              "type": "heading",
+              "text": "Token Passing Example"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "The token travels continuously around the ring.",
+                "PC2 receives the token and wants to send a file to PC5.",
+                "PC2 attaches its data to the transmission.",
+                "The data travels through PC3 and PC4.",
+                "PC5 receives and processes the data.",
+                "The token is released for the next device to use."
+              ]
+            },
+            {
+              "type": "callout",
+              "variant": "info",
+              "text": "Token passing prevents multiple devices from transmitting at the same time, reducing collisions on the network."
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Key Components",
+          "content": [
+            {
+              "type": "heading",
+              "text": "What Makes Up a Ring Network"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Computers/PCs — send and receive data around the ring.",
+                "Network Interface Card (NIC) — allows each device to connect to and communicate over the ring.",
+                "Network cables — the physical links connecting each device to its two neighbors.",
+                "Token — a small control frame that circulates to manage transmission rights.",
+                "Data/Frames — the information transmitted around the ring from device to device."
+              ]
+            },
+            {
+              "type": "callout",
+              "variant": "info",
+              "text": "In older ring networks, a technology called Token Ring (IEEE 802.5) was commonly used. Modern networks rarely use physical ring topology."
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Advantages",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Strengths of Ring Topology"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Organized Transmission — data follows a predictable, established path around the ring.",
+                "Reduced Collisions — token passing controls access so devices do not transmit simultaneously.",
+                "Equal Access — every device gets a turn to transmit; no single device dominates.",
+                "Handles Heavy Traffic — performs efficiently when many devices communicate using an appropriate ring protocol.",
+                "Clear Transmission Path — the loop structure makes it straightforward to trace how data travels."
+              ]
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Disadvantages",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Weaknesses of Ring Topology"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Single failure can disrupt the ring — in a basic single ring, one broken link can stop communication.",
+                "Troubleshooting is difficult — finding the faulty device or cable takes time.",
+                "Adding or removing devices — changing the ring requires modifying existing connections.",
+                "Network changes cause disruption — modifying a physical ring can temporarily interrupt communication.",
+                "Less common today — modern networks generally use star or switched Ethernet instead."
+              ]
+            },
+            {
+              "type": "diagram",
+              "diagram": "PC1->PC2->PC3 X PC4->PC5\n\n  X = broken link\nPC4 loses communication"
+            },
+            {
+              "type": "callout",
+              "variant": "warning",
+              "text": "In a single ring, one failed connection can isolate devices further along the ring from the rest of the network."
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "title": "Ring vs. Star Topology",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Comparison"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Structure: Ring is a closed loop; Star uses a central device.",
+                "Central device: Ring usually has none; Star requires a switch or hub.",
+                "Data path: Ring passes device to device; Star goes device -> switch -> device.",
+                "Cable failure: Ring can affect the whole loop; Star usually affects only one device.",
+                "Troubleshooting: Ring is more difficult; Star is easier.",
+                "Expansion: Ring is more complicated; Star is easier.",
+                "Modern use: Ring is less common; Star is very common."
+              ]
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "title": "Real-Life Applications",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Where Ring Topology Is Used"
+            },
+            {
+              "type": "paragraph",
+              "text": "Ring configurations have been used where redundancy and predictable communication paths are important."
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Telecommunication networks — backbone rings carry traffic across wide areas.",
+                "Industrial networks — factory control systems use ring layouts for reliability.",
+                "Metro and wide-area networks — city-scale fiber rings connect multiple sites.",
+                "Fiber-optic infrastructure — SONET/SDH rings are a classic example of ring topology in use.",
+                "Some data center networks — dual-ring designs provide redundancy for critical systems."
+              ]
+            },
+            {
+              "type": "callout",
+              "variant": "info",
+              "text": "Modern implementations often use dual rings so that traffic can continue through the second ring if one ring fails."
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "title": "Physical vs. Logical Ring",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Two Types of Ring"
+            },
+            {
+              "type": "heading",
+              "text": "Physical Ring"
+            },
+            {
+              "type": "paragraph",
+              "text": "The actual cables form a physical circle — each device is wired directly to its two neighbors."
+            },
+            {
+              "type": "diagram",
+              "diagram": "PC1 - PC2\n |       |\nPC5 - PC4\n  \\   /\n   PC3"
+            },
+            {
+              "type": "heading",
+              "text": "Logical Ring"
+            },
+            {
+              "type": "paragraph",
+              "text": "The physical cables may look different (e.g. connected through switches), but the protocol controls communication in a ring-like pattern. The ring exists in how data flows, not necessarily how cables are laid."
+            },
+            {
+              "type": "tip",
+              "text": "Physical topology = how cables are actually laid. Logical topology = how data actually flows."
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "title": "Classroom Example",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Five Computers in a Lab"
+            },
+            {
+              "type": "diagram",
+              "diagram": "    PC1\n   /   \\\n PC2   PC5\n  |     |\n PC3---PC4"
+            },
+            {
+              "type": "paragraph",
+              "text": "PC1 needs to send a file to PC4. The data travels: PC1 -> PC2 -> PC3 -> PC4."
+            },
+            {
+              "type": "paragraph",
+              "text": "If PC3 is disconnected in a simple single ring, the normal path is broken and PC4 may lose communication — which is why redundancy matters in real ring networks."
+            },
+            {
+              "type": "diagram",
+              "diagram": "PC1->PC2-> X ->PC4->PC5\n\n  X = PC3 disconnected\nPath to PC4 is broken"
+            },
+            {
+              "type": "callout",
+              "variant": "warning",
+              "text": "This is why practical ring networks often use dual rings or other redundancy mechanisms to keep the network running when one link fails."
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "title": "Summary",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Key Terms"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Ring Topology — devices connected in a closed loop, each linking to exactly two neighbors.",
+                "Token — a control frame that circulates to determine which device may transmit.",
+                "Unidirectional — data travels in one direction only around the ring.",
+                "Bidirectional — data can travel in either direction around the ring.",
+                "Redundancy — an alternative path or connection that keeps the network running when a failure occurs.",
+                "Fault — a problem with a device, cable, or connection in the ring."
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "Ring topology connects devices in a closed loop. Data travels device to device around the ring. Traditional ring networks used token passing to control transmission. Its strength is organized and predictable communication; its weakness is that a single failure in a simple ring can disrupt the entire loop."
+            },
+            {
+              "type": "callout",
+              "variant": "success",
+              "text": "You have completed the Ring Topology module. Remember: Ring topology = devices connected in a closed loop."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "sections": [
+        {
+          "id": 1,
+          "title": "Introduction",
+          "content": [
+            {
+              "type": "heading",
+              "text": "What Is Tree Topology?"
+            },
+            {
+              "type": "paragraph",
+              "text": "A Tree Network Topology combines characteristics of star and bus topology, organizing devices in a hierarchical structure — similar to the branches of a tree."
+            },
+            {
+              "type": "paragraph",
+              "text": "One main device acts as the root. Other devices are connected beneath it in levels, branching outward like a tree."
+            },
+            {
+              "type": "diagram",
+              "diagram": "    [Root Router]\n         |\n  [Switch1] [Switch2]\n   /    \\    /    \\\n [PC1][PC2][PC3][PC4]"
+            },
+            {
+              "type": "tip",
+              "text": "Tree topology is essentially a hierarchy of star networks — each switch forms its own star, and those stars connect up to a higher-level device."
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "How Tree Topology Works",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Hierarchical Arrangement"
+            },
+            {
+              "type": "paragraph",
+              "text": "In a college network, the main router connects to department switches. Each department switch connects to floor switches, which then connect to the computers used by students and staff."
+            },
+            {
+              "type": "diagram",
+              "diagram": "    Internet\n        |\n   Main Router\n   /          \\\n CCS Dept.  Eng. Dept.\n  /    \\      /    \\\nSW1   SW2  SW3   SW4\n |     |    |     |\nPCs   PCs  PCs   PCs"
+            },
+            {
+              "type": "paragraph",
+              "text": "Data flows up and down the hierarchy. A computer in CCS sends data up through its switch to the main router, which then routes it to the correct destination."
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Main Components",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Parts of a Tree Network"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Root device — the highest-level device (router or core switch) at the top of the hierarchy.",
+                "Parent devices — switches that connect to and manage lower-level devices beneath them.",
+                "Child devices — switches, computers, or printers connected underneath a parent device.",
+                "Branches — the connections between different levels of the network.",
+                "End devices — computers, printers, servers, and IP phones used by network users."
+              ]
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Characteristics",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Key Characteristics of Tree Topology"
+            },
+            {
+              "type": "heading",
+              "text": "Hierarchical Structure"
+            },
+            {
+              "type": "diagram",
+              "diagram": "Level 1:   Router\n               |\nLevel 2:  Main Switch\n          /        \\\nLevel 3: SW-A      SW-B\n          |          |\nLevel 4: PCs        PCs"
+            },
+            {
+              "type": "heading",
+              "text": "Combination of Topologies"
+            },
+            {
+              "type": "paragraph",
+              "text": "Tree topology combines star topology (devices connecting to a central switch) with a hierarchical backbone connecting those switches together."
+            },
+            {
+              "type": "heading",
+              "text": "Other Key Characteristics"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Scalable — add switches and devices to existing branches without redesigning the network.",
+                "Centralized Management — higher-level devices control multiple lower-level segments.",
+                "Departmental Organization — each branch can represent a different department or building."
+              ]
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Advantages",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Strengths of Tree Topology"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Highly scalable — expand the network by adding switches and branches as needed.",
+                "Easy to manage — administrators manage individual departments or branches independently.",
+                "Supports large networks — suitable for schools, universities, companies, and large organizations.",
+                "Easier troubleshooting — problems can often be isolated to one branch or section.",
+                "Departmental organization — different branches represent different departments or buildings."
+              ]
+            },
+            {
+              "type": "diagram",
+              "diagram": "  Main Router\n       |\n  Switch A -- OK\n       |\n  Switch B -- Problem\n       |\n      PCs"
+            },
+            {
+              "type": "callout",
+              "variant": "info",
+              "text": "When a problem occurs, the administrator can focus on the specific branch (Switch B and its devices) without affecting the rest of the network."
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Disadvantages",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Weaknesses of Tree Topology"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Dependency on higher-level devices — if a parent switch fails, all devices below it lose connectivity.",
+                "More expensive — requires more switches, cables, and equipment than simpler topologies.",
+                "More complex than star — designing and maintaining a large hierarchy requires careful planning.",
+                "Backbone failure affects many devices — a broken main connection can disconnect several branches.",
+                "Requires careful configuration — switches, routers, and IP addresses all need proper setup."
+              ]
+            },
+            {
+              "type": "callout",
+              "variant": "warning",
+              "text": "The higher up a device is in the tree, the more devices depend on it. A root or core switch failure can bring down the entire network."
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "title": "Tree vs. Star Topology",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Comparison"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Structure: Star is centralized; Tree is hierarchical.",
+                "Main device: Star uses one switch/hub; Tree uses a root device with multiple levels.",
+                "Size: Star suits small to medium networks; Tree suits medium to very large networks.",
+                "Expansion: Star is moderate; Tree is high.",
+                "Management: Star is easy; Tree is moderate.",
+                "Cost: Star is lower; Tree is higher.",
+                "Example use: Star for a computer lab; Tree for a university campus."
+              ]
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "title": "Real-Life Example",
+          "content": [
+            {
+              "type": "heading",
+              "text": "College Campus Network"
+            },
+            {
+              "type": "paragraph",
+              "text": "A college campus uses tree topology to connect all its buildings to one main network."
+            },
+            {
+              "type": "diagram",
+              "diagram": "      Internet\n          |\n     Main Router\n          |\n     Core Switch\n   /      |      \\\n Bldg-A  Bldg-B  Bldg-C\n   |        |        |\n  SWs     SWs     SWs\n   |        |        |\n  PCs     PCs     PCs"
+            },
+            {
+              "type": "paragraph",
+              "text": "Each building has its own switches and computers but remains connected to the main campus network through the core switch and router."
+            },
+            {
+              "type": "callout",
+              "variant": "info",
+              "text": "Tree topology is ideal for schools, universities, offices, and large organizations that need a structured, scalable network."
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "title": "Tree Topology in Packet Tracer",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Lab Activity Setup"
+            },
+            {
+              "type": "paragraph",
+              "text": "In Cisco Packet Tracer, a basic tree topology can be built using the following devices:"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "1 Router — acts as the root device.",
+                "3 Switches — one core switch and two branch switches.",
+                "6 or more PCs — end devices connected to the branch switches.",
+                "Copper Straight-Through cables — to connect all devices."
+              ]
+            },
+            {
+              "type": "diagram",
+              "diagram": "      Router\n         |\n    Core Switch\n    /          \\\nSwitch 1     Switch 2\n /    \\       /    \\\nPC1   PC2   PC3   PC4"
+            },
+            {
+              "type": "callout",
+              "variant": "success",
+              "text": "After building the topology, configure IP addresses on each device and test connectivity between PCs in different branches using ping."
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "title": "Summary",
+          "content": [
+            {
+              "type": "heading",
+              "text": "Learning Objectives Recap"
+            },
+            {
+              "type": "keypoints",
+              "items": [
+                "Define tree network topology and explain its hierarchical structure.",
+                "Identify its components: root device, parent switches, child devices, branches, and end devices.",
+                "Explain its advantages: scalability, departmental organization, and easier fault isolation.",
+                "Explain its disadvantages: dependency on parent devices and higher cost.",
+                "Compare tree topology with star and other network topologies.",
+                "Construct a basic tree topology in Cisco Packet Tracer and test connectivity."
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "Tree topology organizes a network into levels. A root device connects to branches, each branch can contain additional switches, and end devices connect at the lowest level. It is the standard choice for large, structured networks like campuses and corporations."
+            },
+            {
+              "type": "callout",
+              "variant": "success",
+              "text": "You have completed the Tree Topology module. Key idea: Tree topology = a hierarchy of star networks, branching from a single root device."
+            }
+          ]
+        }
+      ]
     }
   ]
 }
+
+
+

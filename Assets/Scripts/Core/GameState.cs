@@ -111,6 +111,7 @@ public static class GameState
     public static bool IsLevelUnlocked(int levelId)
     {
         if (levelId == 1) return true; // First level always unlocked
+        if (levelId == 5) return true; // TESTING: Level 5 always unlocked for development
         return IsLevelCompleted(levelId - 1); // Unlocked if previous is completed
     }
 
@@ -118,7 +119,7 @@ public static class GameState
     public static int GetHighestUnlockedLevel()
     {
         int level = 1;
-        int maxLevel = 3; // Maximum 3 levels
+        int maxLevel = 5; // Maximum 5 levels
         while (level <= maxLevel && IsLevelUnlocked(level))
         {
             level++;
@@ -154,7 +155,7 @@ public static class GameState
         PlayerPrefs.DeleteKey(CURRENT_LEVEL_KEY);
         PlayerPrefs.DeleteKey(LAST_SESSION_KEY);
         
-        int maxLevel = 3;
+        int maxLevel = 5;
         for (int i = 1; i <= maxLevel; i++)
         {
             string completedKey = LEVEL_COMPLETED_PREFIX + i;
@@ -176,7 +177,7 @@ public static class GameState
         Debug.Log($"Current Level: {CurrentLevel}");
         Debug.Log($"Highest Unlocked Level: {GetHighestUnlockedLevel()}");
         
-        int maxLevel = 3;
+        int maxLevel = 5;
         for (int i = 1; i <= maxLevel; i++)
         {
             bool completed = IsLevelCompleted(i);
