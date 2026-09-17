@@ -111,7 +111,6 @@ public static class GameState
     public static bool IsLevelUnlocked(int levelId)
     {
         if (levelId == 1) return true; // First level always unlocked
-        if (levelId == 5) return true; // TESTING: Level 5 always unlocked for development
         return IsLevelCompleted(levelId - 1); // Unlocked if previous is completed
     }
 

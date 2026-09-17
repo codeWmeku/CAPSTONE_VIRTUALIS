@@ -1352,7 +1352,7 @@ public class Level5Manager : MonoBehaviour
 
     public void AdvanceTask()
     {
-        if ((int)currentTask < 21)
+        if ((int)currentTask < 22)
         {
             currentTask = (TaskType)((int)currentTask + 1);
             Debug.Log($"Advanced to Task {(int)currentTask}");
