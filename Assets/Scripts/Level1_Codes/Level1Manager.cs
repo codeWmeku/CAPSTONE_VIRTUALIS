@@ -754,6 +754,13 @@ public class Level1Manager : MonoBehaviour
         if ((int)currentTask - 1 >= 0 && (int)currentTask - 1 < completedTasks.Length)
         {
             completedTasks[(int)currentTask - 1] = true;
+            
+            // Save task completion to SessionManager
+            if (SessionManager.Instance != null)
+            {
+                SessionManager.Instance.MarkTaskCompleted((int)currentTask - 1);
+                Debug.Log($"✓ SessionManager: Task {(int)currentTask - 1} marked as completed");
+            }
         }
 
         currentTask++;
@@ -767,6 +774,24 @@ public class Level1Manager : MonoBehaviour
         UpdateTaskUI();
         UpdateProgressUI();
         UpdatePortVisibility();
+        
+        // Save current task and progress to SessionManager
+        if (SessionManager.Instance != null)
+        {
+            SessionManager.Instance.SetCurrentTask((int)currentTask);
+            
+            // Calculate and save progress percentage
+            int tasksCompleted = 0;
+            for (int i = 0; i < completedTasks.Length; i++)
+            {
+                if (completedTasks[i])
+                    tasksCompleted++;
+            }
+            float progressPercentage = (tasksCompleted * 100f) / completedTasks.Length;
+            SessionManager.Instance.SetProgressPercentage(progressPercentage);
+            
+            Debug.Log($"✓ SessionManager: Saved Task {(int)currentTask}, Progress: {progressPercentage}%");
+        }
     }
 
     /// <summary>
@@ -820,13 +845,13 @@ public class Level1Manager : MonoBehaviour
                                     "Router manages traffic between WiFi and\nwired networks using routing tables.",
             
             TaskType.PlacePC => "Click PC button, then tap to place\nPersonal Computer\n\n" +
-                                "PC connects to network via Fa0/1 interface\nto send and receive data.",
+                                "PC connects to network via Network Interface Card (NIC) Fa0/1\nto send and receive data.",
             
             TaskType.ConnectWiFiToRouter => "Click Straight-Through Cable button\nDrag from WiFi port to Router Fa0/0\n\n" +
-                                            "ST cable connects AP to Router for\nwireless signal handoff to network.",
+                                            "ST cable connects AP to Router FastEthernet input\nfor wireless signal handoff to network.",
             
-            TaskType.ConnectRouterToPC => "Click Straight-Through Cable button\nDrag from Router Fa0/1 to PC Fa0/1\n\n" +
-                                          "ST cable connects Router output to PC\ninput completing the network path.",
+            TaskType.ConnectRouterToPC => "Click Straight-Through Cable button\nDrag from Router Fa0/1 to PC NIC Fa0/1\n\n" +
+                                          "ST cable connects Router output to PC Network Interface\nCompleting the network path.",
             
             TaskType.ConfigurePC => "Enter Host-Name and IP 192.168.0.2\n\n" +
                                     "Layer 3 addressing assigns unique identity\nallowing PC to communicate on network.",

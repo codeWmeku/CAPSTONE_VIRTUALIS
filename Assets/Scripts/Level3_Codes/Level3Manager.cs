@@ -891,38 +891,39 @@ public class Level3Manager : MonoBehaviour
                                    "Central switch connects all 4 PCs\nin a star topology.",
             
             TaskType.PlacePC1 => "Click PC button, then tap to place\nPersonal Computer 1\n\n" +
-                                "PC1 connects to the central switch.",
+                                "PC1 connects to the central switch via Network Interface Card (NIC) Fa0/1.",
             
             TaskType.PlacePC2 => "Click PC button, then tap to place\nPersonal Computer 2\n\n" +
-                                "PC2 connects to the central switch.",
+                                "PC2 connects to the central switch via Network Interface Card (NIC) Fa0/1.",
             
             TaskType.PlacePC3 => "Click PC button, then tap to place\nPersonal Computer 3\n\n" +
-                                "PC3 connects to the central switch.",
+                                "PC3 connects to the central switch via Network Interface Card (NIC) Fa0/1.",
             
             TaskType.PlacePC4 => "Click PC button, then tap to place\nPersonal Computer 4\n\n" +
-                                "PC4 connects to the central switch.",
+                                "PC4 connects to the central switch via Network Interface Card (NIC) Fa0/1.",
             
-            TaskType.ConnectPC1 => "Click Straight-Through Cable button\nDrag from Switch to PC1\n\n" +
-                                  "Connect PC1 to switch port.",
+            TaskType.ConnectPC1 => "Click Straight-Through Cable button\nDrag from Switch Access Port Fa0/1 to PC1 NIC Fa0/1\n\n" +
+                                  "ST cable connects PC1 to switch port.",
             
-            TaskType.ConnectPC2 => "Click Straight-Through Cable button\nDrag from Switch to PC2\n\n" +
-                                  "Connect PC2 to switch port.",
+            TaskType.ConnectPC2 => "Click Straight-Through Cable button\nDrag from Switch Access Port Fa0/2 to PC2 NIC Fa0/1\n\n" +
+                                  "ST cable connects PC2 to switch port.",
             
-            TaskType.ConnectPC3 => "Click Straight-Through Cable button\nDrag from Switch to PC3\n\n" +
-                                  "Connect PC3 to switch port.",
+            TaskType.ConnectPC3 => "Click Straight-Through Cable button\nDrag from Switch Access Port Fa0/3 to PC3 NIC Fa0/1\n\n" +
+                                  "ST cable connects PC3 to switch port.",
             
-            TaskType.ConnectPC4 => "Click Straight-Through Cable button\nDrag from Switch to PC4\n\n" +
-                                  "Connect PC4 to switch port.",
+            TaskType.ConnectPC4 => "Click Straight-Through Cable button\nDrag from Switch Access Port Fa0/4 to PC4 NIC Fa0/1\n\n" +
+                                  "ST cable connects PC4 to switch port.",
             
-            TaskType.ConfigureIPs => "Configure IP addresses:\n\n" +
-                                    "PC1: 192.168.20.2\nPC2: 192.168.20.3\n" +
-                                    "PC3: 192.168.20.4\nPC4: 192.168.20.5\n" +
+            TaskType.ConfigureIPs => "Configure IP addresses for each device:\n\n" +
+                                    "Switch (Gateway): 192.168.1.1\n\n" +
+                                    "PC1 (NIC Fa0/1): 192.168.1.2\nPC2 (NIC Fa0/1): 192.168.1.3\n" +
+                                    "PC3 (NIC Fa0/1): 192.168.1.4\nPC4 (NIC Fa0/1): 192.168.1.5\n" +
                                     "Subnet: 255.255.255.0",
             
             TaskType.PingTest => "Click Ping button on PC1\nTest connectivity:\n\n" +
-                                "▶ Test 1: PC1 → PC3\n" +
-                                "▶ Test 2: PC2 → PC4\n\n" +
-                                "Each test turns cables green if successful.",
+                                "▶ Test 1: PC1 (192.168.1.2) → PC3 (192.168.1.4)\n" +
+                                "▶ Test 2: PC2 (192.168.1.3) → PC4 (192.168.1.5)\n\n" +
+                                "Each test turns cables green if successful via Switch.",
             
             TaskType.Complete => "✓ LEVEL 3 COMPLETE\n\n" +
                                 "Successfully built and tested a\nStar Topology network!",
@@ -1015,6 +1016,14 @@ public class Level3Manager : MonoBehaviour
         if (taskIndex >= 0 && taskIndex < completedTasks.Length)
         {
             completedTasks[taskIndex] = true;
+            
+            // Save task completion to SessionManager
+            if (SessionManager.Instance != null)
+            {
+                SessionManager.Instance.MarkTaskCompleted(taskIndex);
+                Debug.Log($"✓ SessionManager: Task {taskIndex} marked as completed");
+            }
+            
             AdvanceTask();
         }
     }
@@ -1032,6 +1041,24 @@ public class Level3Manager : MonoBehaviour
         }
 
         UpdateTaskUI();
+        
+        // Save current task and progress to SessionManager
+        if (SessionManager.Instance != null)
+        {
+            SessionManager.Instance.SetCurrentTask((int)currentTask);
+            
+            // Calculate and save progress percentage
+            int tasksCompleted = 0;
+            for (int i = 0; i < completedTasks.Length; i++)
+            {
+                if (completedTasks[i])
+                    tasksCompleted++;
+            }
+            float progressPercentage = (tasksCompleted * 100f) / completedTasks.Length;
+            SessionManager.Instance.SetProgressPercentage(progressPercentage);
+            
+            Debug.Log($"✓ SessionManager: Saved Task {(int)currentTask}, Progress: {progressPercentage}%");
+        }
 
         // If all tasks completed, show evaluation button
         if ((int)currentTask > (int)TaskType.PingTest)

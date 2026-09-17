@@ -21,11 +21,12 @@ public class PCConfigurationLevel2 : MonoBehaviour
     private bool pc2Configured = false;
     private string pc1IPInput = "";  // Remember PC1 input
     private string pc2IPInput = "";  // Remember PC2 input
+    private bool isSavingInProgress = false;  // Prevent multiple concurrent saves
 
-    // Correct IPs for each PC
-    private const string PC1_IP = "192.168.10.2";
-    private const string PC2_IP = "192.168.10.3";
-    private const string ROUTER_IP = "192.168.10.1";
+    // Correct IPs for each PC (same subnet as Level 3 and Level 5)
+    private const string PC1_IP = "192.168.1.2";
+    private const string PC2_IP = "192.168.1.3";
+    private const string ROUTER_IP = "192.168.1.1";
     private const float SUCCESS_MESSAGE_DURATION = 2f;
 
     // Host names for each PC
@@ -135,6 +136,13 @@ public class PCConfigurationLevel2 : MonoBehaviour
     /// </summary>
     private void OnSaveButtonClicked()
     {
+        // Prevent multiple concurrent saves
+        if (isSavingInProgress)
+        {
+            Debug.LogWarning("⚠️ Save already in progress, ignoring duplicate click");
+            return;
+        }
+
         Debug.Log($"🔘 Save button clicked for PC{currentPCIndex}");
 
         string ipAddress = ipAddressField != null ? ipAddressField.text.Trim() : "";
@@ -154,6 +162,9 @@ public class PCConfigurationLevel2 : MonoBehaviour
             return;
         }
 
+        // Mark save in progress to prevent duplicate clicks
+        isSavingInProgress = true;
+        
         Debug.Log($"✓ PC{currentPCIndex} configuration validated!");
         ShowSuccess();
     }
@@ -188,6 +199,14 @@ public class PCConfigurationLevel2 : MonoBehaviour
             pc1Configured = true;
         else
             pc2Configured = true;
+        
+        // Save IP configuration to SessionManager
+        string ipAddress = ipAddressField != null ? ipAddressField.text.Trim() : "";
+        if (SessionManager.Instance != null && !string.IsNullOrEmpty(ipAddress))
+        {
+            SessionManager.Instance.SaveIPConfiguration(pcName, ipAddress);
+            Debug.Log($"✓ SessionManager: IP {ipAddress} saved for {pcName}");
+        }
 
         StartCoroutine(AdvanceAfterDelay());
     }
@@ -214,6 +233,7 @@ public class PCConfigurationLevel2 : MonoBehaviour
             currentPCIndex = 2;
             UpdatePCHeader();
             UpdateInputFields();
+            isSavingInProgress = false;  // Allow next save
         }
         // If only PC2 done, switch to PC1
         else if (pc2Configured && !pc1Configured)
@@ -223,6 +243,7 @@ public class PCConfigurationLevel2 : MonoBehaviour
             currentPCIndex = 1;
             UpdatePCHeader();
             UpdateInputFields();
+            isSavingInProgress = false;  // Allow next save
         }
     }
 
@@ -258,6 +279,7 @@ public class PCConfigurationLevel2 : MonoBehaviour
         pc1IPInput = "";
         pc2IPInput = "";
         currentPCIndex = 1;
+        isSavingInProgress = false;
         UpdatePCHeader();
         UpdateInputFields();
         gameObject.SetActive(false);

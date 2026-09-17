@@ -920,23 +920,23 @@ public class Level2Manager : MonoBehaviour
                                     "Router manages traffic between all connected \ndevices using routing tables.",
             
             TaskType.PlacePC1 => "Click PC button, then tap to place\nPersonal Computer 1\n\n" +
-                                "PC1 connects to network via Fa0/1 interface\nto send and receive data.",
+                                "PC1 connects to network via Network Interface Card (NIC) Fa0/1\nto send and receive data.",
             
             TaskType.PlacePC2 => "Click PC button, then tap to place\nPersonal Computer 2\n\n" +
-                                "PC2 connects to network via Fa0/1 interface\nto send and receive data.",
+                                "PC2 connects to network via Network Interface Card (NIC) Fa0/1\nto send and receive data.",
             
-            TaskType.ConnectPC1 => "Click Straight-Through Cable button\nDrag from Router Port-Out to PC1 Port-In\n\n" +
-                                  "Straight-Through cable connects PC1 to Router's primary output\nfor LAN communication.",
+            TaskType.ConnectPC1 => "Click Straight-Through Cable button\nDrag from Router Fa0/0 to PC1 NIC Fa0/1\n\n" +
+                                  "ST cable connects PC1 to Router's primary interface\nfor LAN communication.",
             
-            TaskType.ConnectPC2 => "Click Straight-Through Cable button\nDrag from Router Port-In to PC2 Port-In\n\n" +
-                                  "Straight-Through cable connects PC2 to Router's secondary input\nfor LAN communication.",
+            TaskType.ConnectPC2 => "Click Straight-Through Cable button\nDrag from Router Fa0/1 to PC2 NIC Fa0/1\n\n" +
+                                  "ST cable connects PC2 to Router's secondary interface\nfor LAN communication.",
             
             TaskType.ConfigureIPs => "Enter IP addresses for each device:\n\n" +
-                                    "Router: 192.168.10.1\n" +
-                                    "PC1: 192.168.10.2 (Gateway: 192.168.10.1)\n" +
-                                    "PC2: 192.168.10.3 (Gateway: 192.168.10.1)",
+                                    "Router (Fa0/0, Fa0/1): 192.168.1.1\n" +
+                                    "PC1 (NIC Fa0/1): 192.168.1.2 (Gateway: 192.168.1.1)\n" +
+                                    "PC2 (NIC Fa0/1): 192.168.1.3 (Gateway: 192.168.1.1)",
             
-            TaskType.PingTest => "Click Ping button on PC1\nTest connectivity to 192.168.10.3 (PC2)\n\n" +
+            TaskType.PingTest => "Click Ping button on PC1\nTest connectivity to 192.168.1.3 (PC2)\n\n" +
                                 "Ping verifies end-to-end path and confirms\nnetwork is properly configured.",
             
             _ => "Unknown Task"
@@ -1031,6 +1031,13 @@ public class Level2Manager : MonoBehaviour
         {
             completedTasks[taskIndex] = true;
             Debug.Log($"✓ Marked Task {(int)currentTask} as completed");
+            
+            // Save task completion to SessionManager
+            if (SessionManager.Instance != null)
+            {
+                SessionManager.Instance.MarkTaskCompleted(taskIndex);
+                Debug.Log($"✓ SessionManager: Task {taskIndex} marked as completed");
+            }
         }
         AdvanceTask();
     }
@@ -1046,6 +1053,24 @@ public class Level2Manager : MonoBehaviour
             UpdateTaskUI();
             UpdatePortVisibility();
             Debug.Log($"✓ Advanced to Task {(int)currentTask}");
+            
+            // Save current task and progress to SessionManager
+            if (SessionManager.Instance != null)
+            {
+                SessionManager.Instance.SetCurrentTask((int)currentTask);
+                
+                // Calculate and save progress percentage
+                int tasksCompleted = 0;
+                for (int i = 0; i < completedTasks.Length; i++)
+                {
+                    if (completedTasks[i])
+                        tasksCompleted++;
+                }
+                float progressPercentage = (tasksCompleted * 100f) / completedTasks.Length;
+                SessionManager.Instance.SetProgressPercentage(progressPercentage);
+                
+                Debug.Log($"✓ SessionManager: Saved Task {(int)currentTask}, Progress: {progressPercentage}%");
+            }
         }
     }
 

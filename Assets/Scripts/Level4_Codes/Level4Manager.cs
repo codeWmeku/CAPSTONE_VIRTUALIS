@@ -843,33 +843,33 @@ public class Level4Manager : MonoBehaviour
             
             TaskType.ConnectPC1 => "Connect PC 1 to Router 1\n\n" +
                                    "Select Straight-Through cable\n" +
-                                   "Drag from PC 1 port\n" +
-                                   "to Router 1 port",
+                                   "Drag from PC1 NIC Fa0/1\n" +
+                                   "to Router1 Fa0/0",
             
             TaskType.ConnectPC2 => "Connect PC 2 to Router 2\n\n" +
                                    "Select Straight-Through cable\n" +
-                                   "Drag from PC 2 port\n" +
-                                   "to Router 2 port",
+                                   "Drag from PC2 NIC Fa0/1\n" +
+                                   "to Router2 Fa0/0",
             
             TaskType.ConnectPC3 => "Connect PC 3 to Router 3\n\n" +
                                    "Select Straight-Through cable\n" +
-                                   "Drag from PC 3 port\n" +
-                                   "to Router 3 port",
+                                   "Drag from PC3 NIC Fa0/1\n" +
+                                   "to Router3 Fa0/0",
             
             TaskType.ConnectR1R2 => "Connect Router 1 to Router 2\n\n" +
                                     "Select Crossover cable\n" +
-                                    "Drag from Router 1 port\n" +
-                                    "to Router 2 port",
+                                    "Drag from Router1 G0/1\n" +
+                                    "to Router2 G0/1",
             
             TaskType.ConnectR1R3 => "Connect Router 1 to Router 3\n\n" +
                                     "Select Crossover cable\n" +
-                                    "Drag from Router 1 port\n" +
-                                    "to Router 3 port",
+                                    "Drag from Router1 G0/2\n" +
+                                    "to Router3 G0/1",
             
             TaskType.ConnectR2R3 => "Connect Router 2 to Router 3\n\n" +
                                     "Select Crossover cable\n" +
-                                    "Drag from Router 2 port\n" +
-                                    "to Router 3 port",
+                                    "Drag from Router2 G0/2\n" +
+                                    "to Router3 G0/2",
             
             TaskType.ConfigureIPs => GetConfigurationInstruction(),
             
@@ -1147,6 +1147,14 @@ public class Level4Manager : MonoBehaviour
         {
             completedTasks[taskIndex] = true;
             Debug.Log($"Task {(int)currentTask} marked as complete");
+            
+            // Save task completion to SessionManager
+            if (SessionManager.Instance != null)
+            {
+                SessionManager.Instance.MarkTaskCompleted(taskIndex);
+                Debug.Log($"✓ SessionManager: Task {taskIndex} marked as completed");
+            }
+            
             AdvanceTask();
         }
     }
@@ -1160,6 +1168,24 @@ public class Level4Manager : MonoBehaviour
             UpdateTaskUI();
             UpdateProgressUI();
             UpdatePortVisibility();
+            
+            // Save current task and progress to SessionManager
+            if (SessionManager.Instance != null)
+            {
+                SessionManager.Instance.SetCurrentTask((int)currentTask);
+                
+                // Calculate and save progress percentage
+                int tasksCompleted = 0;
+                for (int i = 0; i < completedTasks.Length; i++)
+                {
+                    if (completedTasks[i])
+                        tasksCompleted++;
+                }
+                float progressPercentage = (tasksCompleted * 100f) / completedTasks.Length;
+                SessionManager.Instance.SetProgressPercentage(progressPercentage);
+                
+                Debug.Log($"✓ SessionManager: Saved Task {(int)currentTask}, Progress: {progressPercentage}%");
+            }
         }
     }
 

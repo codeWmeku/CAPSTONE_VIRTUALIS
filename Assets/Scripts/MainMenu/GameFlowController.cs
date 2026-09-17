@@ -194,6 +194,13 @@ public class GameFlowController : MonoBehaviour
 
         Debug.Log($"🎮 Level {levelId} selected");
         GameState.SavePlayerLocation($"Level_{levelId}", levelId);
+        
+        // Save current level to SessionManager
+        if (SessionManager.Instance != null)
+        {
+            SessionManager.Instance.SetCurrentLevel(levelId);
+            Debug.Log($"✓ SessionManager: Saved current level {levelId}");
+        }
 
         // CRITICAL: Always reset LevelScorer when a level is selected from the menu
         // This ensures the level starts fresh from 0%, regardless of:

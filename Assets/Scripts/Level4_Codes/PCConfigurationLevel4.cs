@@ -26,6 +26,7 @@ public class PCConfigurationLevel4 : MonoBehaviour
     private CableManager cableManager;
     private bool hasDisabledR1toR2 = false;
     private CableManager.CableConnection disabledR1toR2Cable;
+    private bool isSavingInProgress = false;  // Prevent multiple concurrent saves
 
     private const string R1_G0_0_IP = "192.168.1.1";
     private const string R2_G0_0_IP = "192.168.2.1";
@@ -262,6 +263,13 @@ public class PCConfigurationLevel4 : MonoBehaviour
 
     private void OnSaveButtonClicked()
     {
+        // Prevent multiple concurrent saves
+        if (isSavingInProgress)
+        {
+            Debug.LogWarning("⚠️ Save already in progress, ignoring duplicate click");
+            return;
+        }
+
         Debug.Log($"Save button clicked for {deviceNames[currentDeviceIndex]}");
 
         string ipAddress = ipAddressField != null ? ipAddressField.text.Trim() : "";
@@ -281,11 +289,21 @@ public class PCConfigurationLevel4 : MonoBehaviour
             return;
         }
 
+        // Mark save in progress to prevent duplicate clicks
+        isSavingInProgress = true;
+
         Debug.Log($"{deviceNames[currentDeviceIndex]} configuration validated!");
         ShowSuccess();
 
         deviceConfigured[currentDeviceIndex] = true;
         savedIPs[currentDeviceIndex] = ipAddress;
+        
+        // Save IP configuration to SessionManager
+        if (SessionManager.Instance != null)
+        {
+            SessionManager.Instance.SaveIPConfiguration(deviceNames[currentDeviceIndex], ipAddress);
+            Debug.Log($"✓ SessionManager: IP {ipAddress} saved for {deviceNames[currentDeviceIndex]}");
+        }
 
         StartCoroutine(AdvanceAfterDelay());
     }
@@ -349,6 +367,7 @@ public class PCConfigurationLevel4 : MonoBehaviour
                     currentDeviceIndex = i;
                     UpdateDeviceHeader();
                     UpdateInputFields();
+                    isSavingInProgress = false;  // Allow next save
                     foundNext = true;
                     level4Manager.UpdateTaskUI();
                     break;
@@ -521,6 +540,7 @@ public class PCConfigurationLevel4 : MonoBehaviour
             savedIPs[i] = "";
         }
         currentDeviceIndex = 0;
+        isSavingInProgress = false;
         UpdateDeviceHeader();
         UpdateInputFields();
         gameObject.SetActive(false);

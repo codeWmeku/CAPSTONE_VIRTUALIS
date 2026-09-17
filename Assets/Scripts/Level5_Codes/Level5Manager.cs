@@ -988,48 +988,48 @@ public class Level5Manager : MonoBehaviour
             
             TaskType.ConnectMainToAdmin => "Connect Main Switch to Administration Switch\n\n" +
                                            "Select Straight-Through cable\n" +
-                                           "Drag from Main Switch port\n" +
-                                           "to Administration Switch port",
+                                           "Drag from Main Switch Fa0/1\n" +
+                                           "to Admin Switch Fa0/0",
             
             TaskType.ConnectMainToLab => "Connect Main Switch to Laboratory Switch\n\n" +
                                          "Select Straight-Through cable\n" +
-                                         "Drag from Main Switch port\n" +
-                                         "to Laboratory Switch port",
+                                         "Drag from Main Switch Fa0/2\n" +
+                                         "to Lab Switch Fa0/0",
             
             TaskType.ConnectMainToLibrary => "Connect Main Switch to Library Switch\n\n" +
                                              "Select Straight-Through cable\n" +
-                                             "Drag from Main Switch port\n" +
-                                             "to Library Switch port",
+                                             "Drag from Main Switch Fa0/3\n" +
+                                             "to Library Switch Fa0/0",
             
             TaskType.ConnectPC1 => "Connect PC 1 to Administration Switch\n\n" +
                                    "Select Straight-Through cable\n" +
-                                   "Drag from PC 1 port\n" +
-                                   "to Administration Switch port",
+                                   "Drag from PC1 NIC Fa0/1\n" +
+                                   "to Admin Switch Fa0/1",
             
             TaskType.ConnectPC2 => "Connect PC 2 to Administration Switch\n\n" +
                                    "Select Straight-Through cable\n" +
-                                   "Drag from PC 2 port\n" +
-                                   "to Administration Switch port",
+                                   "Drag from PC2 NIC Fa0/1\n" +
+                                   "to Admin Switch Fa0/2",
             
             TaskType.ConnectPC3 => "Connect PC 3 to Laboratory Switch\n\n" +
                                    "Select Straight-Through cable\n" +
-                                   "Drag from PC 3 port\n" +
-                                   "to Laboratory Switch port",
+                                   "Drag from PC3 NIC Fa0/1\n" +
+                                   "to Lab Switch Fa0/1",
             
             TaskType.ConnectPC4 => "Connect PC 4 to Laboratory Switch\n\n" +
                                    "Select Straight-Through cable\n" +
-                                   "Drag from PC 4 port\n" +
-                                   "to Laboratory Switch port",
+                                   "Drag from PC4 NIC Fa0/1\n" +
+                                   "to Lab Switch Fa0/2",
             
             TaskType.ConnectPC5 => "Connect PC 5 to Library Switch\n\n" +
                                    "Select Straight-Through cable\n" +
-                                   "Drag from PC 5 port\n" +
-                                   "to Library Switch port",
+                                   "Drag from PC5 NIC Fa0/1\n" +
+                                   "to Library Switch Fa0/1",
             
             TaskType.ConnectPC6 => "Connect PC 6 to Library Switch\n\n" +
                                    "Select Straight-Through cable\n" +
-                                   "Drag from PC 6 port\n" +
-                                   "to Library Switch port",
+                                   "Drag from PC6 NIC Fa0/1\n" +
+                                   "to Library Switch Fa0/2",
             
             TaskType.ConfigureIPs => GetConfigurationInstruction(),
             
@@ -1037,7 +1037,7 @@ public class Level5Manager : MonoBehaviour
                                          "Open the configuration panel\n" +
                                          "Click the PING button\n\n" +
                                          "Test: PC1 → PC3, PC1 → PC5, PC1 → PC6\n" +
-                                         "Expected: All pings successful",
+                                         "Expected: All pings successful via Main Switch tree topology",
             
             _ => "✓ LEVEL 5 COMPLETE\n\n" +
                  "Successfully built and tested a\nTree Topology network!"
@@ -1346,6 +1346,14 @@ public class Level5Manager : MonoBehaviour
         {
             completedTasks[taskIndex] = true;
             Debug.Log($"Task {(int)currentTask} marked as complete");
+            
+            // Save task completion to SessionManager
+            if (SessionManager.Instance != null)
+            {
+                SessionManager.Instance.MarkTaskCompleted(taskIndex);
+                Debug.Log($"✓ SessionManager: Task {taskIndex} marked as completed");
+            }
+            
             AdvanceTask();
         }
     }
@@ -1359,6 +1367,24 @@ public class Level5Manager : MonoBehaviour
             UpdateTaskUI();
             UpdateProgressUI();
             UpdatePortVisibility();
+            
+            // Save current task to SessionManager
+            if (SessionManager.Instance != null)
+            {
+                SessionManager.Instance.SetCurrentTask((int)currentTask);
+                
+                // Calculate and save progress percentage
+                int tasksCompleted = 0;
+                for (int i = 0; i < completedTasks.Length; i++)
+                {
+                    if (completedTasks[i])
+                        tasksCompleted++;
+                }
+                float progressPercentage = (tasksCompleted * 100f) / completedTasks.Length;
+                SessionManager.Instance.SetProgressPercentage(progressPercentage);
+                
+                Debug.Log($"✓ SessionManager: Saved Task {(int)currentTask}, Progress: {progressPercentage}%");
+            }
         }
     }
 

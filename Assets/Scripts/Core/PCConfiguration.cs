@@ -17,6 +17,7 @@ public class PCConfiguration : MonoBehaviour
     private Level1Manager level1Manager;
     private const string VALID_IP = "192.168.0.2";
     private const float SUCCESS_MESSAGE_DURATION = 2f;
+    private bool isSavingInProgress = false;  // Prevent multiple concurrent saves
 
     private void Start()
     {
@@ -44,6 +45,13 @@ public class PCConfiguration : MonoBehaviour
 
     private void OnSaveButtonClicked()
     {
+        // Prevent multiple concurrent saves
+        if (isSavingInProgress)
+        {
+            Debug.LogWarning("⚠️ Save already in progress, ignoring duplicate click");
+            return;
+        }
+
         Debug.Log("🔘 Save button clicked");
 
         string hostName = hostNameField != null ? hostNameField.text.Trim() : "";
@@ -74,6 +82,9 @@ public class PCConfiguration : MonoBehaviour
             ShowError($"❌ Incorrect IP Address\nCorrect IP: {VALID_IP}");
             return;
         }
+
+        // Mark save in progress to prevent duplicate clicks
+        isSavingInProgress = true;
 
         Debug.Log("✓ All validations passed!");
         ShowSuccess();
@@ -113,6 +124,15 @@ public class PCConfiguration : MonoBehaviour
         level1Manager.ShowValidationSuccess("✓ Configuration Complete");
         level1Manager.SetPCConfigured(true);  // Mark as configured
         Debug.Log("✓ Configuration Complete - Advancing to Task 7");
+        
+        // Save IP configuration to SessionManager
+        string ipAddress = ipAddressField != null ? ipAddressField.text.Trim() : "";
+        string hostName = hostNameField != null ? hostNameField.text.Trim() : "";
+        if (SessionManager.Instance != null && !string.IsNullOrEmpty(ipAddress))
+        {
+            SessionManager.Instance.SaveIPConfiguration(hostName, ipAddress);
+            Debug.Log($"✓ SessionManager: IP {ipAddress} saved for {hostName}");
+        }
 
         StartCoroutine(AdvanceAfterDelay());
     }
