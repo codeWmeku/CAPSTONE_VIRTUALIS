@@ -991,6 +991,9 @@ public class Level4Manager : MonoBehaviour
         if (checklistScrollRect == null)
             return;
 
+        // Disable elastic scrolling to prevent bounce-back
+        checklistScrollRect.elasticity = 0f;
+        
         // Use a coroutine for smooth scrolling to the current task
         StartCoroutine(SmoothScrollToCurrentTask());
     }
@@ -999,15 +1002,15 @@ public class Level4Manager : MonoBehaviour
     {
         yield return new WaitForEndOfFrame(); // Wait one frame for layout to update
         
+        // Calculate scroll position based on current task with centered viewport
         int currentTaskLine = (int)currentTask - 1;
-        
-        // Calculate scroll position to show current task in the middle/upper area
-        // Each task is one line, so divide by total tasks to get normalized position
-        float targetScrollPosition = (float)currentTaskLine / 16f; // 17 tasks (0-16)
+        float progress = (float)currentTaskLine / 16f; // 17 tasks = 16f
+        float halfViewport = (302f / 800f) * 0.5f;
+        float targetScrollPosition = Mathf.Max(0f, progress - halfViewport);
         targetScrollPosition = Mathf.Clamp01(targetScrollPosition);
         
-        // Smooth scroll over 0.25 seconds
-        float scrollTime = 0.25f;
+        // Smooth scroll over 0.3 seconds
+        float scrollTime = 0.3f;
         float elapsedTime = 0f;
         float startPosition = checklistScrollRect.verticalNormalizedPosition;
         float endPosition = 1f - targetScrollPosition; // Invert for vertical scrolling

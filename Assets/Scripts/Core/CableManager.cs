@@ -538,14 +538,30 @@ public class CableManager : MonoBehaviour
         // LEVEL 5 TREE TOPOLOGY: Switch-to-Switch and PC-to-Switch connections
         // ═════════════════════════════════════════════════════════════════════════════════
 
-        // LEVEL 5 TASK 11-13: Switch (LanPort1/2/3) → Switch (LanPort1/2/3) with ST_Cable (tree hierarchy)
+        // LEVEL 5 TASK 11-13: Switch (LanPort1/2/3) → Switch (LanPort1/2/3) with CO_Cable (tree hierarchy - same device type)
+        // Switch-to-Switch REQUIRES Crossover Cable (same device types)
         if ((fromName == "LanPort1" || fromName == "LanPort2" || fromName == "LanPort3" || fromName == "LanPort4") &&
             (toName == "LanPort1" || toName == "LanPort2" || toName == "LanPort3" || toName == "LanPort4") &&
-            isSTCableSelected)
+            !isSTCableSelected) // CO_Cable required (crossover)
         {
-            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 5 - Switch to Switch with ST_Cable)");
+            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 5 - Switch to Switch with CO_Cable)");
             CreateCable(fromPort, toPort, isSTCableSelected);
             return true;
+        }
+        
+        // Reject wrong cable type for Switch-to-Switch
+        if ((fromName == "LanPort1" || fromName == "LanPort2" || fromName == "LanPort3" || fromName == "LanPort4") &&
+            (toName == "LanPort1" || toName == "LanPort2" || toName == "LanPort3" || toName == "LanPort4") &&
+            isSTCableSelected) // Wrong cable - must be CO_Cable
+        {
+            Debug.Log("❌ WRONG CABLE TYPE: Switch-to-Switch connections require CO_Cable (Crossover), not ST_Cable");
+            
+            Level5Manager level5Mgr = FindAnyObjectByType<Level5Manager>();
+            if (level5Mgr != null)
+            {
+                level5Mgr.ShowValidationError("❌ WRONG CABLE TYPE\nSwitch-to-Switch requires CO_Cable\nSwitch to CO and try again");
+                return false;
+            }
         }
 
         // LEVEL 5 TASK 14-19: PC (PC_Port_In1) → Switch (LanPort1/2/3/4) with ST_Cable

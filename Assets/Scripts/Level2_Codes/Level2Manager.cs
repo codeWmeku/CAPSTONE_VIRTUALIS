@@ -916,28 +916,39 @@ public class Level2Manager : MonoBehaviour
     {
         string taskInstruction = currentTask switch
         {
-            TaskType.PlaceRouter => "Click Router button, then tap to place\nNetwork Router\n\n" +
-                                    "Router manages traffic between all connected \ndevices using routing tables.",
+            TaskType.PlaceRouter => "Place Router\n\n" +
+                                    "Click the ROUTER button\n" +
+                                    "Tap on the ground to place Router",
             
-            TaskType.PlacePC1 => "Click PC button, then tap to place\nPersonal Computer 1\n\n" +
-                                "PC1 connects to network via Network Interface Card (NIC) Fa0/1\nto send and receive data.",
+            TaskType.PlacePC1 => "Place PC 1\n\n" +
+                                 "Click the PC button\n" +
+                                 "Tap on the ground to place PC 1",
             
-            TaskType.PlacePC2 => "Click PC button, then tap to place\nPersonal Computer 2\n\n" +
-                                "PC2 connects to network via Network Interface Card (NIC) Fa0/1\nto send and receive data.",
+            TaskType.PlacePC2 => "Place PC 2\n\n" +
+                                 "Click the PC button\n" +
+                                 "Tap on the ground to place PC 2",
             
-            TaskType.ConnectPC1 => "Click Straight-Through Cable button\nDrag from Router Fa0/0 to PC1 NIC Fa0/1\n\n" +
-                                  "ST cable connects PC1 to Router's primary interface\nfor LAN communication.",
+            TaskType.ConnectPC1 => "Connect PC 1 to Router\n\n" +
+                                   "Select Straight-Through cable\n" +
+                                   "Drag from Router Fa0/0\n" +
+                                   "to PC1 NIC Fa0/1",
             
-            TaskType.ConnectPC2 => "Click Straight-Through Cable button\nDrag from Router Fa0/1 to PC2 NIC Fa0/1\n\n" +
-                                  "ST cable connects PC2 to Router's secondary interface\nfor LAN communication.",
+            TaskType.ConnectPC2 => "Connect PC 2 to Router\n\n" +
+                                   "Select Straight-Through cable\n" +
+                                   "Drag from Router Fa0/1\n" +
+                                   "to PC2 NIC Fa0/1",
             
-            TaskType.ConfigureIPs => "Enter IP addresses for each device:\n\n" +
-                                    "Router (Fa0/0, Fa0/1): 192.168.1.1\n" +
-                                    "PC1 (NIC Fa0/1): 192.168.1.2 (Gateway: 192.168.1.1)\n" +
-                                    "PC2 (NIC Fa0/1): 192.168.1.3 (Gateway: 192.168.1.1)",
+            TaskType.ConfigureIPs => "Configure IP Addresses\n\n" +
+                                    "Router Fa0/0: 192.168.1.1\n" +
+                                    "Router Fa0/1: 192.168.1.1\n" +
+                                    "PC1 NIC Fa0/1: 192.168.1.2 (Gateway: 192.168.1.1)\n" +
+                                    "PC2 NIC Fa0/1: 192.168.1.3 (Gateway: 192.168.1.1)",
             
-            TaskType.PingTest => "Click Ping button on PC1\nTest connectivity to 192.168.1.3 (PC2)\n\n" +
-                                "Ping verifies end-to-end path and confirms\nnetwork is properly configured.",
+            TaskType.PingTest => "Test Network Connectivity\n\n" +
+                                 "Open the configuration panel\n" +
+                                 "Click the PING button\n\n" +
+                                 "Test: PC1 → PC2\n" +
+                                 "Expected: Ping successful",
             
             _ => "Unknown Task"
         };

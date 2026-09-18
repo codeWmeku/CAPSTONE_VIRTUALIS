@@ -987,17 +987,17 @@ public class Level5Manager : MonoBehaviour
                                  "Tap on the ground to place PC 6",
             
             TaskType.ConnectMainToAdmin => "Connect Main Switch to Administration Switch\n\n" +
-                                           "Select Straight-Through cable\n" +
+                                           "Select Crossover Cable\n" +
                                            "Drag from Main Switch Fa0/1\n" +
                                            "to Admin Switch Fa0/0",
             
             TaskType.ConnectMainToLab => "Connect Main Switch to Laboratory Switch\n\n" +
-                                         "Select Straight-Through cable\n" +
+                                         "Select Crossover Cable\n" +
                                          "Drag from Main Switch Fa0/2\n" +
                                          "to Lab Switch Fa0/0",
             
             TaskType.ConnectMainToLibrary => "Connect Main Switch to Library Switch\n\n" +
-                                             "Select Straight-Through cable\n" +
+                                             "Select Crossover Cable\n" +
                                              "Drag from Main Switch Fa0/3\n" +
                                              "to Library Switch Fa0/0",
             
@@ -1134,6 +1134,9 @@ public class Level5Manager : MonoBehaviour
         if (checklistScrollRect == null)
             return;
 
+        // Disable elastic scrolling to prevent bounce-back
+        checklistScrollRect.elasticity = 0f;
+        
         StartCoroutine(SmoothScrollToCurrentTask());
     }
 
@@ -1141,24 +1144,29 @@ public class Level5Manager : MonoBehaviour
     {
         yield return new WaitForEndOfFrame();
         
+        // Calculate scroll position based on current task with centered viewport
         int currentTaskLine = (int)currentTask - 1;
-        float targetScrollPosition = (float)currentTaskLine / 11f;
+        float progress = (float)currentTaskLine / 20f; // 21 tasks = 20f
+        float halfViewport = (302f / 800f) * 0.5f;
+        float targetScrollPosition = Mathf.Max(0f, progress - halfViewport);
         targetScrollPosition = Mathf.Clamp01(targetScrollPosition);
         
-        float scrollTime = 0.25f;
+        float scrollTime = 0.3f;
         float elapsedTime = 0f;
         float startPosition = checklistScrollRect.verticalNormalizedPosition;
-        float endPosition = 1f - targetScrollPosition;
+        float endPosition = 1f - targetScrollPosition; // Invert for proper scrolling
         
         while (elapsedTime < scrollTime)
         {
             elapsedTime += Time.deltaTime;
             float t = elapsedTime / scrollTime;
+            // Use smooth step for comfortable scrolling
             t = Mathf.SmoothStep(0f, 1f, t);
             checklistScrollRect.verticalNormalizedPosition = Mathf.Lerp(startPosition, endPosition, t);
             yield return null;
         }
         
+        // Ensure final position is exact
         checklistScrollRect.verticalNormalizedPosition = endPosition;
     }
 
