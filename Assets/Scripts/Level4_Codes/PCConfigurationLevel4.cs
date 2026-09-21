@@ -34,11 +34,17 @@ public class PCConfigurationLevel4 : MonoBehaviour
     private const string PC1_IP = "192.168.1.10";
     private const string PC2_IP = "192.168.2.10";
     private const string PC3_IP = "192.168.3.10";
+    
+    // Default Gateways - one for each subnet
+    private const string PC1_GATEWAY = "192.168.1.1";   // Gateway for Subnet 1
+    private const string PC2_GATEWAY = "192.168.2.1";   // Gateway for Subnet 2
+    private const string PC3_GATEWAY = "192.168.3.1";   // Gateway for Subnet 3
 
     private string[] deviceNames = new string[] { "Router 1", "Router 2", "Router 3", "PC 1", "PC 2", "PC 3" };
     private string[] interfaceNames = new string[] { "G0/0", "G0/0", "G0/0", "FastEthernet0", "FastEthernet0", "FastEthernet0" };
     private string[] expectedIPs = new string[] { R1_G0_0_IP, R2_G0_0_IP, R3_G0_0_IP, PC1_IP, PC2_IP, PC3_IP };
     private string[] hostNames = new string[] { "CCSE-ROUTER-01", "CCSE-ROUTER-02", "CCSE-ROUTER-03", "CCSE-PC-01", "CCSE-PC-02", "CCSE-PC-03" };
+    private string[] defaultGateways = new string[] { "", "", "", PC1_GATEWAY, PC2_GATEWAY, PC3_GATEWAY };
     
     private Color[] headerColors = new Color[] 
     { 
@@ -521,6 +527,29 @@ public class PCConfigurationLevel4 : MonoBehaviour
         if (index >= 0 && index < deviceConfigured.Length)
             return deviceConfigured[index];
         return false;
+    }
+
+    /// <summary>
+    /// Get the default gateway for a device by index
+    /// Returns empty string for routers (no gateway needed)
+    /// Returns subnet router IP for PCs
+    /// </summary>
+    public string GetDefaultGateway(int index)
+    {
+        if (index >= 0 && index < defaultGateways.Length)
+        {
+            return defaultGateways[index];
+        }
+        return "";
+    }
+
+    /// <summary>
+    /// Get gateway display string (e.g., "Gateway: 192.168.1.1" or "No Gateway - Router")
+    /// </summary>
+    public string GetGatewayDisplay(int index)
+    {
+        string gateway = GetDefaultGateway(index);
+        return string.IsNullOrEmpty(gateway) ? "(No Gateway - Router)" : $"Gateway: {gateway}";
     }
 
     public void SetPingSuccess()

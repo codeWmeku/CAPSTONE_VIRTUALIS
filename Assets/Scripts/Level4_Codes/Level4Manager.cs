@@ -476,7 +476,7 @@ public class Level4Manager : MonoBehaviour
         currentMode = DeviceMode.None;
         isPlacementModeActive = false;
         
-        completedTasks = new bool[18];
+        completedTasks = new bool[17];
         
         if (router1Device != null) Destroy(router1Device);
         if (router2Device != null) Destroy(router2Device);
@@ -937,8 +937,11 @@ public class Level4Manager : MonoBehaviour
 
         string deviceLabel = (deviceIndex < deviceLabels.Length) ? deviceLabels[deviceIndex] : "Device";
         string ipAddress = (deviceIndex < ipAddresses.Length) ? ipAddresses[deviceIndex] : "192.168.x.x";
+        
+        // Use gateway from PCConfigurationLevel4 instead of hardcoding
+        string gateway = pcConfigurationPanel.GetGatewayDisplay(deviceIndex);
 
-        return $"Click Configure button\n\nSet {deviceLabel} IP Address to:\n{ipAddress}\n\nProgress: {configuredCount}/6 devices";
+        return $"Click Configure button\n\nSet {deviceLabel}:\nIP: {ipAddress}\n{gateway}\n\nProgress: {configuredCount}/6 devices";
     }
 
     private void UpdateChecklistUI()

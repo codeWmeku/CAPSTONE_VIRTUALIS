@@ -102,7 +102,7 @@ public class Level5Manager : MonoBehaviour
     private CableManager cableManager;
     private CollisionChecker collisionChecker;
     private TaskType currentTask = TaskType.PlaceMainSwitch;
-    private bool[] completedTasks = new bool[22];
+    private bool[] completedTasks = new bool[21];
     
     private enum DeviceMode
     {
@@ -562,7 +562,7 @@ public class Level5Manager : MonoBehaviour
         currentMode = DeviceMode.None;
         isPlacementModeActive = false;
         
-        completedTasks = new bool[22];
+        completedTasks = new bool[21];
         
         if (mainSwitch != null) Destroy(mainSwitch);
         if (adminSwitch != null) Destroy(adminSwitch);
