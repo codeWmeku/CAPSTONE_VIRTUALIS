@@ -21,6 +21,7 @@ public class SessionManager : MonoBehaviour
     [System.Serializable]
     public class SessionData
     {
+        public string deviceId = "";  // Unique device identifier
         public int currentLevel = 1;
         public int currentTask = 1;
         public float progressPercentage = 0f;
@@ -112,6 +113,7 @@ public class SessionManager : MonoBehaviour
             System.IO.File.WriteAllText(sessionFilePath, json);
             
             Debug.Log($"✅ Session saved successfully");
+            Debug.Log($"   Device ID: {currentSession.deviceId}");
             Debug.Log($"   Level: {currentSession.currentLevel}");
             Debug.Log($"   Task: {currentSession.currentTask}");
             Debug.Log($"   Progress: {currentSession.progressPercentage}%");
@@ -139,6 +141,7 @@ public class SessionManager : MonoBehaviour
                 currentSession = JsonUtility.FromJson<SessionData>(json);
                 
                 Debug.Log($"✅ Session loaded successfully");
+                Debug.Log($"   Device ID: {currentSession.deviceId}");
                 Debug.Log($"   Level: {currentSession.currentLevel}");
                 Debug.Log($"   Task: {currentSession.currentTask}");
                 Debug.Log($"   Progress: {currentSession.progressPercentage}%");
@@ -164,6 +167,13 @@ public class SessionManager : MonoBehaviour
     private void CreateNewSession()
     {
         currentSession = new SessionData();
+        
+        // Generate unique device ID if not already set
+        if (string.IsNullOrEmpty(currentSession.deviceId))
+        {
+            currentSession.deviceId = GenerateDeviceId();
+        }
+        
         currentSession.currentLevel = 1;
         currentSession.currentTask = 1;
         currentSession.progressPercentage = 0f;
@@ -173,7 +183,27 @@ public class SessionManager : MonoBehaviour
         currentSession.completedTasks = new bool[22];
         currentSession.flags = new Dictionary<string, bool>();
         
-        Debug.Log("🆕 New session created");
+        Debug.Log($"🆕 New session created - Device ID: {currentSession.deviceId}");
+    }
+
+    /// <summary>
+    /// Generate a unique device ID based on device name and timestamp
+    /// </summary>
+    private string GenerateDeviceId()
+    {
+        string deviceName = SystemInfo.deviceName;
+        string deviceModel = SystemInfo.deviceModel;
+        string uniqueId = SystemInfo.deviceUniqueIdentifier;
+        
+        // Create device ID: DeviceName_Model_Timestamp
+        string deviceId = $"{deviceName}_{deviceModel}_{System.DateTime.Now.Ticks}";
+        
+        Debug.Log($"✅ Device ID Generated: {deviceId}");
+        Debug.Log($"   Device Name: {deviceName}");
+        Debug.Log($"   Device Model: {deviceModel}");
+        Debug.Log($"   Unique ID: {uniqueId}");
+        
+        return deviceId;
     }
 
     /// <summary>
@@ -185,6 +215,7 @@ public class SessionManager : MonoBehaviour
         {
             currentSession.currentLevel = levelId;
             Debug.Log($"📍 Session level updated to: {levelId}");
+            SaveSession(); // AUTO-SAVE
         }
     }
 
@@ -197,6 +228,7 @@ public class SessionManager : MonoBehaviour
         {
             currentSession.currentTask = taskId;
             Debug.Log($"📍 Session task updated to: {taskId}");
+            SaveSession(); // AUTO-SAVE
         }
     }
 
@@ -209,6 +241,7 @@ public class SessionManager : MonoBehaviour
         {
             currentSession.progressPercentage = percentage;
             Debug.Log($"📊 Session progress updated to: {percentage}%");
+            SaveSession(); // AUTO-SAVE
         }
     }
 
@@ -221,6 +254,7 @@ public class SessionManager : MonoBehaviour
         {
             currentSession.devicePositions[deviceName] = new Vector3PositionData(position, rotation);
             Debug.Log($"💾 Saved position for {deviceName}");
+            SaveSession(); // AUTO-SAVE
         }
     }
 
@@ -252,6 +286,7 @@ public class SessionManager : MonoBehaviour
         {
             currentSession.ipConfigurations[deviceName] = ipAddress;
             Debug.Log($"💾 Saved IP for {deviceName}: {ipAddress}");
+            SaveSession(); // AUTO-SAVE
         }
     }
 
@@ -280,6 +315,7 @@ public class SessionManager : MonoBehaviour
         {
             currentSession.completedTasks[taskIndex] = true;
             Debug.Log($"✅ Task {taskIndex} marked as completed");
+            SaveSession(); // AUTO-SAVE
         }
     }
 
@@ -312,6 +348,18 @@ public class SessionManager : MonoBehaviour
     /// Get current session data
     /// </summary>
     public SessionData GetCurrentSession() => currentSession;
+
+    /// <summary>
+    /// Get the unique device ID for this device
+    /// </summary>
+    public string GetDeviceId()
+    {
+        if (currentSession != null && !string.IsNullOrEmpty(currentSession.deviceId))
+        {
+            return currentSession.deviceId;
+        }
+        return "Unknown";
+    }
 
     /// <summary>
     /// Clear session (for new game or reset)

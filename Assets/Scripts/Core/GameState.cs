@@ -11,7 +11,7 @@ public static class GameState
 {
     // ── TESTING MODE ────────────────────────────────────────────────────
     // Set this to TRUE to always start fresh (for testing)
-    private static readonly bool ALWAYS_RESET_ON_START = true;  // ← RESET NOW - Change back to FALSE after testing
+    private static readonly bool ALWAYS_RESET_ON_START = false;  // ← DISABLED: Preserves progress now
 
     // ── PlayerPrefs Keys ────────────────────────────────────────────────────
     private const string CURRENT_SCENE_KEY = "GameState_CurrentScene";
