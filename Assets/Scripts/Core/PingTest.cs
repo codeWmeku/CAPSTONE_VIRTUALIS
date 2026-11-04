@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using System.Collections;
 
 /// <summary>
@@ -10,14 +11,18 @@ using System.Collections;
 public class PingTest : MonoBehaviour
 {
     [SerializeField] private Button pingButton;
+    [SerializeField] private TMP_InputField targetIPField;  // NEW: Input field for target IP address
+    [SerializeField] private TextMeshProUGUI pingResultText; // NEW: Dedicated result display field
     [SerializeField] private Color successColor = Color.green;
     [SerializeField] private Color failureColor = Color.red;
     [SerializeField] private float testDuration = 2f; // Time to simulate ping test
+    [SerializeField] private float typingSpeed = 0.01f; // Delay between each character in typing animation (faster)
 
     private Level1Manager level1Manager;
     private Level2Manager level2Manager;
     private Level3Manager level3Manager;
     private CableManager cableManager;
+    private Coroutine typingCoroutine; // Track current typing animation
 
     private void Start()
     {
@@ -42,6 +47,7 @@ public class PingTest : MonoBehaviour
         if (cableManager == null)
         {
             Debug.LogError("❌ PingTest: CableManager not found!");
+            ShowPingResult("❌ ERROR\nCableManager not found", Color.red);
             return;
         }
 
@@ -62,8 +68,15 @@ public class PingTest : MonoBehaviour
         }
         else if (level1Active)
         {
-            // Level 1
-            if (IsNetworkValidLevel1())
+            // Level 1 - Validate target IP and PC configuration
+            string validationError = ValidatePingLevel1();
+            if (validationError != "")
+            {
+                ShowPingResult(validationError, Color.red);
+                level1Manager.ShowValidationError(validationError);
+                StartCoroutine(SimulatePingFailureLevel1());
+            }
+            else if (IsNetworkValidLevel1())
             {
                 StartCoroutine(SimulatePingSuccessLevel1());
             }
@@ -75,7 +88,117 @@ public class PingTest : MonoBehaviour
         else
         {
             Debug.LogError("❌ No active level manager found!");
+            ShowPingResult("❌ ERROR\nNo active level found", Color.red);
         }
+    }
+
+    /// <summary>
+    /// NEW: Validate target IP and PC configuration for Level 1 ping test
+    /// </summary>
+    private string ValidatePingLevel1()
+    {
+        Debug.Log("🔍 ValidatePingLevel1: Starting validation...");
+
+        PCConfiguration pcConfig = FindAnyObjectByType<PCConfiguration>();
+        if (pcConfig == null)
+        {
+            Debug.LogError("❌ PCConfiguration not found!");
+            return "❌ PC CONFIG ERROR\nConfiguration not found";
+        }
+
+        Debug.Log("✓ PCConfiguration found");
+
+        // Check if PC was properly configured
+        bool isPCConfigured = pcConfig.IsPCConfigured();
+        Debug.Log($"📊 IsPCConfigured: {isPCConfigured}");
+        
+        if (!isPCConfigured)
+        {
+            Debug.LogError("❌ PC not configured!");
+            return "❌ PC NOT CONFIGURED\nConfigure PC with IP address first\n(Task 6)";
+        }
+
+        // Get target IP from input field
+        string targetIP = targetIPField != null ? targetIPField.text.Trim() : "";
+        Debug.Log($"📝 Target IP from input field: '{targetIP}'");
+        
+        if (string.IsNullOrEmpty(targetIP))
+        {
+            Debug.LogError("❌ Target IP is empty!");
+            return "❌ TARGET IP EMPTY\nEnter target IP address\n(e.g., 192.168.1.2)";
+        }
+
+        // Get saved PC configuration IP
+        string configuredIP = pcConfig.GetConfiguredIP();
+        Debug.Log($"📝 Configured IP from PCConfiguration: '{configuredIP}'");
+        
+        if (string.IsNullOrEmpty(configuredIP))
+        {
+            Debug.LogError("❌ Configured IP is empty!");
+            return "❌ PC NOT CONFIGURED\nConfigure PC with IP address first";
+        }
+
+        // Validate that target IP matches configured IP
+        if (targetIP != configuredIP)
+        {
+            Debug.LogError($"❌ IP mismatch! Target: '{targetIP}' vs Configured: '{configuredIP}'");
+            return $"❌ INCORRECT TARGET IP\nExpected: {configuredIP}\nYou entered: {targetIP}";
+        }
+
+        Debug.Log($"✓ Ping validation passed - Target IP: {targetIP}, Configured IP: {configuredIP}");
+        return ""; // All validations passed
+    }
+
+    /// <summary>
+    /// Simplified - Use ValidatePingLevel1 instead for Level 1
+    /// </summary>
+    private string ValidatePCConfigurationLevel1()
+    {
+        // This method is now deprecated - use ValidatePingLevel1 instead
+        // Kept for compatibility with Level 2/3 logic if needed
+        return "";
+    }
+
+    /// <summary>
+    /// NEW: Display ping result in dedicated text field
+    /// </summary>
+    private void ShowPingResult(string resultMessage, Color resultColor)
+    {
+        if (pingResultText != null)
+        {
+            // Stop any existing typing animation
+            if (typingCoroutine != null)
+            {
+                StopCoroutine(typingCoroutine);
+            }
+
+            // Start new typing animation
+            typingCoroutine = StartCoroutine(TypePingResult(resultMessage, resultColor));
+            Debug.Log($"📊 Ping Result: {resultMessage}");
+        }
+        else
+        {
+            Debug.LogWarning("⚠️ Ping Result Text field not assigned in inspector!");
+            Debug.LogWarning("❌ MISSING FIELD: Assign the Ping Result display TextMeshProUGUI field in PingTest inspector!");
+        }
+    }
+
+    /// <summary>
+    /// Coroutine to animate text typing effect on the ping result panel
+    /// </summary>
+    private IEnumerator TypePingResult(string fullText, Color textColor)
+    {
+        pingResultText.text = "";
+        pingResultText.color = textColor;
+
+        // Type out the message character by character
+        foreach (char c in fullText)
+        {
+            pingResultText.text += c;
+            yield return new WaitForSeconds(typingSpeed);
+        }
+
+        typingCoroutine = null;
     }
 
     /// <summary>
@@ -90,6 +213,7 @@ public class PingTest : MonoBehaviour
         if (!IsNetworkValidLevel3())
         {
             Debug.Log("❌ Network not properly configured for ping");
+            ShowPingResult("❌ PING FAILED\nNetwork not properly configured", Color.red);
             StartCoroutine(SimulatePingFailureLevel3());
             yield break;
         }
@@ -97,29 +221,31 @@ public class PingTest : MonoBehaviour
         // First ping: PC1 to PC3
         Debug.Log("Test 1: PC1 to PC3");
         level3Manager.ShowValidationSuccess("Pinging PC1 to PC3...");
+        ShowPingResult("🔍 Pinging PC1 → PC3...", Color.yellow);
         yield return new WaitForSeconds(testDuration);
 
         // Turn PC1-PC3 cables green
         TurnPC1PC3CablesGreen();
         level3Manager.ShowValidationSuccess("PC1 to PC3 Connected!");
-
+        ShowPingResult("✓ PC1 → PC3 Connected", Color.green);
         yield return new WaitForSeconds(1f);
 
         // Second ping: PC2 → PC4
         Debug.Log("Test 2: PC2 to PC4");
         level3Manager.ShowValidationSuccess("Pinging PC2 to PC4...");
+        ShowPingResult("🔍 Pinging PC2 → PC4...", Color.yellow);
         yield return new WaitForSeconds(testDuration);
 
         // Turn PC2-PC4 cables green
         TurnPC2PC4CablesGreen();
         level3Manager.ShowValidationSuccess("PC2 to PC4 Connected!");
-
+        ShowPingResult("✓ PC2 → PC4 Connected", Color.green);
         yield return new WaitForSeconds(1f);
 
         // All tests passed
         Debug.Log("All ping tests passed!");
         level3Manager.ShowValidationSuccess("All Connections Verified!\nStar Topology Complete!");
-
+        ShowPingResult("✓ ALL TESTS PASSED\nStar Topology Verified", Color.green);
         yield return new WaitForSeconds(1f);
 
         // Mark level as complete
@@ -145,11 +271,11 @@ public class PingTest : MonoBehaviour
 
             // PC1 connections: LanPort1 ↔ PC1_Port_In1
             bool isPC1Connection = (fromPort == "LanPort1" && toPort == "PC_Port_In1") ||
-                                  (fromPort == "PC_Port_In1" && toPort == "LanPort1");
+                (fromPort == "PC_Port_In1" && toPort == "LanPort1");
 
             // PC3 connections: LanPort3 ↔ PC3_Port_In1
             bool isPC3Connection = (fromPort == "LanPort3" && toPort == "PC_Port_In1") ||
-                                  (fromPort == "PC_Port_In1" && toPort == "LanPort3");
+                (fromPort == "PC_Port_In1" && toPort == "LanPort3");
 
             if (isPC1Connection || isPC3Connection)
             {
@@ -158,6 +284,9 @@ public class PingTest : MonoBehaviour
                     conn.lineRenderer.material.color = Color.green;
                     Debug.Log($"🟢 {fromPort} → {toPort} turned GREEN");
                 }
+
+                if (conn.lightningFlicker != null)
+                    conn.lightningFlicker.SetColor(Color.green);
             }
         }
     }
@@ -177,11 +306,11 @@ public class PingTest : MonoBehaviour
 
             // PC2 connections: LanPort2 ↔ PC2_Port_In1
             bool isPC2Connection = (fromPort == "LanPort2" && toPort == "PC_Port_In1") ||
-                                  (fromPort == "PC_Port_In1" && toPort == "LanPort2");
+                (fromPort == "PC_Port_In1" && toPort == "LanPort2");
 
             // PC4 connections: LanPort4 ↔ PC4_Port_In1
             bool isPC4Connection = (fromPort == "LanPort4" && toPort == "PC_Port_In1") ||
-                                  (fromPort == "PC_Port_In1" && toPort == "LanPort4");
+                (fromPort == "PC_Port_In1" && toPort == "LanPort4");
 
             if (isPC2Connection || isPC4Connection)
             {
@@ -190,6 +319,9 @@ public class PingTest : MonoBehaviour
                     conn.lineRenderer.material.color = Color.green;
                     Debug.Log($"🟢 {fromPort} → {toPort} turned GREEN");
                 }
+
+                if (conn.lightningFlicker != null)
+                    conn.lightningFlicker.SetColor(Color.green);
             }
         }
     }
@@ -208,6 +340,7 @@ public class PingTest : MonoBehaviour
             // Validation failed - show error and turn cables red
             ChangeCableColors(failureColor);
             level2Manager.ShowValidationError("❌ Ping Failed\nCheck cable connections or PC configuration");
+            ShowPingResult("❌ PING FAILED\nNetwork not properly configured", Color.red);
             yield return new WaitForSeconds(testDuration);
             yield break;
         }
@@ -215,6 +348,7 @@ public class PingTest : MonoBehaviour
         // Network is valid - proceed with ping
         Debug.Log("✓ Ping test starting - checking PC1 to PC2 connectivity...");
         level2Manager.ShowValidationSuccess("🔍 Pinging PC1 → PC2...");
+        ShowPingResult("🔍 Testing connectivity...", Color.yellow);
 
         // Wait 4 seconds while ping is "in progress"
         yield return new WaitForSeconds(4f);
@@ -222,10 +356,10 @@ public class PingTest : MonoBehaviour
         // Success - turn both cables green
         Debug.Log("✓ PC1 Ping SUCCESS - PC2 reachable!");
         ChangeCableColors(successColor);
-        
+
         // Show completion message
         level2Manager.ShowValidationSuccess("✓ Ping Successful - Level 2 Complete!");
-
+        ShowPingResult("✓ PING SUCCESSFUL\nAll devices connected", Color.green);
         yield return new WaitForSeconds(testDuration);
 
         // Mark level as complete in task flow and show evaluation button
@@ -239,7 +373,6 @@ public class PingTest : MonoBehaviour
     private void TurnCableGreen(string portName)
     {
         var connections = cableManager.GetConnections();
-
         foreach (var connection in connections)
         {
             if (connection.lineRenderer != null)
@@ -247,13 +380,22 @@ public class PingTest : MonoBehaviour
                 // Match exact port name
                 string fromName = connection.fromPort.name.Trim();
                 string toName = connection.toPort.name.Trim();
-                
+
                 if (fromName == portName || toName == portName)
                 {
                     Material lineMat = connection.lineRenderer.material;
                     lineMat.color = successColor;
                     Debug.Log($"🔌 Cable for {portName} turned green");
                 }
+            }
+
+            if (connection.lightningFlicker != null)
+            {
+                string fromName = connection.fromPort.name.Trim();
+                string toName   = connection.toPort.name.Trim();
+
+                if (fromName == portName || toName == portName)
+                    connection.lightningFlicker.SetColor(successColor);
             }
         }
     }
@@ -357,13 +499,14 @@ public class PingTest : MonoBehaviour
         Debug.Log("✓ Level 3 network configuration valid!");
         return true;
     }
+
     private IEnumerator SimulatePingFailureLevel3()
     {
         Debug.Log("❌ Ping test FAILED (Level 3)");
 
         // Show failure message
         level3Manager.ShowValidationError("❌ Ping Failed\nCheck all 4 PC connections and configurations");
-
+        ShowPingResult("❌ PING FAILED\nCheck all PC connections", Color.red);
         yield return new WaitForSeconds(testDuration);
 
         // Don't auto-advance - user needs to fix
@@ -432,7 +575,6 @@ public class PingTest : MonoBehaviour
 
         // Show success message
         level2Manager.ShowValidationSuccess("✓ Ping Successful - Network Complete!");
-
         yield return new WaitForSeconds(testDuration);
 
         // Mark level as complete and show evaluation button (same as Level 1)
@@ -453,7 +595,6 @@ public class PingTest : MonoBehaviour
 
         // Show failure message
         level2Manager.ShowValidationError("❌ Ping Failed\nCheck cable connections or PC configuration");
-
         yield return new WaitForSeconds(testDuration);
 
         // Don't auto-advance - user needs to fix
@@ -466,9 +607,15 @@ public class PingTest : MonoBehaviour
         // Change all cable lines to green
         ChangeCableColors(successColor);
 
-        // Show success message
-        level1Manager.ShowValidationSuccess("✓ Ping Successful - Level 1 Complete!");
+        // Get the target IP from input field
+        string pingTargetIP = targetIPField != null ? targetIPField.text.Trim() : "192.168.1.2";
 
+        // Generate realistic Windows ping output
+        string pingOutput = GenerateRealisticPingOutput(pingTargetIP);
+
+        // Show success message in BOTH places with realistic ping output
+        level1Manager.ShowValidationSuccess("✓ Ping Successful - Level 1 Complete!");
+        ShowPingResult(pingOutput, successColor);
         yield return new WaitForSeconds(testDuration);
 
         // Task 7 is the last task - mark level as complete and advance
@@ -480,6 +627,26 @@ public class PingTest : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Generate a realistic Windows ping output format
+    /// </summary>
+    private string GenerateRealisticPingOutput(string targetIP)
+    {
+        string output = $"C:\\Users\\Admin>ping {targetIP}\n";
+        output += $"Pinging {targetIP} with 32 bytes of data:\n\n";
+        output += $"Reply from {targetIP}: bytes=32 time=4ms TTL=64\n";
+        output += $"Reply from {targetIP}: bytes=32 time=3ms TTL=64\n";
+        output += $"Reply from {targetIP}: bytes=32 time=4ms TTL=64\n";
+        output += $"Reply from {targetIP}: bytes=32 time=4ms TTL=64\n\n";
+        output += $"Ping statistics for {targetIP}:\n";
+        output += $"Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),\n";
+        output += $"Approximate round trip times in milli-seconds:\n";
+        output += $"Minimum = 3ms, Maximum = 4ms, Average = 3ms\n";
+        output += $"C:\\Users\\Admin>";
+        
+        return output;
+    }
+
     private IEnumerator SimulatePingFailureLevel1()
     {
         Debug.Log("❌ Ping test FAILED (Level 1)");
@@ -487,9 +654,9 @@ public class PingTest : MonoBehaviour
         // Change all cable lines to red
         ChangeCableColors(failureColor);
 
-        // Show failure message
+        // Show failure message in BOTH places
         level1Manager.ShowValidationError("❌ Ping Failed\nCheck cable connections or PC configuration");
-
+        ShowPingResult("❌ PING FAILED\nCheck connections & configuration", Color.red);
         yield return new WaitForSeconds(testDuration);
 
         // Don't auto-advance - user needs to fix
@@ -501,7 +668,6 @@ public class PingTest : MonoBehaviour
     private void ChangeCableColors(Color newColor)
     {
         var connections = cableManager.GetConnections();
-
         foreach (var connection in connections)
         {
             if (connection.lineRenderer != null)
@@ -511,6 +677,83 @@ public class PingTest : MonoBehaviour
                 lineMat.color = newColor;
                 Debug.Log($"🔌 Cable color changed to {newColor.ToString()}");
             }
+
+            // Also update the lightning effect on the prefab cable
+            if (connection.lightningFlicker != null)
+                connection.lightningFlicker.SetColor(newColor);
         }
+    }
+
+    /// <summary>
+    /// Change the lightning bolt color on all prefab cables.
+    /// Called separately for cases where only the lightning needs updating
+    /// (e.g. per-cable coloring in Level 3).
+    /// </summary>
+    private void ChangeLightningColors(Color newColor)
+    {
+        var connections = cableManager.GetConnections();
+        foreach (var connection in connections)
+        {
+            if (connection.lightningFlicker != null)
+                connection.lightningFlicker.SetColor(newColor);
+        }
+    }
+
+    /// <summary>
+    /// Reset all cable colors back to blue (default state)
+    /// Called when resetting the level or starting a new ping test
+    /// </summary>
+    public void ResetCableColorsToBlue()
+    {
+        if (cableManager == null) return;
+
+        Color blueColor = new Color(0.1f, 0.35f, 0.85f, 1f); // Default ST_Cable blue
+        var connections = cableManager.GetConnections();
+
+        foreach (var connection in connections)
+        {
+            if (connection.lineRenderer != null)
+            {
+                Material lineMat = connection.lineRenderer.material;
+                lineMat.color = blueColor;
+            }
+
+            if (connection.lightningFlicker != null)
+                connection.lightningFlicker.SetColor(blueColor);
+        }
+
+        Debug.Log("🔵 All cables reset to blue");
+    }
+
+    /// <summary>
+    /// NEW: Clear ping test UI when undoing the ping task
+    /// Clears result text and target IP input field
+    /// </summary>
+    public void ClearPingTestUI()
+    {
+        // Clear ping result text
+        if (pingResultText != null)
+        {
+            pingResultText.text = "";
+            pingResultText.color = Color.white;
+            Debug.Log("✓ Ping result text cleared");
+        }
+
+        // Clear target IP input field
+        if (targetIPField != null)
+        {
+            targetIPField.text = "";
+            Debug.Log("✓ Target IP field cleared");
+        }
+
+        // Stop any ongoing typing animation
+        if (typingCoroutine != null)
+        {
+            StopCoroutine(typingCoroutine);
+            typingCoroutine = null;
+            Debug.Log("✓ Typing animation stopped");
+        }
+
+        Debug.Log("✓ Ping test UI fully cleared");
     }
 }

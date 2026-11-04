@@ -67,10 +67,6 @@ public class CollisionChecker : MonoBehaviour
         {
             placedDevices.Add(device);
             
-            // Tag the device for easy identification
-            if (!device.CompareTag("Device"))
-                device.tag = "Device";
-            
             Debug.Log($"✓ Device registered: {device.name}");
         }
     }

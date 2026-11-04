@@ -19,8 +19,9 @@ public class Level2Manager : MonoBehaviour
         PlacePC2 = 3,
         ConnectPC1 = 4,
         ConnectPC2 = 5,
-        ConfigureIPs = 6,
-        PingTest = 7
+        ConfigureRouter = 6,    // NEW: Configure Router Fa0/0 interface
+        ConfigureIPs = 7,       // Changed from 6 to 7
+        PingTest = 8            // Changed from 7 to 8
     }
 
     [SerializeField] private TextMeshProUGUI taskText;
@@ -50,7 +51,7 @@ public class Level2Manager : MonoBehaviour
     private CableManager cableManager;
     private CollisionChecker collisionChecker;
     private TaskType currentTask = TaskType.PlaceRouter;
-    private bool[] completedTasks = new bool[7];
+    private bool[] completedTasks = new bool[8];  // Updated from 7 to 8 (added ConfigureRouter task)
     
     // Device placement
     private enum DeviceMode
@@ -625,8 +626,8 @@ public class Level2Manager : MonoBehaviour
         currentMode = DeviceMode.None;
         isPlacementModeActive = false;
         
-        // Reset completed tasks
-        completedTasks = new bool[7];
+        // Reset completed tasks - 8 tasks total
+        completedTasks = new bool[8];
         
         // Clear placed devices
         if (routerDevice != null) Destroy(routerDevice);
@@ -709,9 +710,6 @@ public class Level2Manager : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Place PC1 at given pose with name label
-    /// </summary>
     private void PlacePC1(Pose pose)
     {
         if (pc1Device != null)
@@ -910,57 +908,65 @@ public class Level2Manager : MonoBehaviour
     }
 
     /// <summary>
-    /// Update UI to show current task
+    /// Update UI to show current task with detailed instructions
     /// </summary>
     private void UpdateTaskUI()
     {
         string taskInstruction = currentTask switch
         {
-            TaskType.PlaceRouter => "Place Router\n\n" +
-                                    "Click the ROUTER button\n" +
-                                    "Tap on the ground to place Router",
+            TaskType.PlaceRouter => "Click Router button, then tap to place\nNetwork Router\n\n" +
+                                    "Router manages traffic between PCs using routing tables\n" +
+                                    "and switching fabric to forward packets.",
             
-            TaskType.PlacePC1 => "Place PC 1\n\n" +
-                                 "Click the PC button\n" +
-                                 "Tap on the ground to place PC 1",
+            TaskType.PlacePC1 => "Click PC button, then tap to place\nPC 1 (First Computer)\n\n" +
+                                 "PC connects to network via Network Interface Card (NIC) Fa0/1\n" +
+                                 "to send and receive data on the LAN.",
             
-            TaskType.PlacePC2 => "Place PC 2\n\n" +
-                                 "Click the PC button\n" +
-                                 "Tap on the ground to place PC 2",
+            TaskType.PlacePC2 => "Click PC button, then tap to place\nPC 2 (Second Computer)\n\n" +
+                                 "Second PC also connects via NIC Fa0/1\n" +
+                                 "Both PCs will communicate through the router.",
             
-            TaskType.ConnectPC1 => "Connect PC 1 to Router\n\n" +
-                                   "Select Straight-Through cable\n" +
-                                   "Drag from Router Fa0/0\n" +
-                                   "to PC1 NIC Fa0/1",
+            TaskType.ConnectPC1 => "Click Straight-Through Cable button\nDrag from PC1 NIC to Router Fa0/1\n\n" +
+                                   "ST cable connects PC1 Network Interface\n" +
+                                   "to Router FastEthernet port for network access.",
             
-            TaskType.ConnectPC2 => "Connect PC 2 to Router\n\n" +
-                                   "Select Straight-Through cable\n" +
-                                   "Drag from Router Fa0/1\n" +
-                                   "to PC2 NIC Fa0/1",
+            TaskType.ConnectPC2 => "Click Straight-Through Cable button\nDrag from PC2 NIC to Router Fa0/2\n\n" +
+                                   "ST cable connects PC2 Network Interface\n" +
+                                   "to Router second FastEthernet port.",
             
-            TaskType.ConfigureIPs => "Configure IP Addresses\n\n" +
-                                    "Router Fa0/0: 192.168.1.1\n" +
-                                    "Router Fa0/1: 192.168.1.1\n" +
-                                    "PC1 NIC Fa0/1: 192.168.1.2 (Gateway: 192.168.1.1)\n" +
-                                    "PC2 NIC Fa0/1: 192.168.1.3 (Gateway: 192.168.1.1)",
+            TaskType.ConfigureRouter => "Configure Router Gateway Interface\n\n" +
+                                        "Steps:\n" +
+                                        "1. Type: config t\n" +
+                                        "2. Type: interface fa0/0\n" +
+                                        "3. Type: ip address 192.168.1.1 255.255.255.0\n\n" +
+                                        "This sets the gateway both PCs will use.",
             
-            TaskType.PingTest => "Test Network Connectivity\n\n" +
-                                 "Open the configuration panel\n" +
-                                 "Click the PING button\n\n" +
-                                 "Test: PC1 → PC2\n" +
-                                 "Expected: Ping successful",
+            TaskType.ConfigureIPs => "Configure PC Network Interfaces\n\n" +
+                                     "• PC1: 192.168.1.2\n" +
+                                     "• PC2: 192.168.1.3\n" +
+                                     "• Gateway: 192.168.1.1 (Router)\n" +
+                                     "• Subnet Mask: 255.255.255.0\n\n" +
+                                     "Each PC needs a unique IP on the same subnet.",
+            
+            TaskType.PingTest => "Test connectivity between PCs\n\n" +
+                                 "Steps:\n" +
+                                 "1. Ping from PC1 to PC2 (192.168.1.3)\n" +
+                                 "2. Ping from PC2 to PC1 (192.168.1.2)\n\n" +
+                                 "Verifies both PCs can communicate through router.",
             
             _ => "Unknown Task"
         };
 
-        // After Task 7, show completion message
-        if ((int)currentTask > 7)
+        // Show completion message when all tasks are done
+        if (currentTask > TaskType.PingTest)
         {
             taskInstruction = "✓ LEVEL 2 COMPLETE\n\n" +
-                             "Successfully configured a LAN with multiple devices\nand validated network connectivity.";
+                             "Successfully configured a 2-PC LAN network.\n" +
+                             "Click Evaluation to review your performance!";
+            Debug.Log("🎉 All tasks completed - showing completion message");
         }
 
-        Debug.Log($"[LEVEL 2 - Task {(int)currentTask}] {taskInstruction}");
+        Debug.Log($"[LEVEL 2 - Task {(int)currentTask}] {GetTaskName(currentTask)}");
 
         originalTaskInstruction = taskInstruction;
         if (taskText != null)
@@ -974,12 +980,31 @@ public class Level2Manager : MonoBehaviour
     }
 
     /// <summary>
+    /// Get human-readable task name for logging
+    /// </summary>
+    private string GetTaskName(TaskType task)
+    {
+        return task switch
+        {
+            TaskType.PlaceRouter => "Place Router",
+            TaskType.PlacePC1 => "Place PC1",
+            TaskType.PlacePC2 => "Place PC2",
+            TaskType.ConnectPC1 => "Connect PC1",
+            TaskType.ConnectPC2 => "Connect PC2",
+            TaskType.ConfigureRouter => "Configure Router",
+            TaskType.ConfigureIPs => "Configure IPs",
+            TaskType.PingTest => "Ping Test",
+            _ => "Unknown"
+        };
+    }
+
+    /// <summary>
     /// Update progress percentage
     /// </summary>
     private void UpdateProgressUI()
     {
-        // Total tasks: 7
-        int totalTasks = 7;
+        // Total tasks: 8 (updated to include ConfigureRouter)
+        int totalTasks = 8;
         int completedCount = 0;
         for (int i = 0; i < completedTasks.Length; i++)
             if (completedTasks[i]) completedCount++;
@@ -1008,6 +1033,7 @@ public class Level2Manager : MonoBehaviour
             "Place PC2",
             "Connect PC1 → Router",
             "Connect PC2 → Router",
+            "Configure Router Interfaces",  // NEW: Router configuration task
             "Configure Network IPs",
             "Test Connectivity"
         };

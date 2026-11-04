@@ -4,7 +4,7 @@ using UnityEngine.UI;
 using System.Collections;
 
 /// <summary>
-/// Handles PC Network Configuration for Level 2 Task 6
+/// Handles PC Network Configuration for Level 2 Task 7
 /// Dynamically configures PC1 and PC2 with their respective IPs
 /// Shows which PC is being configured in UI
 /// </summary>
@@ -13,6 +13,7 @@ public class PCConfigurationLevel2 : MonoBehaviour
     [SerializeField] private TextMeshProUGUI pcHeaderText;      // Shows "Configuring PC-01" or "PC-02"
     [SerializeField] private TMP_InputField hostNameField;     // Host-Name (read-only, auto-generated)
     [SerializeField] private TMP_InputField ipAddressField;
+    [SerializeField] private TMP_InputField gatewayField;      // NEW: Gateway field (read-only)
     [SerializeField] private Button saveButton;
 
     private Level2Manager level2Manager;
@@ -27,11 +28,16 @@ public class PCConfigurationLevel2 : MonoBehaviour
     private const string PC1_IP = "192.168.1.2";
     private const string PC2_IP = "192.168.1.3";
     private const string ROUTER_IP = "192.168.1.1";
+    private const string GATEWAY_IP = "192.168.1.1";  // NEW: Gateway constant
     private const float SUCCESS_MESSAGE_DURATION = 2f;
 
     // Host names for each PC
     private const string PC1_HOSTNAME = "CCSEPC-01";
     private const string PC2_HOSTNAME = "CCSEPC-02";
+
+    // Store configured IPs for ping test reference (NEW)
+    private string configuredPC1IP = "";
+    private string configuredPC2IP = "";
 
     private void Start()
     {
@@ -59,6 +65,9 @@ public class PCConfigurationLevel2 : MonoBehaviour
         if (ipAddressField == null)
             Debug.LogError("❌ PCConfigurationLevel2: IP Address field not assigned!");
 
+        if (gatewayField == null)
+            Debug.LogError("❌ PCConfigurationLevel2: Gateway field not assigned!");  // NEW
+
         if (pcHeaderText == null)
             Debug.LogError("❌ PCConfigurationLevel2: PC Header text not assigned!");
 
@@ -78,10 +87,11 @@ public class PCConfigurationLevel2 : MonoBehaviour
             string pcName = currentPCIndex == 1 ? "PC-01" : "PC-02";
             string ipToSet = currentPCIndex == 1 ? PC1_IP : PC2_IP;
             
-            pcHeaderText.text = pcName;
+            // Show clearly which PC is being configured
+            pcHeaderText.text = $"Configuring {pcName}\n(IP: {ipToSet})";
             pcHeaderText.color = currentPCIndex == 1 ? new Color(0.2f, 0.8f, 1f, 1f) : new Color(1f, 0.6f, 0.2f, 1f);
             
-            Debug.Log($"📌 Sub-Header updated: {pcName} (IP: {ipToSet})");
+            Debug.Log($"📌 Configuring: {pcName} (IP: {ipToSet})");
         }
     }
 
@@ -114,6 +124,15 @@ public class PCConfigurationLevel2 : MonoBehaviour
                 ipAddressField.text = pc2IPInput;
                 ipAddressField.placeholder.GetComponent<TextMeshProUGUI>().text = $"Enter {PC2_IP}";
             }
+        }
+
+        // NEW: Set Gateway field (read-only, auto-filled)
+        if (gatewayField != null)
+        {
+            gatewayField.text = GATEWAY_IP;  // Always 192.168.1.1
+            gatewayField.readOnly = true;
+            gatewayField.interactable = false;
+            Debug.Log($"🔒 Gateway set to: {GATEWAY_IP} (read-only)");
         }
     }
 
@@ -165,7 +184,14 @@ public class PCConfigurationLevel2 : MonoBehaviour
         // Mark save in progress to prevent duplicate clicks
         isSavingInProgress = true;
         
+        // Store configured IP for ping test reference (NEW)
+        if (currentPCIndex == 1)
+            configuredPC1IP = ipAddress;
+        else
+            configuredPC2IP = ipAddress;
+        
         Debug.Log($"✓ PC{currentPCIndex} configuration validated!");
+        Debug.Log($"✓ Stored IP: PC{currentPCIndex} = {ipAddress}"); // NEW: Log stored IP
         ShowSuccess();
     }
 
@@ -278,6 +304,8 @@ public class PCConfigurationLevel2 : MonoBehaviour
         pc2Configured = false;
         pc1IPInput = "";
         pc2IPInput = "";
+        configuredPC1IP = "";  // NEW: Clear stored IPs
+        configuredPC2IP = "";  // NEW: Clear stored IPs
         currentPCIndex = 1;
         isSavingInProgress = false;
         UpdatePCHeader();
@@ -293,5 +321,57 @@ public class PCConfigurationLevel2 : MonoBehaviour
     {
         ResetConfiguration();
         Debug.Log("🔄 PCConfigurationLevel2 reset for retry");
+    }
+
+    /// <summary>
+    /// NEW: Get the configured IP for a specific PC (for ping test reference)
+    /// </summary>
+    public string GetConfiguredPC1IP()
+    {
+        return configuredPC1IP;
+    }
+
+    /// <summary>
+    /// NEW: Get the configured IP for PC2 (for ping test reference)
+    /// </summary>
+    public string GetConfiguredPC2IP()
+    {
+        return configuredPC2IP;
+    }
+
+    /// <summary>
+    /// NEW: Check if both PCs are fully configured
+    /// </summary>
+    public bool AreBothPCsConfigured()
+    {
+        return pc1Configured && pc2Configured && !string.IsNullOrEmpty(configuredPC1IP) && !string.IsNullOrEmpty(configuredPC2IP);
+    }
+
+    /// <summary>
+    /// NEW: Clear configuration fields when undoing ConfigureIPs task
+    /// </summary>
+    public void ClearConfigurationFields()
+    {
+        if (hostNameField != null)
+            hostNameField.text = "";
+
+        if (ipAddressField != null)
+            ipAddressField.text = "";
+
+        if (gatewayField != null)  // NEW
+            gatewayField.text = "";
+
+        pc1Configured = false;
+        pc2Configured = false;
+        configuredPC1IP = "";
+        configuredPC2IP = "";
+        pc1IPInput = "";
+        pc2IPInput = "";
+        currentPCIndex = 1;
+        isSavingInProgress = false;
+        
+        UpdatePCHeader();
+        UpdateInputFields();
+        Debug.Log("✓ PC configuration fields cleared and ready for re-entry");
     }
 }

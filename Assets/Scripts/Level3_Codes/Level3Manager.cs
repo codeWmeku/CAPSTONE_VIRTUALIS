@@ -7,9 +7,8 @@ using System.Collections.Generic;
 using UnityEngine.XR.ARFoundation;
 
 /// <summary>
-/// Level 3: Advanced Network Configuration with DHCP
-/// Tasks: Place Router, Place PC1, Place PC2, Place Switch, Connect cables, Configure DHCP, Ping test
-/// Introduces DHCP server configuration for automatic IP assignment
+/// Level 3: Advanced Network Configuration
+/// Tasks: Place Router, Place PC1, Place PC2, Place Switch, Connect cables, Ping test
 /// </summary>
 public class Level3Manager : MonoBehaviour
 {

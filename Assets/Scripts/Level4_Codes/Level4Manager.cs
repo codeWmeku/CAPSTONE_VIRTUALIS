@@ -41,6 +41,7 @@ public class Level4Manager : MonoBehaviour
     [SerializeField] private Button configureButton;
     [SerializeField] private Button pingButton;
     [SerializeField] private Button evaluationButton;
+    [SerializeField] private Button undoButton;  // Undo button for task reversal
     [SerializeField] private Button backButton;  // Back button to return to level selection
     
     [SerializeField] private GameObject levelCanvas;
@@ -81,6 +82,11 @@ public class Level4Manager : MonoBehaviour
     private const float PLACEMENT_MODE_DELAY = 0.2f;
     private float lastConnectionCheckTime = 0f;
     private const float CONNECTION_CHECK_INTERVAL = 0.5f;
+
+    // Undo system variables
+    private bool isUndoInProgress = false;
+    private float lastUndoTime = 0f;
+    private const float UNDO_COOLDOWN = 0.5f;
 
     private const string UNCHECKED = "[ ]";
     private const string CHECKED = "[X]";
@@ -173,6 +179,8 @@ public class Level4Manager : MonoBehaviour
             pingButton.onClick.AddListener(OnPingButtonClicked);
         if (evaluationButton != null)
             evaluationButton.onClick.AddListener(OnEvaluationButtonClicked);
+        if (undoButton != null)
+            undoButton.onClick.AddListener(OnUndoButtonClicked);
         if (backButton != null)
             backButton.onClick.AddListener(OnBackButtonClicked);
 
@@ -441,6 +449,199 @@ public class Level4Manager : MonoBehaviour
                 flowController.OnEvaluationButtonClicked();
             }
         }
+    }
+
+    private void OnUndoButtonClicked()
+    {
+        if (Time.time - lastUndoTime < UNDO_COOLDOWN)
+        {
+            Debug.Log("⚠️ Undo debounced - wait before trying again");
+            return;
+        }
+        lastUndoTime = Time.time;
+        UndoCurrentTask();
+    }
+
+    private void UndoCurrentTask()
+    {
+        if (isUndoInProgress)
+        {
+            Debug.Log("⚠️ Undo already in progress - ignoring duplicate call");
+            return;
+        }
+
+        isUndoInProgress = true;
+
+        // SPECIAL CASE: If we're ON ConfigureIPs task, handle device configuration undo only
+        if (currentTask == TaskType.ConfigureIPs && pcConfigurationPanel != null)
+        {
+            Debug.Log("🔧 ON ConfigureIPs task - handling device configuration undo");
+            
+            // Check which devices are configured and undo the last one
+            int[] configuredIndices = new int[3];
+            for (int i = 0; i < 3; i++)
+            {
+                configuredIndices[i] = pcConfigurationPanel.IsDeviceConfigured(i) ? 1 : 0;
+            }
+            
+            // Undo from device 3 → 2 → 1 (reverse order)
+            for (int i = 2; i >= 0; i--)
+            {
+                if (configuredIndices[i] == 1)
+                {
+                    Debug.Log($"↶ Undoing Device {i + 1} (Device {i + 1} is saved)");
+                    
+                    // Clear this device's configuration
+                    pcConfigurationPanel.ResetDeviceConfig(i);
+                    
+                    if (LevelScorer.Instance != null)
+                    {
+                        LevelScorer.Instance.AddError("↶ Undo used");
+                        Debug.Log("📊 Score: -1 point for undo");
+                    }
+                    
+                    isUndoInProgress = false;
+                    return;
+                }
+            }
+            
+            // No devices are configured - cannot undo ConfigureIPs task
+            ShowValidationError("❌ UNDO ERROR\nNo device configuration to undo");
+            Debug.Log("⚠️ Cannot undo - no device configured yet");
+            isUndoInProgress = false;
+            return;
+        }
+
+        // Standard undo for other tasks (placement, cables, etc.)
+        int taskIndexToUndo = (int)currentTask - 1;
+        
+        if (taskIndexToUndo < 1)
+        {
+            ShowValidationError("❌ UNDO ERROR\nAlready at first task");
+            Debug.Log("⚠️ Cannot undo - already at Task 1");
+            isUndoInProgress = false;
+            return;
+        }
+
+        int arrayIndex = taskIndexToUndo - 1;
+        if (arrayIndex < 0 || arrayIndex >= completedTasks.Length)
+        {
+            ShowValidationError("❌ UNDO ERROR\nInvalid task index");
+            Debug.Log($"⚠️ Cannot undo - invalid task index {arrayIndex}");
+            isUndoInProgress = false;
+            return;
+        }
+
+        if (!completedTasks[arrayIndex])
+        {
+            ShowValidationError("❌ UNDO ERROR\nTask not completed yet");
+            Debug.Log($"⚠️ Cannot undo - Task {taskIndexToUndo} not marked as completed");
+            isUndoInProgress = false;
+            return;
+        }
+
+        TaskType taskToUndo = (TaskType)taskIndexToUndo;
+        completedTasks[arrayIndex] = false;
+
+        // Undo device destruction
+        if (taskToUndo == TaskType.PlaceRouter1 && router1Device != null)
+        {
+            Destroy(router1Device);
+            router1Device = null;
+            Debug.Log("✓ Router1 removed");
+        }
+        else if (taskToUndo == TaskType.PlaceRouter2 && router2Device != null)
+        {
+            Destroy(router2Device);
+            router2Device = null;
+            Debug.Log("✓ Router2 removed");
+        }
+        else if (taskToUndo == TaskType.PlaceRouter3 && router3Device != null)
+        {
+            Destroy(router3Device);
+            router3Device = null;
+            Debug.Log("✓ Router3 removed");
+        }
+        else if (taskToUndo == TaskType.PlacePC1 && pc1Device != null)
+        {
+            Destroy(pc1Device);
+            pc1Device = null;
+            Debug.Log("✓ PC1 removed");
+        }
+        else if (taskToUndo == TaskType.PlacePC2 && pc2Device != null)
+        {
+            Destroy(pc2Device);
+            pc2Device = null;
+            Debug.Log("✓ PC2 removed");
+        }
+        else if (taskToUndo == TaskType.PlacePC3 && pc3Device != null)
+        {
+            Destroy(pc3Device);
+            pc3Device = null;
+            Debug.Log("✓ PC3 removed");
+        }
+        // Undo cable connections
+        else if (taskToUndo == TaskType.ConnectPC1 && cableManager != null && pc1Device != null && router1Device != null)
+        {
+            cableManager.RemoveConnectionsBetween(pc1Device, router1Device);
+            Debug.Log("✓ PC1 → Router1 cable removed");
+        }
+        else if (taskToUndo == TaskType.ConnectPC2 && cableManager != null && pc2Device != null && router2Device != null)
+        {
+            cableManager.RemoveConnectionsBetween(pc2Device, router2Device);
+            Debug.Log("✓ PC2 → Router2 cable removed");
+        }
+        else if (taskToUndo == TaskType.ConnectPC3 && cableManager != null && pc3Device != null && router3Device != null)
+        {
+            cableManager.RemoveConnectionsBetween(pc3Device, router3Device);
+            Debug.Log("✓ PC3 → Router3 cable removed");
+        }
+        else if (taskToUndo == TaskType.ConnectR1R2 && cableManager != null && router1Device != null && router2Device != null)
+        {
+            cableManager.RemoveConnectionsBetween(router1Device, router2Device);
+            Debug.Log("✓ Router1 → Router2 cable removed");
+        }
+        else if (taskToUndo == TaskType.ConnectR1R3 && cableManager != null && router1Device != null && router3Device != null)
+        {
+            cableManager.RemoveConnectionsBetween(router1Device, router3Device);
+            Debug.Log("✓ Router1 → Router3 cable removed");
+        }
+        else if (taskToUndo == TaskType.ConnectR2R3 && cableManager != null && router2Device != null && router3Device != null)
+        {
+            cableManager.RemoveConnectionsBetween(router2Device, router3Device);
+            Debug.Log("✓ Router2 → Router3 cable removed");
+        }
+
+        // Update current task to the undone task
+        currentTask = taskToUndo;
+        currentMode = DeviceMode.None;
+        isPlacementModeActive = false;
+
+        // Update UI
+        UpdateTaskUI();
+        UpdateProgressUI();
+        UpdatePortVisibility();
+
+        // Save to SessionManager
+        if (SessionManager.Instance != null)
+        {
+            SessionManager.Instance.SetCurrentTask((int)currentTask);
+            int tasksCompleted = 0;
+            for (int i = 0; i < completedTasks.Length; i++)
+                if (completedTasks[i]) tasksCompleted++;
+            float progressPercentage = (tasksCompleted * 100f) / completedTasks.Length;
+            SessionManager.Instance.SetProgressPercentage(progressPercentage);
+        }
+
+        Debug.Log($"✅ Undo complete - back to Task {(int)currentTask}");
+        
+        if (LevelScorer.Instance != null)
+        {
+            LevelScorer.Instance.AddError("↶ Undo used");
+            Debug.Log("📊 Score: -1 point for undo");
+        }
+        
+        isUndoInProgress = false;
     }
 
     public void OnBackButtonClicked()

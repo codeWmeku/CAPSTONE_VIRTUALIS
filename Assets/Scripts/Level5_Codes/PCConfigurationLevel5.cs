@@ -477,4 +477,33 @@ public class PCConfigurationLevel5 : MonoBehaviour
         
         Debug.Log($"✓✓✓ ANIMATION COMPLETE - All {connections.Count} cables are now GREEN ✓✓✓");
     }
+
+    /// <summary>
+    /// Undo configuration for a specific device (used by undo system)
+    /// </summary>
+    public void UndoDeviceConfiguration(int deviceIndex)
+    {
+        if (deviceIndex < 0 || deviceIndex >= 6)
+        {
+            Debug.LogWarning($"⚠️ Invalid device index {deviceIndex}");
+            return;
+        }
+
+        if (!deviceConfigured[deviceIndex])
+        {
+            Debug.Log($"⚠️ Device {deviceIndex} not configured yet, nothing to undo");
+            return;
+        }
+
+        deviceConfigured[deviceIndex] = false;
+        savedIPs[deviceIndex] = "";
+        isSavingInProgress = false;
+
+        // Update UI
+        UpdateDeviceHeader();
+        UpdateInstructions();
+        UpdateInputFields();
+
+        Debug.Log($"✓ PC{deviceIndex + 1} configuration undone");
+    }
 }

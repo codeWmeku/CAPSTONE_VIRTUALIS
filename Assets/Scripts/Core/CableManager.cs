@@ -11,10 +11,29 @@ public class CableManager : MonoBehaviour
     [SerializeField] private Material stCableMaterial; // Blue material for ST_Cable
     [SerializeField] private Material coCableMaterial; // Gray material for CO_Cable
 
+    [Header("Ethernet Cable Prefab")]
+    [Tooltip("Assign your imported FBX with the straight cable body and two RJ45 connectors.")]
+    [SerializeField] private GameObject ethernetCablePrefab;
+
+    [Tooltip("Name of the child object that is the cable BODY (not the connectors). Used to stretch only the body.")]
+    [SerializeField] private string cableBodyChildName = "CableBody";
+
+    [Tooltip("Name of the child object for the RJ45 connector at the START end.")]
+    [SerializeField] private string connectorStartChildName = "Connector_Start";
+
+    [Tooltip("Name of the child object for the RJ45 connector at the END end.")]
+    [SerializeField] private string connectorEndChildName = "Connector_End";
+
+    [Tooltip("Target cable thickness in world-space meters. 0.12 = 12cm (similar to a LineRenderer default). Increase if too thin.")]
+    [SerializeField] private float cableScale = 0.12f;
+
     private Port dragStartPort; // Port where drag started
     private LineRenderer currentLineRenderer; // Active line being dragged
+    private GameObject dragPreviewCable; // 3D cable preview shown while dragging
+    private float _dragPortDepth; // Straight-line distance from camera to start port (fallback)
+    private float _dragPortY;     // World Y of the start port (horizontal plane for drag tracking)
     private Camera mainCamera;
-    private Plane dragPlane; // Plane for raycasting during drag
+    private Plane dragPlane; // Plane for raycasting during drag (legacy, kept for compatibility)
 
     private List<CableConnection> connections = new List<CableConnection>();
     
@@ -57,6 +76,8 @@ public class CableManager : MonoBehaviour
         public Port fromPort;
         public Port toPort;
         public LineRenderer lineRenderer;
+        public GameObject prefabCableRoot; // Root GameObject holding all prefab segments
+        public LightningFlicker lightningFlicker; // Lightning effect on the prefab cable (may be null)
         public bool isSTCable; // true = ST_Cable (blue), false = CO_Cable (gray)
     }
 
@@ -66,8 +87,8 @@ public class CableManager : MonoBehaviour
         if (mainCamera == null)
             Debug.LogError("Main Camera not found!");
 
-        // Create drag plane at world Y=0
-        dragPlane = new Plane(Vector3.up, Vector3.zero);
+        // dragPlane is set per-drag at the start port's depth (see TryStartDrag)
+        dragPlane = new Plane(Vector3.up, Vector3.zero); // placeholder, overwritten on drag start
         
         // Find Level1Manager to determine cable types based on task
         level1Manager = FindAnyObjectByType<Level1Manager>();
@@ -150,74 +171,58 @@ public class CableManager : MonoBehaviour
         Ray ray = mainCamera.ScreenPointToRay(screenPosition);
         RaycastHit hit;
 
-        // Check if we hit a port collider
         if (Physics.Raycast(ray, out hit, 1000f))
         {
             Port port = hit.collider.GetComponent<Port>();
             if (port != null)
             {
-                dragStartPort = port;
-                Debug.Log($"Drag started from port: {port.GetPortName()} (GameObject: {port.gameObject.name})");
-                Debug.Log($"   Port name (via .name): {port.gameObject.name}");
-                Debug.Log($"   Port name (via GetPortName): {port.GetPortName()}");
-                Debug.Log($"   Parent device: {port.transform.parent?.name ?? "None"}");
-                Debug.Log($"   Root device: {port.transform.root.gameObject.name}");
+                dragStartPort  = port;
+                _dragPortDepth = hit.distance; // real distance to port collider
+                _dragPortY     = port.transform.position.y;
 
-                // Create LineRenderer for visualization
+                Debug.Log($"Drag started from port: {port.GetPortName()} (GameObject: {port.gameObject.name})");
+
+                // Always use a visible LineRenderer for drag feedback — no FBX during drag.
+                // Match the color and width of the placed FBX cable exactly.
+
+                // Build a material with the same blue used by the placed cable
+                Shader urpLit = Shader.Find("Universal Render Pipeline/Lit")
+                             ?? Shader.Find("Standard")
+                             ?? Shader.Find("Sprites/Default");
+                Material dragMat = new Material(urpLit);
+                Color cableColor = isSTCableSelected
+                    ? new Color(0.1f, 0.35f, 0.85f, 1f)   // same blue as placed ST cable
+                    : new Color(0.55f, 0.55f, 0.55f, 1f); // same gray as placed CO cable
+                if (dragMat.HasProperty("_BaseColor"))    dragMat.SetColor("_BaseColor", cableColor);
+                if (dragMat.HasProperty("_Color"))        dragMat.SetColor("_Color", cableColor);
+                if (dragMat.HasProperty("_Metallic"))     dragMat.SetFloat("_Metallic", 0f);
+                if (dragMat.HasProperty("_Smoothness"))   dragMat.SetFloat("_Smoothness", 0.5f);
+                dragMat.EnableKeyword("_EMISSION");
+                if (dragMat.HasProperty("_EmissionColor"))
+                    dragMat.SetColor("_EmissionColor", cableColor * 0.4f);
+
                 GameObject lineObj = new GameObject("DragLine");
                 currentLineRenderer = lineObj.AddComponent<LineRenderer>();
-                
-                // Use the assigned material (with fallback to creating one if not assigned)
-                Material lineMat;
-                
-                if (isSTCableSelected && stCableMaterial != null)
-                {
-                    lineMat = new Material(stCableMaterial); // Use ST_Cable material
-                    Debug.Log("🔵 Drag line using ST_Cable Material");
-                }
-                else if (!isSTCableSelected && coCableMaterial != null)
-                {
-                    lineMat = new Material(coCableMaterial); // Use CO_Cable material
-                    Debug.Log("⚫ Drag line using CO_Cable Material");
-                }
-                else
-                {
-                    // Fallback: Create a fresh material with URP Lit shader for realism
-                    Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
-                    lineMat = new Material(litShader != null ? litShader : Shader.Find("Sprites/Default"));
-                    
-                    // Set color based on currently selected cable type
-                    if (isSTCableSelected)
-                    {
-                        lineMat.SetColor("_BaseColor", new Color(0.1f, 0.3f, 0.8f, 1f));
-                        Debug.Log("🔵 Drag line color: BLUE (ST_Cable) - fallback");
-                    }
-                    else
-                    {
-                        lineMat.SetColor("_BaseColor", new Color(0.7f, 0.7f, 0.7f, 1f));
-                        Debug.Log("⚫ Drag line color: GRAY (CO_Cable) - fallback");
-                    }
-
-                    // Set realistic properties
-                    lineMat.SetFloat("_Smoothness", 0.8f);
-                    lineMat.SetFloat("_Metallic", 0.05f);
-                }
-                
-                currentLineRenderer.material = lineMat;
+                currentLineRenderer.material          = dragMat;
+                currentLineRenderer.positionCount     = 2;
+                currentLineRenderer.useWorldSpace     = true;
+                // Width matches cableScale (world-space diameter of the placed cable)
+                // Use a safe minimum so it's always visible even if cableScale is 0
+                float lineWidth = cableScale > 0.001f ? cableScale : 0.02f;
+                currentLineRenderer.startWidth        = lineWidth;
+                currentLineRenderer.endWidth          = lineWidth;
+                currentLineRenderer.alignment         = LineAlignment.View;
+                currentLineRenderer.numCapVertices    = 8;
+                currentLineRenderer.numCornerVertices = 8;
                 currentLineRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                
-                // Visible ethernet cable - thin balanced width for visibility
-                currentLineRenderer.startWidth = 0.03f; // Thinner but still visible
-                currentLineRenderer.endWidth = 0.03f;   // MUST be same for uniform appearance
-                currentLineRenderer.alignment = LineAlignment.View;  // Always face camera
-                currentLineRenderer.numCapVertices = 5;
-                currentLineRenderer.numCornerVertices = 5;
-                currentLineRenderer.positionCount = 2;
-                currentLineRenderer.useWorldSpace = true;
-                currentLineRenderer.SetPosition(0, dragStartPort.transform.position);
-                currentLineRenderer.SetPosition(1, dragStartPort.transform.position);
-                
-                Debug.Log($"📊 LineRenderer created with assigned material");
+                currentLineRenderer.enabled           = true;
+                currentLineRenderer.SetPosition(0, port.transform.position);
+                currentLineRenderer.SetPosition(1, port.transform.position);
+
+                // No FBX during drag — dragPreviewCable stays null
+                dragPreviewCable = null;
+
+                Debug.Log($"📊 Drag started — depth={_dragPortDepth:F2}m");
             }
             else
             {
@@ -230,26 +235,37 @@ public class CableManager : MonoBehaviour
         }
     }
 
+    // Projects a screen position to world space at the same camera distance as the start port.
+    // This works in any camera orientation (overhead, AR, perspective) without plane math.
+    private Vector3 ScreenToWorldOnPlane(Vector2 screenPos, float worldY)
+    {
+        Ray ray = mainCamera.ScreenPointToRay(new Vector3(screenPos.x, screenPos.y, 0));
+        // Use the stored port depth — project this screen point to the same distance
+        return ray.GetPoint(_dragPortDepth);
+    }
     private void UpdateDragLine(Vector2 screenPosition)
     {
-        if (currentLineRenderer == null || dragStartPort == null)
-            return;
+        if (currentLineRenderer == null || dragStartPort == null) return;
 
-        Ray ray = mainCamera.ScreenPointToRay(screenPosition);
-        float distance;
+        // Project the current screen position to the same depth as the start port.
+        Ray ray = mainCamera.ScreenPointToRay(new Vector3(screenPosition.x, screenPosition.y, 0));
+        Vector3 tipWorld = ray.GetPoint(_dragPortDepth);
 
-        // Raycast on drag plane to get world position
-        if (dragPlane.Raycast(ray, out distance))
-        {
-            Vector3 worldPos = ray.origin + ray.direction * distance;
-            currentLineRenderer.SetPosition(1, worldPos);
-        }
+        currentLineRenderer.SetPosition(0, dragStartPort.transform.position);
+        currentLineRenderer.SetPosition(1, tipWorld);
     }
 
     private void TryEndDrag(Vector2 screenPosition)
     {
         if (dragStartPort == null)
             return;
+
+        // Destroy the drag preview cable — the final cable will replace it
+        if (dragPreviewCable != null)
+        {
+            Destroy(dragPreviewCable);
+            dragPreviewCable = null;
+        }
 
         Ray ray = mainCamera.ScreenPointToRay(screenPosition);
         RaycastHit[] hits;
@@ -679,14 +695,37 @@ public class CableManager : MonoBehaviour
         currentLineRenderer.SetPosition(0, fromPort.transform.position);
         currentLineRenderer.SetPosition(1, toPort.transform.position);
 
-        // Store connection
+        GameObject prefabRoot = null;
+        LightningFlicker flicker = null;
+        if (ethernetCablePrefab != null)
+        {
+            // Hide the LineRenderer — the prefab cable is the visual now
+            currentLineRenderer.enabled = false;
+            prefabRoot = BuildPrefabCable(
+                fromPort.transform.position,
+                toPort.transform.position,
+                lineMat
+            );
+            if (prefabRoot != null)
+                flicker = prefabRoot.GetComponentInChildren<LightningFlicker>(true);
+            Debug.Log($"🔌 PrefabCable built: {(prefabRoot != null ? "SUCCESS" : "FAILED - returned null")}");
+        }
+        else
+        {
+            Debug.LogWarning("⚠️ ethernetCablePrefab is NOT assigned on CableManager — showing LineRenderer fallback");
+        }
+
+        // Store connection — struct must be fully initialized before adding to list
         CableConnection connection = new CableConnection
         {
             fromPort = fromPort,
             toPort = toPort,
             lineRenderer = currentLineRenderer,
+            prefabCableRoot = prefabRoot,
+            lightningFlicker = flicker,
             isSTCable = isSTCable
         };
+
         connections.Add(connection);
 
         // Mark ports as connected
@@ -698,6 +737,167 @@ public class CableManager : MonoBehaviour
     /// Get all active connections
     /// </summary>
     public List<CableConnection> GetConnections() => connections;
+
+    // ───────────────────────────────────────────────────────────────────────────
+    // ETHERNET CABLE PREFAB BUILDER
+    // ───────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Instantiates the ethernet cable prefab between two world points.
+    /// - Rotates the whole prefab so it faces from → to.
+    /// - Applies cableScale uniformly for thickness/size.
+    /// - Stretches the cable body child (if found by name) along the length axis.
+    ///   Falls back to stretching the whole prefab if the child name doesn't match.
+    /// - Moves connector children to sit at the port positions (if found by name).
+    /// </summary>
+    private GameObject BuildPrefabCable(Vector3 from, Vector3 to, Material mat)
+    {
+        if (ethernetCablePrefab == null)
+        {
+            Debug.LogError("❌ ethernetCablePrefab is not assigned on CableManager!");
+            return null;
+        }
+
+        Vector3 direction = to - from;
+        float distance    = direction.magnitude;
+        if (distance < 0.005f) return null;
+
+        // ── Step 1: Spawn at origin with identity so bounds are in rest pose ──
+        GameObject cable = Instantiate(ethernetCablePrefab, Vector3.zero, Quaternion.identity);
+        cable.name = "PrefabCable";
+
+        // ── Step 2: Measure the whole prefab bounds in rest pose ──────────────
+        Renderer[] allRenderers = cable.GetComponentsInChildren<Renderer>(true);
+        // Exclude lightning bolt renderers from measurement
+        Transform lightningRoot = FindTransformByName(cable.transform, "Lightning");
+        Bounds total = new Bounds(Vector3.zero, Vector3.zero);
+        bool boundsInitialized = false;
+        foreach (Renderer r in allRenderers)
+        {
+            if (lightningRoot != null && r.transform.IsChildOf(lightningRoot)) continue;
+            if (!boundsInitialized) { total = r.bounds; boundsInitialized = true; }
+            else total.Encapsulate(r.bounds);
+        }
+
+        if (!boundsInitialized || total.size == Vector3.zero)
+        {
+            Debug.LogError("❌ No usable renderers found on prefab.");
+            Destroy(cable);
+            return null;
+        }
+
+        Vector3 size = total.size;
+        float nativeLen = Mathf.Max(size.x, size.y, size.z);
+
+        if (nativeLen < 0.0001f)
+        {
+            Debug.LogError("❌ Prefab bounds near-zero. Check FBX Scale Factor = 1.");
+            Destroy(cable);
+            return null;
+        }
+
+        // Which axis is the cable's length in rest pose?
+        int lenAxis; // 0=X 1=Y 2=Z
+        if (size.x >= size.y && size.x >= size.z)       lenAxis = 0;
+        else if (size.y >= size.x && size.y >= size.z)  lenAxis = 1;
+        else                                              lenAxis = 2;
+
+        // Cross-section (average of short axes) — used to compute thickness scale
+        float crossA, crossB;
+        if (lenAxis == 0)      { crossA = size.y; crossB = size.z; }
+        else if (lenAxis == 1) { crossA = size.x; crossB = size.z; }
+        else                   { crossA = size.x; crossB = size.y; }
+        float nativeCross = Mathf.Max((crossA + crossB) * 0.5f, 0.002f); // at least 2mm
+
+        Debug.Log($"📐 PrefabBounds={size}  nativeLen={nativeLen:F4}m  axis={lenAxis}  nativeCross={nativeCross:F4}m");
+
+        // ── Step 3: Compute scale ──────────────────────────────────────────────
+        // Stretch axis   → fills port-to-port distance
+        // Thickness axes → cableScale metres wide (like a LineRenderer width)
+        // If cableScale is 0 or not set, auto-size to natural cable proportions
+        float effectiveCableScale = cableScale > 0.001f ? cableScale : nativeCross * (distance / nativeLen);
+        // Also clamp: cable should not be thicker than 30% of the distance
+        effectiveCableScale = Mathf.Clamp(effectiveCableScale, 0.001f, distance * 0.3f);
+
+        float stretchLS = distance / nativeLen;
+        float thickLS   = effectiveCableScale / nativeCross;
+
+        // Clamp thickLS so it never exceeds stretchLS (avoids giant blob when cable is short)
+        thickLS = Mathf.Min(thickLS, stretchLS);
+
+        Vector3 newScale;
+        if (lenAxis == 0)      newScale = new Vector3(stretchLS, thickLS, thickLS);
+        else if (lenAxis == 1) newScale = new Vector3(thickLS, stretchLS, thickLS);
+        else                   newScale = new Vector3(thickLS, thickLS, stretchLS);
+
+        cable.transform.localScale = newScale;
+
+        Debug.Log($"✅ Scale: effectiveThickness={effectiveCableScale:F4}m  stretch={stretchLS:F2}x  thick={thickLS:F2}x  finalScale={newScale}");
+
+        // ── Step 4: Position at the LineRenderer start (from port), rotate so the
+        //            length axis points toward the end port (to port).
+        //            Because the pivot is now at the start, the stretched cable body
+        //            will run exactly from the start port to the end port.
+        cable.transform.position = from;
+        // The longest axis of the prefab (in rest pose) must align with the direction
+        Vector3 nativeAxisWorld = lenAxis == 0 ? Vector3.right
+                                : lenAxis == 1 ? Vector3.up
+                                :                Vector3.forward;
+        cable.transform.rotation = Quaternion.FromToRotation(nativeAxisWorld, direction.normalized);
+
+        // ── Step 5: Apply material to all non-lightning renderers ─────────────
+        Shader urpLit = Shader.Find("Universal Render Pipeline/Lit")
+                     ?? Shader.Find("Standard")
+                     ?? Shader.Find("Sprites/Default");
+        Material cableMat = new Material(urpLit);
+
+        Color cableColor = new Color(0.1f, 0.35f, 0.85f, 1f);
+        if (mat != null)
+        {
+            if (mat.HasProperty("_BaseColor"))     cableColor = mat.GetColor("_BaseColor");
+            else if (mat.HasProperty("_Color"))    cableColor = mat.GetColor("_Color");
+        }
+        if (cableMat.HasProperty("_BaseColor"))    cableMat.SetColor("_BaseColor", cableColor);
+        if (cableMat.HasProperty("_Color"))        cableMat.SetColor("_Color", cableColor);
+        if (cableMat.HasProperty("_Metallic"))     cableMat.SetFloat("_Metallic", 0f);
+        if (cableMat.HasProperty("_Smoothness"))   cableMat.SetFloat("_Smoothness", 0.5f);
+        cableMat.EnableKeyword("_EMISSION");
+        if (cableMat.HasProperty("_EmissionColor"))
+            cableMat.SetColor("_EmissionColor", cableColor * 0.4f);
+
+        // Refresh lightningRoot after scale/rotate (transform is the same object)
+        foreach (Renderer r in cable.GetComponentsInChildren<Renderer>(true))
+        {
+            if (lightningRoot != null && r.transform.IsChildOf(lightningRoot)) continue;
+            Material[] mats = new Material[r.sharedMaterials.Length];
+            for (int i = 0; i < mats.Length; i++) mats[i] = cableMat;
+            r.materials = mats;
+        }
+
+        // ── Step 6: Notify LightningFlicker ───────────────────────────────────
+        LightningFlicker flicker = cable.GetComponentInChildren<LightningFlicker>(true);
+        if (flicker != null)
+        {
+            flicker.SetAnchors(from, to);
+            Debug.Log("⚡ LightningFlicker anchors set.");
+        }
+
+        return cable;
+    }
+
+    /// <summary>Recursively find a child transform by name.</summary>
+    private static Transform FindTransformByName(Transform root, string name)
+    {
+        if (root.name == name) return root;
+        foreach (Transform child in root)
+        {
+            Transform found = FindTransformByName(child, name);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+
 
     /// <summary>
     /// Check if WiFi→Router is connected
@@ -1108,10 +1308,60 @@ public class CableManager : MonoBehaviour
     {
         foreach (var conn in connections)
         {
-            Destroy(conn.lineRenderer.gameObject);
+            if (conn.lineRenderer != null)
+                Destroy(conn.lineRenderer.gameObject);
+            if (conn.prefabCableRoot != null)
+                Destroy(conn.prefabCableRoot);
         }
         connections.Clear();
         Debug.Log("🔧 All cables cleared");
+    }
+
+    /// <summary>
+    /// Remove cable connection between two specific devices
+    /// </summary>
+    public void RemoveConnectionsBetween(GameObject device1, GameObject device2)
+    {
+        if (device1 == null || device2 == null)
+        {
+            Debug.LogWarning($"RemoveConnectionsBetween: One or both devices are null - device1: {device1?.name}, device2: {device2?.name}");
+            return;
+        }
+
+        int device1ID = device1.GetHashCode();
+        int device2ID = device2.GetHashCode();
+
+        // Find all connections between these two devices and remove them
+        for (int i = connections.Count - 1; i >= 0; i--)
+        {
+            var conn = connections[i];
+            if (conn.fromPort == null || conn.toPort == null)
+                continue;
+
+            GameObject fromDeviceParent = conn.fromPort.transform.root.gameObject;
+            GameObject toDeviceParent = conn.toPort.transform.root.gameObject;
+
+            if (fromDeviceParent == null || toDeviceParent == null)
+                continue;
+
+            int fromDeviceID = fromDeviceParent.GetHashCode();
+            int toDeviceID = toDeviceParent.GetHashCode();
+
+            // Check if this connection is between the two devices (bidirectional)
+            if ((fromDeviceID == device1ID && toDeviceID == device2ID) ||
+                (fromDeviceID == device2ID && toDeviceID == device1ID))
+            {
+                // Destroy the visual representations
+                if (conn.lineRenderer != null)
+                    Destroy(conn.lineRenderer.gameObject);
+                if (conn.prefabCableRoot != null)
+                    Destroy(conn.prefabCableRoot);
+
+                // Remove from list
+                connections.RemoveAt(i);
+                Debug.Log($"✓ Cable connection removed between {device1.name} and {device2.name}");
+            }
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════════════════════

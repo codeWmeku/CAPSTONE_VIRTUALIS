@@ -317,6 +317,7 @@ UnityEngine.Application::get_unityVersionVer
 UnityEngine.Application::OpenURL_Injected
 UnityEngine.Application::Quit
 UnityEngine.Application::get_dataPath_Injected
+UnityEngine.Application::get_persistentDataPath_Injected
 UnityEngine.Application::get_streamingAssetsPath_Injected
 UnityEngine.Application::set_targetFrameRate
 UnityEngine.Application::get_platform
@@ -640,7 +641,6 @@ UnityEngine.GameObject::SetActive_Injected
 UnityEngine.GameObject::TryGetComponentFastPath_Injected
 UnityEngine.GameObject::get_scene_Injected
 UnityEngine.GameObject::set_layer_Injected
-UnityEngine.GameObject::set_tag_Injected
 UnityEngine.GameObject::FindGameObjectsWithTag_Injected
 UnityEngine.GeometryUtility::Internal_TestPlanesAABB_Injected
 UnityEngine.GeometryUtility::Internal_ExtractPlanes_Injected
@@ -975,6 +975,7 @@ UnityEngine.Material::SetShaderKeywords_Injected
 UnityEngine.Material::SetTextureImpl_Injected
 UnityEngine.Material::SetVectorArrayImpl_Injected
 UnityEngine.Material::set_enableInstancing_Injected
+UnityEngine.Material::set_globalIlluminationFlags_Injected
 UnityEngine.Material::set_renderQueue_Injected
 UnityEngine.Material::set_shader_Injected
 UnityEngine.MaterialPropertyBlock::CreateImpl
@@ -1711,6 +1712,8 @@ UnityEngine.SystemInfo::SupportedRenderTargetCount
 UnityEngine.SystemInfo::SupportsMultisampledTextures
 UnityEngine.SystemInfo::MaxGraphicsBufferSize
 UnityEngine.SystemInfo::GetDeviceModel_Injected
+UnityEngine.SystemInfo::GetDeviceName_Injected
+UnityEngine.SystemInfo::GetDeviceUniqueIdentifier_Injected
 UnityEngine.SystemInfo::GetGraphicsDeviceName_Injected
 UnityEngine.SystemInfo::GetGraphicsDeviceVendor_Injected
 UnityEngine.SystemInfo::GetOperatingSystem_Injected

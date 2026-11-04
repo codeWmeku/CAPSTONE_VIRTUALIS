@@ -307,6 +307,19 @@ public class SessionManager : MonoBehaviour
     }
 
     /// <summary>
+    /// Save router configuration (Fa0/1 LAN gateway IP)
+    /// </summary>
+    public void SaveRouterConfiguration(string routerIP)
+    {
+        if (currentSession != null)
+        {
+            currentSession.ipConfigurations["Router_Fa0/1"] = routerIP;
+            Debug.Log($"💾 Saved Router Fa0/1 IP: {routerIP}");
+            SaveSession(); // AUTO-SAVE
+        }
+    }
+
+    /// <summary>
     /// Mark task as completed
     /// </summary>
     public void MarkTaskCompleted(int taskIndex)

@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using TMPro;
 using UnityEngine.UI;
 using System.Collections;
@@ -272,7 +272,7 @@ public class PCConfigurationLevel4 : MonoBehaviour
         // Prevent multiple concurrent saves
         if (isSavingInProgress)
         {
-            Debug.LogWarning("⚠️ Save already in progress, ignoring duplicate click");
+            Debug.LogWarning("?? Save already in progress, ignoring duplicate click");
             return;
         }
 
@@ -308,7 +308,7 @@ public class PCConfigurationLevel4 : MonoBehaviour
         if (SessionManager.Instance != null)
         {
             SessionManager.Instance.SaveIPConfiguration(deviceNames[currentDeviceIndex], ipAddress);
-            Debug.Log($"✓ SessionManager: IP {ipAddress} saved for {deviceNames[currentDeviceIndex]}");
+            Debug.Log($"? SessionManager: IP {ipAddress} saved for {deviceNames[currentDeviceIndex]}");
         }
 
         StartCoroutine(AdvanceAfterDelay());
@@ -631,18 +631,18 @@ public class PCConfigurationLevel4 : MonoBehaviour
                 // Store reference for later removal
                 disabledR1toR2Cable = conn;
                 
-                Debug.Log("✓ R1 to R2 cable marked as DISABLED (shown in RED)");
+                Debug.Log("? R1 to R2 cable marked as DISABLED (shown in RED)");
                 
                 // Show message
                 if (instructionText != null)
                 {
-                    instructionText.text = "✓ NETWORK FAILURE DETECTED\n\n" +
+                    instructionText.text = "? NETWORK FAILURE DETECTED\n\n" +
                                            "R1 to R2 connection disabled\n" +
                                            "(shown in RED)\n\n" +
                                            "System ready for failover test...";
                 }
                 
-                level4Manager.ShowValidationSuccess("✓ NETWORK FAILURE DETECTED\n\nR1 to R2 connection disabled\n\nTesting failover path...");
+                level4Manager.ShowValidationSuccess("? NETWORK FAILURE DETECTED\n\nR1 to R2 connection disabled\n\nTesting failover path...");
                 
                 // Auto-advance after a moment
                 StartCoroutine(AdvanceAfterDelay());
@@ -660,19 +660,19 @@ public class PCConfigurationLevel4 : MonoBehaviour
         {
             cable.lineRenderer.material.color = new Color(1f, 0f, 0f, 1f); // Red
             cable.lineRenderer.widthMultiplier = 2f;
-            Debug.Log("✓ Cable marked as RED");
+            Debug.Log("? Cable marked as RED");
         }
 
         // Show message
         if (instructionText != null)
         {
-            instructionText.text = "✓ FAILOVER TEST COMPLETE\n\n" +
-                                   "R1→R2 cable disabled\n" +
+            instructionText.text = "? FAILOVER TEST COMPLETE\n\n" +
+                                   "R1?R2 cable disabled\n" +
                                    "(RED cable removed)\n\n" +
                                    "Level Complete!";
         }
 
-        level4Manager.ShowValidationSuccess("✓ FAILOVER TEST SUCCESSFUL\n\nMesh network redundancy verified\n\nLevel Complete!");
+        level4Manager.ShowValidationSuccess("? FAILOVER TEST SUCCESSFUL\n\nMesh network redundancy verified\n\nLevel Complete!");
     }
 
     private void RemoveDisabledR1toR2Cable()
@@ -688,7 +688,7 @@ public class PCConfigurationLevel4 : MonoBehaviour
         if (disabledR1toR2Cable.lineRenderer != null)
         {
             disabledR1toR2Cable.lineRenderer.enabled = false;
-            Debug.Log("✓ Disabled R1→R2 cable removed after failover test");
+            Debug.Log("? Disabled R1?R2 cable removed after failover test");
         }
 
         // Remove from connections list
@@ -696,7 +696,7 @@ public class PCConfigurationLevel4 : MonoBehaviour
         {
             var connections = cableManager.GetConnections();
             connections.Remove(disabledR1toR2Cable);
-            Debug.Log("✓ Cable removed from connections list");
+            Debug.Log("? Cable removed from connections list");
         }
         catch (System.Exception e)
         {
@@ -825,7 +825,7 @@ public class PCConfigurationLevel4 : MonoBehaviour
         // Panel stays open - no closing
         if (level4Manager.GetCurrentTask() == Level4Manager.TaskType.TestPC1toPC2)
         {
-            Debug.Log("✓✓✓ TestPC1toPC2 COMPLETE ✓✓✓");
+            Debug.Log("??? TestPC1toPC2 COMPLETE ???");
             level4Manager.CompleteCurrentTask();
         }
     }
@@ -847,7 +847,7 @@ public class PCConfigurationLevel4 : MonoBehaviour
         // Panel stays open - no closing
         if (level4Manager.GetCurrentTask() == Level4Manager.TaskType.TestPC1toPC3)
         {
-            Debug.Log("✓✓✓ TestPC1toPC3 COMPLETE ✓✓✓");
+            Debug.Log("??? TestPC1toPC3 COMPLETE ???");
             level4Manager.CompleteCurrentTask();
         }
     }
@@ -872,7 +872,7 @@ public class PCConfigurationLevel4 : MonoBehaviour
         // Panel stays open - no closing
         if (level4Manager.GetCurrentTask() == Level4Manager.TaskType.TestAfterFailure)
         {
-            Debug.Log("✓✓✓ TestAfterFailure COMPLETE ✓✓✓");
+            Debug.Log("??? TestAfterFailure COMPLETE ???");
             level4Manager.CompleteCurrentTask();
         }
     }
@@ -907,10 +907,39 @@ public class PCConfigurationLevel4 : MonoBehaviour
                 
                 string fromPortName = cable.fromPort != null ? cable.fromPort.name : "NULL";
                 string toPortName = cable.toPort != null ? cable.toPort.name : "NULL";
-                Debug.Log($"✓ [{i + 1}] Cable turned GREEN: {fromPortName} → {toPortName}");
+                Debug.Log($"? [{i + 1}] Cable turned GREEN: {fromPortName} ? {toPortName}");
             }
         }
         
-        Debug.Log($"✓✓✓ ANIMATION COMPLETE - All {connections.Count} cables are now GREEN ✓✓✓");
+        Debug.Log($"??? ANIMATION COMPLETE - All {connections.Count} cables are now GREEN ???");
+    }
+
+    /// <summary>
+    /// Undo configuration for a specific device (used by undo system)
+    /// </summary>
+    public void ResetDeviceConfig(int deviceIndex)
+    {
+        if (deviceIndex < 0 || deviceIndex >= 6)
+        {
+            Debug.LogWarning($"?? Invalid device index {deviceIndex}");
+            return;
+        }
+
+        if (!deviceConfigured[deviceIndex])
+        {
+            Debug.Log($"?? Device {deviceIndex} not configured yet, nothing to undo");
+            return;
+        }
+
+        deviceConfigured[deviceIndex] = false;
+        savedIPs[deviceIndex] = "";
+        isSavingInProgress = false;
+
+        // Update UI
+        UpdateDeviceHeader();
+        UpdateInstructions();
+        UpdateInputFields();
+
+        Debug.Log($"? Device {deviceIndex} ({deviceNames[deviceIndex]}) configuration undone");
     }
 }

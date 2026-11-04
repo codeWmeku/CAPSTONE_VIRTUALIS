@@ -14,11 +14,12 @@ public class Level1Manager : MonoBehaviour
 {
     public enum TaskType
     {
-        PlaceWiFi = 1,
-        PlaceRouter = 2,
-        PlacePC = 3,
-        ConnectWiFiToRouter = 4,
-        ConnectRouterToPC = 5,
+        PlaceWiFi = 0,
+        PlaceRouter = 1,
+        PlacePC = 2,
+        ConnectWiFiToRouter = 3,
+        ConnectRouterToPC = 4,
+        ConfigureRouter = 5,      // NEW: Configure router interface with IP 192.168.1.1
         ConfigurePC = 6,
         TestConnection = 7
     }
@@ -39,6 +40,7 @@ public class Level1Manager : MonoBehaviour
     [SerializeField] private Button configureButton;      // Button to open PC configuration
     [SerializeField] private Button evaluationButton;     // Button to redirect to Evaluation scene
     [SerializeField] private Button backButton;           // Button to return to Task Selection scene
+    [SerializeField] private Button undoButton;           // Button to undo the last completed task
 
     [SerializeField] private GameObject levelCanvas;      // The Level 1 gameplay canvas to activate
 
@@ -47,12 +49,13 @@ public class Level1Manager : MonoBehaviour
     [SerializeField] private GameObject pcPrefab;
 
     [SerializeField] private TextMeshProUGUI taskText;
+    [SerializeField] private PCConfiguration pcConfigurationPanel;  // PC Configuration panel with gateway, subnet mask
     [SerializeField] private TextMeshProUGUI progressText;
     [SerializeField] private TextMeshProUGUI checklistText;
 
     // Visual indicators for cable selection
     [SerializeField] private GameObject cableBgPanel;     // The Cable_Bg panel that contains buttons
-    [SerializeField] private GameObject stCableIndicator;  // Child object with blue circle for ST_Cable
+    [SerializeField] private GameObject stCableIndicator;  // Child object witwh blue circle for ST_Cable
     [SerializeField] private GameObject coCableIndicator;  // Child object for CO_Cable
 
     [SerializeField] private Material stCableMaterial; // Blue material for ST_Cable
@@ -61,6 +64,7 @@ public class Level1Manager : MonoBehaviour
     private ARInteractionHandler arInteractionHandler;
     private CableManager cableManager;
     private CollisionChecker collisionChecker;
+    private ObjectManipulator objectManipulator;
     private DeviceMode currentMode = DeviceMode.None;
     private TaskType currentTask = TaskType.PlaceWiFi;
 
@@ -70,7 +74,7 @@ public class Level1Manager : MonoBehaviour
     private GameObject pcDevice;
 
     // Track completed tasks
-    private bool[] completedTasks = new bool[7];
+    private bool[] completedTasks = new bool[8];
 
     // Checklist symbols
     private const string UNCHECKED = "[ ]";
@@ -91,6 +95,8 @@ public class Level1Manager : MonoBehaviour
     private float placementModeStartTime = 0f;
     private const float PLACEMENT_MODE_DELAY = 0.2f; // Wait 0.2 seconds before allowing placement
     private bool isPlacementModeActive = false; // Flag to prevent re-entering placement mode
+    private bool isUndoInProgress = false;
+    private float lastUndoTime = 0f; // Prevent any changes during undo
 
     // PC Configuration tracking
     private bool isPCConfigured = false;
@@ -115,6 +121,13 @@ public class Level1Manager : MonoBehaviour
         {
             collisionChecker = gameObject.AddComponent<CollisionChecker>();
             Debug.Log("✓ CollisionChecker added to Level1Manager");
+        }
+
+        objectManipulator = GetComponent<ObjectManipulator>();
+        if (objectManipulator == null)
+        {
+            objectManipulator = gameObject.AddComponent<ObjectManipulator>();
+            Debug.Log("✓ ObjectManipulator added to Level1Manager");
         }
     }
 
@@ -309,6 +322,9 @@ public class Level1Manager : MonoBehaviour
         
         if (backButton != null)
             backButton.onClick.AddListener(OnBackButtonClicked);
+        
+        if (undoButton != null)
+            undoButton.onClick.AddListener(OnUndoButtonClicked);
 
         UpdateTaskUI();
         UpdateProgressUI();
@@ -367,6 +383,12 @@ public class Level1Manager : MonoBehaviour
 
     private void OnWiFiButtonClicked()
     {
+        if (isUndoInProgress)
+        {
+            Debug.Log("⚠️ Cannot click buttons during undo");
+            return;
+        }
+
         if (currentTask != TaskType.PlaceWiFi)
         {
             ShowError($"❌ INVALID ACTION\nWiFi is required for Task 1");
@@ -388,6 +410,12 @@ public class Level1Manager : MonoBehaviour
 
     private void OnRouterButtonClicked()
     {
+        if (isUndoInProgress)
+        {
+            Debug.Log("⚠️ Cannot click buttons during undo");
+            return;
+        }
+
         if (currentTask != TaskType.PlaceRouter)
         {
             ShowError($"❌ INVALID ACTION\nRouter is required for Task 2");
@@ -409,6 +437,12 @@ public class Level1Manager : MonoBehaviour
 
     private void OnPCButtonClicked()
     {
+        if (isUndoInProgress)
+        {
+            Debug.Log("⚠️ Cannot click buttons during undo");
+            return;
+        }
+
         if (currentTask != TaskType.PlacePC)
         {
             ShowError($"❌ INVALID ACTION\nPC is required for Task 3");
@@ -517,6 +551,218 @@ public class Level1Manager : MonoBehaviour
         }
     }
 
+    private void OnUndoButtonClicked()
+    {
+        // Debounce: prevent undo calls within 0.5 seconds of each other
+        if (Time.time - lastUndoTime < 0.5f)
+        {
+            Debug.Log("⚠️ Undo debounced - wait before trying again");
+            return;
+        }
+        
+        Debug.Log("↶ Undo button clicked");
+        lastUndoTime = Time.time;
+        UndoCurrentTask();
+    }
+
+    private void UndoCurrentTask()
+    {
+        if (isUndoInProgress)
+        {
+            Debug.Log("⚠️ Undo already in progress - ignoring duplicate call");
+            return;
+        }
+
+        isUndoInProgress = true;
+
+        // Find the last completed task
+        int taskIndexToUndo = -1;
+        for (int i = (int)currentTask - 1; i >= 0; i--)
+        {
+            if (completedTasks[i])
+            {
+                taskIndexToUndo = i;
+                break;
+            }
+        }
+        
+        Debug.Log($"↶ Undo requested - currentTask: {currentTask}, last completed task: {taskIndexToUndo}");
+
+        // Can't undo if no task was completed
+        if (taskIndexToUndo < 0)
+        {
+            ShowValidationError("❌ UNDO ERROR\nNo completed task to undo");
+            Debug.Log("⚠️ Cannot undo - no completed tasks found");
+            isUndoInProgress = false;
+            return;
+        }
+
+        TaskType taskToUndo = (TaskType)taskIndexToUndo;
+        Debug.Log($"↶ Undoing Task {(int)taskToUndo}");
+
+        // Mark the task as incomplete
+        completedTasks[taskIndexToUndo] = false;
+
+        // Destroy ONLY the specific device or connection for this task
+        if (taskToUndo == TaskType.PlaceWiFi)
+        {
+            if (wifiDevice != null)
+            {
+                collisionChecker.UnregisterDevice(wifiDevice);
+                Destroy(wifiDevice);
+                wifiDevice = null;
+                Debug.Log("✓ WiFi removed");
+            }
+        }
+        else if (taskToUndo == TaskType.PlaceRouter)
+        {
+            if (routerDevice != null)
+            {
+                collisionChecker.UnregisterDevice(routerDevice);
+                Destroy(routerDevice);
+                routerDevice = null;
+                Debug.Log("✓ Router removed");
+            }
+        }
+        else if (taskToUndo == TaskType.PlacePC)
+        {
+            if (pcDevice != null)
+            {
+                collisionChecker.UnregisterDevice(pcDevice);
+                Destroy(pcDevice);
+                pcDevice = null;
+                Debug.Log("✓ PC removed");
+            }
+        }
+        else if (taskToUndo == TaskType.ConnectWiFiToRouter)
+        {
+            if (cableManager != null && wifiDevice != null && routerDevice != null)
+            {
+                cableManager.RemoveConnectionsBetween(wifiDevice, routerDevice);
+                Debug.Log("✓ WiFi → Router cable removed");
+            }
+        }
+        else if (taskToUndo == TaskType.ConnectRouterToPC)
+        {
+            if (cableManager != null && routerDevice != null && pcDevice != null)
+            {
+                cableManager.RemoveConnectionsBetween(routerDevice, pcDevice);
+                Debug.Log("✓ Router → PC cable removed");
+            }
+        }
+        else if (taskToUndo == TaskType.ConfigureRouter)
+        {
+            isRouterConfigured = false;
+            
+            // Reset router configuration completely
+            RouterConfiguration routerConfig = FindAnyObjectByType<RouterConfiguration>();
+            if (routerConfig != null)
+            {
+                routerConfig.ClearConfigurationFields();
+                Debug.Log("✓ RouterConfiguration: All fields cleared for undo");
+            }
+            else
+            {
+                Debug.LogWarning("⚠️ RouterConfiguration not found for undo");
+            }
+            
+            Debug.Log("✓ Router configuration task undone - ready to reconfigure");
+        }
+        else if (taskToUndo == TaskType.ConfigurePC)
+        {
+            isPCConfigured = false;
+            
+            // Reset PC configuration completely
+            PCConfiguration pcConfig = FindAnyObjectByType<PCConfiguration>();
+            if (pcConfig != null)
+            {
+                pcConfig.ClearConfigurationFields();
+                pcConfig.ResetGatewayFieldVisibility(); // Reset gateway visibility when undoing PC config
+                Debug.Log("✓ PCConfiguration: All fields cleared and gateway reset for undo");
+            }
+            else
+            {
+                Debug.LogWarning("⚠️ PCConfiguration not found for undo");
+            }
+            
+            // Note: Router config flag is NOT reset here - it remains configured
+            // User only needs to reconfigure PC, not the router
+            Debug.Log("✓ PC configuration task undone - ready to reconfigure");
+        }
+        else if (taskToUndo == TaskType.TestConnection)
+        {
+            Debug.Log("↶ Resetting ping test - cables back to blue");
+            PingTest pingTest = FindAnyObjectByType<PingTest>();
+            if (pingTest != null)
+            {
+                pingTest.ResetCableColorsToBlue();
+                pingTest.ClearPingTestUI(); // NEW: Clear ping result text and target IP field
+                Debug.Log("✓ Ping test UI cleared");
+            }
+            Debug.Log("✓ Ping test reset");
+        }
+
+        // Go back to the task we just undid so user can redo it
+        currentTask = taskToUndo;
+        currentMode = DeviceMode.None;
+        isPlacementModeActive = false;
+
+        // Update UI to reflect undo state
+        UpdateTaskUI();
+        UpdateProgressUI();
+        UpdatePortVisibility();
+
+        // Save state to SessionManager
+        if (SessionManager.Instance != null)
+        {
+            SessionManager.Instance.SetCurrentTask((int)currentTask);
+            
+            // Calculate and save progress percentage
+            int tasksCompleted = 0;
+            for (int i = 0; i < completedTasks.Length; i++)
+            {
+                if (completedTasks[i])
+                    tasksCompleted++;
+            }
+            float progressPercentage = (tasksCompleted * 100f) / completedTasks.Length;
+            SessionManager.Instance.SetProgressPercentage(progressPercentage);
+            
+            Debug.Log($"✓ SessionManager: Task {(int)currentTask}, Progress: {progressPercentage}%");
+        }
+
+        Debug.Log("═══════════════════════════════════════════════════");
+        Debug.Log($"✅ UNDO COMPLETE - Task {(int)taskToUndo} undone, ready to redo");
+        Debug.Log("═══════════════════════════════════════════════════");
+        
+        // Deduct 1 point for using undo
+        if (LevelScorer.Instance != null)
+        {
+            LevelScorer.Instance.AddError("↶ Undo used");
+            Debug.Log("📊 Score: -1 point for undo");
+        }
+        
+        isUndoInProgress = false;
+    }
+
+    /// <summary>
+    /// Helper method to get task name for logging
+    /// </summary>
+    private string GetTaskName(TaskType task)
+    {
+        return task switch
+        {
+            TaskType.PlaceWiFi => "Place WiFi",
+            TaskType.PlaceRouter => "Place Router",
+            TaskType.PlacePC => "Place PC",
+            TaskType.ConnectWiFiToRouter => "Connect WiFi to Router",
+            TaskType.ConnectRouterToPC => "Connect Router to PC",
+            TaskType.ConfigureRouter => "Configure Router",
+            TaskType.ConfigurePC => "Configure PC",
+            TaskType.TestConnection => "Test Connection",
+            _ => "Unknown"
+        };
+    }
+
     /// <summary>
     /// Reset all level state for retry
     /// </summary>
@@ -532,8 +778,9 @@ public class Level1Manager : MonoBehaviour
         currentTask = TaskType.PlaceWiFi;
         currentMode = DeviceMode.None;
         isPlacementModeActive = false;
-        completedTasks = new bool[7];
+        completedTasks = new bool[8];
         isPCConfigured = false;
+        isRouterConfigured = false;
         
         // Destroy all placed devices
         Debug.Log("   Destroying devices...");
@@ -557,6 +804,12 @@ public class Level1Manager : MonoBehaviour
         if (collisionChecker != null)
         {
             collisionChecker.ClearAllDevices();
+        }
+
+        // Deselect any selected object
+        if (objectManipulator != null)
+        {
+            objectManipulator.ForceDeselect();
         }
         
         // Clear all cable connections
@@ -651,7 +904,9 @@ public class Level1Manager : MonoBehaviour
 
     private void PlaceWiFi(Pose pose)
     {
-        if (wifiDevice != null)
+        // Only destroy old WiFi if we're placing a NEW one (not undoing)
+        // Undo will handle WiFi destruction separately
+        if (wifiDevice != null && isPlacementModeActive)
         {
             collisionChecker.UnregisterDevice(wifiDevice);
             Destroy(wifiDevice);
@@ -670,6 +925,13 @@ public class Level1Manager : MonoBehaviour
             }
 
             wifiDevice = Instantiate(wifiPrefab, pose.position, pose.rotation);
+            
+            // Add rotation capability
+            if (wifiDevice.GetComponent<RotationIndicator>() == null)
+            {
+                wifiDevice.AddComponent<RotationIndicator>();
+            }
+            
             collisionChecker.RegisterDevice(wifiDevice);
             
             Debug.Log("✓ WiFi placed successfully");
@@ -684,7 +946,9 @@ public class Level1Manager : MonoBehaviour
 
     private void PlaceRouter(Pose pose)
     {
-        if (routerDevice != null)
+        // Only destroy old Router if we're placing a NEW one (not undoing)
+        // Undo will handle Router destruction separately
+        if (routerDevice != null && isPlacementModeActive)
         {
             collisionChecker.UnregisterDevice(routerDevice);
             Destroy(routerDevice);
@@ -703,6 +967,13 @@ public class Level1Manager : MonoBehaviour
             }
 
             routerDevice = Instantiate(routerPrefab, pose.position, pose.rotation);
+            
+            // Add rotation capability
+            if (routerDevice.GetComponent<RotationIndicator>() == null)
+            {
+                routerDevice.AddComponent<RotationIndicator>();
+            }
+            
             collisionChecker.RegisterDevice(routerDevice);
             
             Debug.Log("✓ Router placed successfully");
@@ -717,7 +988,9 @@ public class Level1Manager : MonoBehaviour
 
     private void PlacePC(Pose pose)
     {
-        if (pcDevice != null)
+        // Only destroy old PC if we're placing a NEW one (not undoing)
+        // Undo will handle PC destruction separately
+        if (pcDevice != null && isPlacementModeActive)
         {
             collisionChecker.UnregisterDevice(pcDevice);
             Destroy(pcDevice);
@@ -736,6 +1009,13 @@ public class Level1Manager : MonoBehaviour
             }
 
             pcDevice = Instantiate(pcPrefab, pose.position, pose.rotation);
+            
+            // Add rotation capability
+            if (pcDevice.GetComponent<RotationIndicator>() == null)
+            {
+                pcDevice.AddComponent<RotationIndicator>();
+            }
+            
             collisionChecker.RegisterDevice(pcDevice);
             
             Debug.Log("✓ PC placed successfully");
@@ -750,22 +1030,22 @@ public class Level1Manager : MonoBehaviour
 
     private void AdvanceTask()
     {
-        // Mark current task as completed before advancing
-        if ((int)currentTask - 1 >= 0 && (int)currentTask - 1 < completedTasks.Length)
+        // Mark current task as completed before advancing (now 0-indexed so just cast to int)
+        if ((int)currentTask >= 0 && (int)currentTask < completedTasks.Length)
         {
-            completedTasks[(int)currentTask - 1] = true;
+            completedTasks[(int)currentTask] = true;
             
             // Save task completion to SessionManager
             if (SessionManager.Instance != null)
             {
-                SessionManager.Instance.MarkTaskCompleted((int)currentTask - 1);
-                Debug.Log($"✓ SessionManager: Task {(int)currentTask - 1} marked as completed");
+                SessionManager.Instance.MarkTaskCompleted((int)currentTask);
+                Debug.Log($"✓ SessionManager: Task {(int)currentTask} marked as completed");
             }
         }
 
         currentTask++;
         
-        // Allow task to go beyond array length (e.g., task 8 after 7 tasks)
+        // Allow task to go beyond array length (e.g., task 7 after 6 tasks since 0-indexed)
         // Don't cap it - let it advance so evaluation button can show
         Debug.Log($"✓ Advanced to Task {(int)currentTask}");
         
@@ -774,6 +1054,17 @@ public class Level1Manager : MonoBehaviour
         UpdateTaskUI();
         UpdateProgressUI();
         UpdatePortVisibility();
+        
+        // Automatically open PC Configuration panel when advancing to ConfigurePC task (task 6)
+        if ((int)currentTask == (int)TaskType.ConfigurePC && pcConfigurationPanel != null)
+        {
+            pcConfigurationPanel.gameObject.SetActive(true);
+            Debug.Log("✓ PC Configuration panel opened automatically");
+        }
+
+        // IMPORTANT: Do NOT auto-advance beyond Task 7 (TestConnection/Ping)
+        // Task 7 requires user to manually click Ping button
+        // Only advance to completion (show evaluation button) after ping succeeds
         
         // Save current task and progress to SessionManager
         if (SessionManager.Instance != null)
@@ -853,26 +1144,38 @@ public class Level1Manager : MonoBehaviour
             TaskType.ConnectRouterToPC => "Click Straight-Through Cable button\nDrag from Router Fa0/1 to PC NIC Fa0/1\n\n" +
                                           "ST cable connects Router output to PC Network Interface\nCompleting the network path.",
             
-            TaskType.ConfigurePC => "Enter Host-Name and IP 192.168.0.2\n\n" +
-                                    "Layer 3 addressing assigns unique identity\nallowing PC to communicate on network.",
+            TaskType.ConfigureRouter => "Configure Router Gateway Interface Fa0/1\n\n" +
+                                       "Steps:\n" +
+                                       "1. Type: config t\n" +
+                                       "2. Type: interface fa0/1\n" +
+                                       "3. Type: ip address 192.168.1.1 255.255.255.0\n\n" +
+                                       "This sets the gateway that PCs will use to connect.",
             
-            TaskType.TestConnection => "Click Ping Gateway button to test\nnetwork connectivity\n\n" +
-                                       "Ping verifies end-to-end path from PC\nto Gateway through complete network.",
+            TaskType.ConfigurePC => "Configure PC Network Interface\n\n" +
+                                    "• Host-Name: Device identifier (e.g., CCSE-01)\n" +
+                                    "• IP Address: 192.168.1.2 (unique on network)\n" +
+                                    "• Gateway: AUTO (filled after router config)\n" +
+                                    "• Subnet Mask: 255.255.255.0 (network boundary)\n\n" +
+                                    "Gateway must equal Router Fa0/1: 192.168.1.1",
+            
+            TaskType.TestConnection => "Ping the Gateway (192.168.1.1\n\n" +
+                                       "Steps:\n" +
+                                       "1. Enter target IP: 192.168.1.2\n" +
+                                       "2. Click Ping Button\n\n" +
+                                       "Verifies end-to-end connectivity from PC through\nrouter to the gateway interface.",
             
             _ => "Unknown Task"
         };
 
-        // After Task 7 is complete or if advanced beyond, show completion message
-        if (currentTask >= TaskType.TestConnection)
+        // Show completion message ONLY when TestConnection task is actually completed
+        // Do NOT show it while TestConnection task is in progress
+        if (currentTask > TaskType.TestConnection)
         {
-            // Check if TestConnection task is actually completed before showing completion message
-            if (completedTasks[(int)TaskType.TestConnection - 1])
-            {
-                taskInstruction = "✓ LEVEL 1 COMPLETE\n\n" +
-                                 "Successfully configured network with static IP.\n" +
-                                 "Click Evaluation to review your performance!";
-                Debug.Log("🎉 All tasks completed - showing completion message");
-            }
+            // Only show completion if we've advanced PAST TestConnection (meaning it's done)
+            taskInstruction = "✓ LEVEL 1 COMPLETE\n\n" +
+                             "Successfully configured network with static IP.\n" +
+                             "Click Evaluation to review your performance!";
+            Debug.Log("🎉 All tasks completed - showing completion message");
         }
 
         Debug.Log($"[LEVEL 1 - Task {(int)currentTask}] {taskInstruction}");
@@ -885,10 +1188,45 @@ public class Level1Manager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Update task text with PC configuration instructions
+    /// Called when PCConfiguration panel is opened
+    /// </summary>
+    public void UpdateConfigurationInstructions()
+    {
+        string configInstructions = 
+            "<b>PC Network Configuration</b>\n\n" +
+            
+            "<b>Network:</b> 192.168.1.0/24\n" +
+            "  • Gateway (Router): 192.168.1.1\n" +
+            "  • This PC: 192.168.1.2\n\n" +
+            
+            "<b>1. Host-Name</b>\n" +
+            "  Enter a unique name (e.g., CCSE-01)\n\n" +
+            
+            "<b>2. IP Address: 192.168.1.2</b>\n" +
+            "  • Why? Same subnet as gateway (192.168.1.0)\n" +
+            "  • Gateway routes traffic for this PC\n\n" +
+            
+            "<b>3. Gateway: 192.168.1.1</b> (Auto-filled)\n" +
+            "  • The router exit point for network traffic\n\n" +
+            
+            "<b>4. Subnet Mask: 255.255.255.0</b>\n" +
+            "  • Determines which IPs are on local network\n" +
+            "  • This PC can reach 192.168.1.1 directly";
+
+        if (taskText != null)
+        {
+            taskText.text = configInstructions;
+            taskText.color = originalTaskTextColor;
+            Debug.Log("✓ Configuration instructions displayed in task text");
+        }
+    }
+
     private void UpdateProgressUI()
     {
-        // Total tasks: 7 (from PlaceWiFi=1 to TestConnection=7)
-        int totalTasks = 7;
+        // Total tasks: 8 (from PlaceWiFi=0 to TestConnection=7)
+        int totalTasks = 8;
         int completedCount = 0;
         for (int i = 0; i < completedTasks.Length; i++)
             if (completedTasks[i]) completedCount++;
@@ -914,6 +1252,7 @@ public class Level1Manager : MonoBehaviour
             "Place PC",
             "Connect WiFi → Router",
             "Connect Router → PC",
+            "Configure Router IP",
             "Configure PC IP",
             "Test Connection"
         };
@@ -982,13 +1321,9 @@ public class Level1Manager : MonoBehaviour
         // Hide all ports first
         HideAllPorts();
 
-        // Show configure button during Task 6 and keep it visible afterwards
-        // This allows user to reconfigure PC settings at any time
-        if (configureButton != null)
-        {
-            configureButton.gameObject.SetActive(currentTask >= TaskType.ConfigurePC);
-            Debug.Log($"Configure button visibility: {(currentTask >= TaskType.ConfigurePC ? "VISIBLE" : "HIDDEN")} (currentTask: {(int)currentTask})");
-        }
+        // Configure button is now part of a parent panel that holds both PC and Router config buttons
+        // Button visibility is managed by the parent panel, not by task progression
+        // (Removed automatic button show/hide logic)
 
         // Show evaluation button ONLY if all tasks are completed (after TestConnection ping succeeds)
         if (evaluationButton != null)
@@ -1105,6 +1440,26 @@ public class Level1Manager : MonoBehaviour
     public bool IsPCConfigured()
     {
         return isPCConfigured;
+    }
+
+    // Track router configuration state
+    private bool isRouterConfigured = false;
+
+    /// <summary>
+    /// Called by RouterConfiguration when router config is complete
+    /// </summary>
+    public void SetRouterConfigured(bool configured)
+    {
+        isRouterConfigured = configured;
+        Debug.Log($"🔧 Router Configuration state: {configured}");
+    }
+
+    /// <summary>
+    /// Check if router is configured
+    /// </summary>
+    public bool IsRouterConfigured()
+    {
+        return isRouterConfigured;
     }
 
     /// <summary>
