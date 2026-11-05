@@ -13,7 +13,8 @@ public class PCConfigurationLevel2 : MonoBehaviour
     [SerializeField] private TextMeshProUGUI pcHeaderText;      // Shows "Configuring PC-01" or "PC-02"
     [SerializeField] private TMP_InputField hostNameField;     // Host-Name (read-only, auto-generated)
     [SerializeField] private TMP_InputField ipAddressField;
-    [SerializeField] private TMP_InputField gatewayField;      // NEW: Gateway field (read-only)
+    [SerializeField] private TMP_InputField gatewayField;      // Gateway field (read-only)
+    [SerializeField] private GameObject gatewayFieldContainer; // Parent GameObject to hide/show gateway (NEW)
     [SerializeField] private Button saveButton;
 
     private Level2Manager level2Manager;
@@ -78,6 +79,26 @@ public class PCConfigurationLevel2 : MonoBehaviour
     }
 
     /// <summary>
+    /// VALIDATION: Check if this panel should be accessible (only for Task 7)
+    /// </summary>
+    private void OnEnable()
+    {
+        // Check if current task is ConfigureIPs (Task 7)
+        if (level2Manager != null)
+        {
+            Level2Manager.TaskType currentTask = level2Manager.GetCurrentTask();
+            if (currentTask != Level2Manager.TaskType.ConfigureIPs)
+            {
+                Debug.LogWarning($"⚠️ PC Configuration opened during Task {(int)currentTask}, not Task 7!");
+                Debug.LogWarning("🔒 Disabling PC configuration panel - Task 7 not reached yet");
+                gameObject.SetActive(false);
+                return;
+            }
+            Debug.Log("✓ OnEnable: PC Configuration panel enabled for Task 7");
+        }
+    }
+
+    /// <summary>
     /// Update the header to show which PC is being configured
     /// </summary>
     private void UpdatePCHeader()
@@ -126,13 +147,14 @@ public class PCConfigurationLevel2 : MonoBehaviour
             }
         }
 
-        // NEW: Set Gateway field (read-only, auto-filled)
-        if (gatewayField != null)
+        // Set Gateway field (read-only, populated by RefreshGatewayFieldVisibility)
+        if (gatewayField != null && level2Manager != null && level2Manager.IsRouterConfigured())
         {
-            gatewayField.text = GATEWAY_IP;  // Always 192.168.1.1
+            // Router is configured - populate gateway IP (field should already be visible from RefreshGatewayFieldVisibility)
+            gatewayField.text = GATEWAY_IP;
             gatewayField.readOnly = true;
             gatewayField.interactable = false;
-            Debug.Log($"🔒 Gateway set to: {GATEWAY_IP} (read-only)");
+            Debug.Log($"🔒 Gateway set to: {GATEWAY_IP} (from router config - read-only)");
         }
     }
 
@@ -155,6 +177,14 @@ public class PCConfigurationLevel2 : MonoBehaviour
     /// </summary>
     private void OnSaveButtonClicked()
     {
+        // VALIDATION: Check if this is the right task
+        if (level2Manager != null && level2Manager.GetCurrentTask() != Level2Manager.TaskType.ConfigureIPs)
+        {
+            ShowError("❌ NOT AVAILABLE\n\nPC configuration is only for Task 7\nComplete earlier tasks first");
+            Debug.LogWarning("⚠️ Save rejected - current task is not ConfigureIPs");
+            return;
+        }
+
         // Prevent multiple concurrent saves
         if (isSavingInProgress)
         {
@@ -234,6 +264,14 @@ public class PCConfigurationLevel2 : MonoBehaviour
             Debug.Log($"✓ SessionManager: IP {ipAddress} saved for {pcName}");
         }
 
+        // NEW: Update router interface table to show PC ports as UP
+        RouterConfigurationLevel2 routerConfig = FindAnyObjectByType<RouterConfigurationLevel2>();
+        if (routerConfig != null)
+        {
+            routerConfig.UpdateInterfaceTable();
+            Debug.Log($"🔌 Router interface table updated after {pcName} configuration");
+        }
+
         StartCoroutine(AdvanceAfterDelay());
     }
 
@@ -247,7 +285,7 @@ public class PCConfigurationLevel2 : MonoBehaviour
         // If both PCs configured, advance task but KEEP PANEL OPEN for Ping test
         if (pc1Configured && pc2Configured)
         {
-            Debug.Log("✓ Both PCs configured! Panel stays open for Ping test...");
+            Debug.Log("✓ Both PCs configured! Completing Task 7 and advancing to Task 8...");
             level2Manager.CompleteCurrentTask();
             // Panel stays active - don't close it
         }
@@ -271,6 +309,10 @@ public class PCConfigurationLevel2 : MonoBehaviour
             UpdateInputFields();
             isSavingInProgress = false;  // Allow next save
         }
+        else
+        {
+            Debug.Log("⏳ Waiting for PC configuration...");
+        }
     }
 
     /// <summary>
@@ -278,11 +320,22 @@ public class PCConfigurationLevel2 : MonoBehaviour
     /// </summary>
     public void OpenConfigurationForPC(int pcIndex)
     {
+        // NEW: Check if router is configured first
+        if (level2Manager != null && !level2Manager.IsRouterConfigured())
+        {
+            ShowError("❌ ROUTER NOT CONFIGURED\nConfigure router gateway first");
+            Debug.LogWarning("⚠️ Cannot configure PC - router not configured yet");
+            return;
+        }
+        
         currentPCIndex = pcIndex;
         UpdatePCHeader();
         UpdateInputFields();
         gameObject.SetActive(true);
-        Debug.Log($"🔧 Configuration panel opened for PC{pcIndex}");
+        
+        // NEW: Log the gateway being used
+        string gatewayIP = level2Manager != null ? level2Manager.GetConfiguredGatewayIP() : "";
+        Debug.Log($"🔧 Configuration panel opened for PC{pcIndex} (Gateway: {gatewayIP})");
     }
 
     /// <summary>
@@ -374,4 +427,43 @@ public class PCConfigurationLevel2 : MonoBehaviour
         UpdateInputFields();
         Debug.Log("✓ PC configuration fields cleared and ready for re-entry");
     }
+
+    /// <summary>
+    /// NEW: Refresh gateway field visibility when router configuration changes
+    /// Called from RouterConfigurationLevel2 after router save succeeds (Level 1 pattern)
+    /// </summary>
+    public void RefreshGatewayFieldVisibility()
+    {
+        Level2Manager level2Mgr = FindAnyObjectByType<Level2Manager>();
+        
+        Debug.Log($"🔄 PCConfigurationLevel2 RefreshGatewayFieldVisibility - Checking router status...");
+        
+        if (level2Mgr != null && level2Mgr.IsRouterConfigured())
+        {
+            // Router is configured - show and populate the gateway
+            if (gatewayFieldContainer != null)
+            {
+                gatewayFieldContainer.SetActive(true);
+                Debug.Log("✓ RefreshGatewayFieldVisibility: Gateway field shown (Router configured)");
+            }
+            else if (gatewayField != null)
+            {
+                gatewayField.gameObject.SetActive(true);
+                Debug.Log("✓ RefreshGatewayFieldVisibility: Gateway field shown directly (no container)");
+            }
+
+            if (gatewayField != null)
+            {
+                gatewayField.text = GATEWAY_IP;
+                gatewayField.readOnly = true;
+                gatewayField.interactable = false;
+                Debug.Log($"✓ RefreshGatewayFieldVisibility: Gateway populated with {GATEWAY_IP}");
+            }
+        }
+        else
+        {
+            Debug.LogWarning("⚠️ RefreshGatewayFieldVisibility: Router NOT configured - cannot show gateway");
+        }
+    }
 }
+

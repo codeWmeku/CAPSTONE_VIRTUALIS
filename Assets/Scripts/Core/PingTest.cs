@@ -338,11 +338,12 @@ public class PingTest : MonoBehaviour
         if (!IsNetworkValidLevel2())
         {
             // Validation failed - show error and turn cables red
+            Debug.LogWarning("⚠️ Ping validation FAILED - network not properly configured");
             ChangeCableColors(failureColor);
-            level2Manager.ShowValidationError("❌ Ping Failed\nCheck cable connections or PC configuration");
+            level2Manager.ShowValidationError("❌ Ping Failed\n\nCheck:\n• Router configured?\n• Cables connected?\n• PCs have unique IPs?");
             ShowPingResult("❌ PING FAILED\nNetwork not properly configured", Color.red);
             yield return new WaitForSeconds(testDuration);
-            yield break;
+            yield break;  // IMPORTANT: Do NOT call CompleteCurrentTask() here
         }
 
         // Network is valid - proceed with ping
@@ -357,9 +358,27 @@ public class PingTest : MonoBehaviour
         Debug.Log("✓ PC1 Ping SUCCESS - PC2 reachable!");
         ChangeCableColors(successColor);
 
-        // Show completion message
+        // Get actual configured IPs from PCConfigurationLevel2
+        PCConfigurationLevel2 pcConfig = FindAnyObjectByType<PCConfigurationLevel2>();
+        string pc1IP = pcConfig != null ? pcConfig.GetConfiguredPC1IP() : "192.168.1.2";
+        string pc2IP = pcConfig != null ? pcConfig.GetConfiguredPC2IP() : "192.168.1.3";
+
+        // Generate realistic terminal output for Level 2 ping (PC1 → PC2)
+        string pingOutput = $"C:\\Users\\Admin>ping {pc2IP}\n";
+        pingOutput += $"Pinging {pc2IP} with 32 bytes of data:\n\n";
+        pingOutput += $"Reply from {pc2IP}: bytes=32 time=4ms TTL=64\n";
+        pingOutput += $"Reply from {pc2IP}: bytes=32 time=3ms TTL=64\n";
+        pingOutput += $"Reply from {pc2IP}: bytes=32 time=4ms TTL=64\n";
+        pingOutput += $"Reply from {pc2IP}: bytes=32 time=4ms TTL=64\n\n";
+        pingOutput += $"Ping statistics for {pc2IP}:\n";
+        pingOutput += $"Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),\n";
+        pingOutput += $"Approximate round trip times in milli-seconds:\n";
+        pingOutput += $"Minimum = 3ms, Maximum = 4ms, Average = 3ms\n";
+        pingOutput += $"C:\\Users\\Admin>";
+
+        // Show completion message with realistic ping output
         level2Manager.ShowValidationSuccess("✓ Ping Successful - Level 2 Complete!");
-        ShowPingResult("✓ PING SUCCESSFUL\nAll devices connected", Color.green);
+        ShowPingResult(pingOutput, Color.green);
         yield return new WaitForSeconds(testDuration);
 
         // Mark level as complete in task flow and show evaluation button
@@ -424,6 +443,13 @@ public class PingTest : MonoBehaviour
         if (level2Manager.GetPC2Device() == null)
         {
             Debug.Log("❌ PC2 not placed");
+            return false;
+        }
+
+        // NEW: Check if router is configured with gateway
+        if (!level2Manager.IsRouterConfigured())
+        {
+            Debug.Log("❌ Router not configured with gateway");
             return false;
         }
 

@@ -23,9 +23,10 @@ public class Level3Manager : MonoBehaviour
         ConnectPC2 = 7,
         ConnectPC3 = 8,
         ConnectPC4 = 9,
-        ConfigureIPs = 10,
-        PingTest = 11,
-        Complete = 12  // Level complete - evaluation button shows
+        ConfigureSwitch = 10,  // Configure switch management VLAN 1 IP
+        ConfigureIPs = 11,     // Configure PC IPs sequentially
+        PingTest = 12,
+        Complete = 13  // Level complete - evaluation button shows
     }
 
     [SerializeField] private TextMeshProUGUI taskText;
@@ -36,7 +37,6 @@ public class Level3Manager : MonoBehaviour
     [SerializeField] private Button pcButton;  // Single PC button for all 4 PCs
     [SerializeField] private Button stCableButton;
     [SerializeField] private Button coCableButton;
-    [SerializeField] private Button configureButton;      // Button to open PC configuration
     [SerializeField] private Button pingButton;           // Button to test ping
     [SerializeField] private Button evaluationButton;     // Button to redirect to Evaluation
     [SerializeField] private Button backButton;           // Button to return to Level Selection
@@ -46,6 +46,7 @@ public class Level3Manager : MonoBehaviour
     [SerializeField] private GameObject switchPrefab;
     [SerializeField] private GameObject pcPrefab;
     [SerializeField] private PCConfigurationLevel3 pcConfigurationPanel;  // Reference to PC Configuration UI
+    [SerializeField] private SwitchConfigurationLevel3 switchConfigurationPanel;  // Reference to Switch Configuration UI
 
     // Visual indicators for cable selection
     [SerializeField] private GameObject cableBgPanel;     // The Cable_Bg panel that contains buttons
@@ -59,7 +60,7 @@ public class Level3Manager : MonoBehaviour
     private CableManager cableManager;
     private LevelScorer.LevelEvaluationData storedData;
     private TaskType currentTask = TaskType.PlaceSwitch;
-    private bool[] completedTasks = new bool[11];
+    private bool[] completedTasks = new bool[12];  // 12 tasks total (PlaceSwitch through PingTest)
     
     // Device placement
     private enum DeviceMode
@@ -290,9 +291,6 @@ public class Level3Manager : MonoBehaviour
 
         if (coCableButton != null)
             coCableButton.onClick.AddListener(OnCOCableButtonClicked);
-
-        if (configureButton != null)
-            configureButton.onClick.AddListener(OnConfigureButtonClicked);
 
         if (evaluationButton != null)
             evaluationButton.onClick.AddListener(OnEvaluationButtonClicked);
@@ -563,39 +561,6 @@ public class Level3Manager : MonoBehaviour
     }
 
     /// <summary>
-    /// Configure button clicked - open PC configuration panel for IP configuration
-    /// </summary>
-    private void OnConfigureButtonClicked()
-    {
-        // Configuration is only during Task 10
-        if (currentTask != TaskType.ConfigureIPs)
-        {
-            ShowValidationError("❌ CONFIGURATION\nNot available for this task");
-            Debug.Log("❌ Configuration is not the current task");
-            return;
-        }
-
-        // Validate all 4 PCs are placed
-        if (pc1Device == null || pc2Device == null || pc3Device == null || pc4Device == null)
-        {
-            ShowValidationError("❌ CONFIGURATION ERROR\nAll 4 PCs must be placed first");
-            Debug.Log("❌ All 4 PCs must be placed before configuration");
-            return;
-        }
-
-        // Open configuration panel for PC1 first
-        if (pcConfigurationPanel != null)
-        {
-            pcConfigurationPanel.OpenConfigurationForPC(1);
-            Debug.Log("🔧 PC Configuration panel opened for PC1");
-        }
-        else
-        {
-            Debug.LogError("❌ PC Configuration panel not found!");
-        }
-    }
-
-    /// <summary>
     /// Evaluation button clicked - complete level and show evaluation
     /// </summary>
     private void OnEvaluationButtonClicked()
@@ -661,7 +626,7 @@ public class Level3Manager : MonoBehaviour
         isPlacementModeActive = false;
         
         // Reset completed tasks
-        completedTasks = new bool[11];
+        completedTasks = new bool[12];  // 12 tasks total
         
         // Clear placed devices
         if (switchDevice != null) Destroy(switchDevice);
@@ -685,6 +650,17 @@ public class Level3Manager : MonoBehaviour
         if (pcConfigurationPanel != null)
         {
             pcConfigurationPanel.ResetForRetry();
+        }
+
+        // NEW: Reset switch configuration panel
+        if (switchConfigurationPanel == null)
+        {
+            switchConfigurationPanel = FindAnyObjectByType<SwitchConfigurationLevel3>();
+        }
+        
+        if (switchConfigurationPanel != null)
+        {
+            switchConfigurationPanel.ResetForRetry();
         }
         
         Debug.Log("✓ Level 3 state reset complete");
@@ -913,11 +889,20 @@ public class Level3Manager : MonoBehaviour
             TaskType.ConnectPC4 => "Click Straight-Through Cable button\nDrag from Switch Access Port Fa0/4 to PC4 NIC Fa0/1\n\n" +
                                   "ST cable connects PC4 to switch port.",
             
-            TaskType.ConfigureIPs => "Configure IP addresses for each device:\n\n" +
-                                    "Switch (Gateway): 192.168.1.1\n\n" +
-                                    "PC1 (NIC Fa0/1): 192.168.1.2\nPC2 (NIC Fa0/1): 192.168.1.3\n" +
-                                    "PC3 (NIC Fa0/1): 192.168.1.4\nPC4 (NIC Fa0/1): 192.168.1.5\n" +
-                                    "Subnet: 255.255.255.0",
+            TaskType.ConfigureSwitch => "Configure the Switch Management Interface\n\n" +
+                                       "Enter CLI commands to set VLAN 1 IP:\n" +
+                                       "1. config t\n" +
+                                       "2. interface vlan 1\n" +
+                                       "3. ip address 192.168.1.1 255.255.255.0\n\n" +
+                                       "Then click SAVE",
+
+            TaskType.ConfigureIPs => "Configure IP addresses for each PC:\n\n" +
+                                    "PC1: 192.168.1.2\n" +
+                                    "PC2: 192.168.1.3\n" +
+                                    "PC3: 192.168.1.4\n" +
+                                    "PC4: 192.168.1.5\n" +
+                                    "Subnet: 255.255.255.0\n" +
+                                    "Gateway: 192.168.1.1 (Switch)",
             
             TaskType.PingTest => "Click Ping button on PC1\nTest connectivity:\n\n" +
                                 "▶ Test 1: PC1 (192.168.1.2) → PC3 (192.168.1.4)\n" +
@@ -948,8 +933,8 @@ public class Level3Manager : MonoBehaviour
     /// </summary>
     private void UpdateProgressUI()
     {
-        // Total tasks: 11
-        int totalTasks = 11;
+        // Total tasks: 12 (PlaceSwitch through PingTest)
+        int totalTasks = 12;
         int completedCount = 0;
         for (int i = 0; i < completedTasks.Length; i++)
             if (completedTasks[i]) completedCount++;
@@ -982,7 +967,8 @@ public class Level3Manager : MonoBehaviour
             "Connect PC2 → Switch",
             "Connect PC3 → Switch",
             "Connect PC4 → Switch",
-            "Configure IPs",
+            "Configure Switch",
+            "Configure PCs",
             "Test Connection"
         };
 
@@ -1059,6 +1045,49 @@ public class Level3Manager : MonoBehaviour
             Debug.Log($"✓ SessionManager: Saved Task {(int)currentTask}, Progress: {progressPercentage}%");
         }
 
+        // NEW: Open switch configuration panel when Task 10 (ConfigureSwitch) is reached
+        if (currentTask == TaskType.ConfigureSwitch)
+        {
+            // Auto-find switch configuration panel if not already assigned
+            if (switchConfigurationPanel == null)
+            {
+                switchConfigurationPanel = FindAnyObjectByType<SwitchConfigurationLevel3>();
+            }
+            
+            if (switchConfigurationPanel != null)
+            {
+                switchConfigurationPanel.gameObject.SetActive(true);
+                Debug.Log("⚙️ Switch Configuration panel opened for Task 10");
+            }
+            else
+            {
+                Debug.LogWarning("⚠️ SwitchConfigurationLevel3 panel not found in scene");
+            }
+        }
+
+        // NEW: Open PC configuration panel when Task 11 (ConfigureIPs) is reached
+        if (currentTask == TaskType.ConfigureIPs)
+        {
+            // Auto-find PC configuration panel if not already assigned
+            if (pcConfigurationPanel == null)
+            {
+                pcConfigurationPanel = FindAnyObjectByType<PCConfigurationLevel3>();
+            }
+            
+            if (pcConfigurationPanel != null)
+            {
+                // IMPORTANT: Reset PC configuration state when entering Task 11
+                pcConfigurationPanel.ResetConfiguration();
+                // Start with PC1
+                pcConfigurationPanel.OpenConfigurationForPC(1);
+                Debug.Log("🖥️ PC Configuration panel opened for Task 11 - starting with PC1");
+            }
+            else
+            {
+                Debug.LogWarning("⚠️ PCConfigurationLevel3 panel not found in scene");
+            }
+        }
+
         // If all tasks completed, show evaluation button
         if ((int)currentTask > (int)TaskType.PingTest)
         {
@@ -1124,6 +1153,50 @@ public class Level3Manager : MonoBehaviour
     }
 
     /// <summary>
+    /// Mark switch as configured
+    /// Called by SwitchConfigurationLevel3 after switch IP is configured
+    /// </summary>
+    public void SetSwitchConfigured(bool isConfigured)
+    {
+        Debug.Log($"📡 SetSwitchConfigured({isConfigured}) called");
+        // Refresh gateway field visibility in PC configuration panel
+        if (pcConfigurationPanel != null)
+        {
+            pcConfigurationPanel.RefreshGatewayFieldVisibility();
+            Debug.Log("✓ Gateway field visibility refreshed in PC configuration panel");
+        }
+    }
+
+    /// <summary>
+    /// Check if switch is configured
+    /// </summary>
+    public bool IsSwitchConfigured()
+    {
+        if (switchConfigurationPanel == null)
+        {
+            switchConfigurationPanel = FindAnyObjectByType<SwitchConfigurationLevel3>();
+        }
+        
+        bool result = switchConfigurationPanel != null && switchConfigurationPanel.IsSwitchConfigured();
+        Debug.Log($"🔍 IsSwitchConfigured() returning: {result}");
+        return result;
+    }
+
+    /// <summary>
+    /// Get the configured gateway IP from switch configuration
+    /// </summary>
+    public string GetConfiguredGatewayIP()
+    {
+        if (switchConfigurationPanel == null)
+        {
+            switchConfigurationPanel = FindAnyObjectByType<SwitchConfigurationLevel3>();
+        }
+        
+        string result = switchConfigurationPanel != null ? switchConfigurationPanel.GetConfiguredGatewayIP() : "";
+        Debug.Log($"🔍 GetConfiguredGatewayIP() returning: '{result}'");
+        return result;
+    }
+
     /// <summary>
     /// Update port visibility for current task
     /// </summary>
@@ -1131,14 +1204,6 @@ public class Level3Manager : MonoBehaviour
     {
         // Hide all ports first
         HideAllPorts();
-
-        // Show configure button - KEEP VISIBLE during ConfigureIPs and PingTest
-        // (user can reconfigure if needed even during ping testing)
-        if (configureButton != null)
-        {
-            bool showConfigureButton = (currentTask == TaskType.ConfigureIPs || currentTask == TaskType.PingTest);
-            configureButton.gameObject.SetActive(showConfigureButton);
-        }
 
         // Show ping button only during Task 11 (PingTest)
         if (pingButton != null)

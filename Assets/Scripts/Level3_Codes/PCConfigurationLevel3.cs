@@ -160,6 +160,17 @@ public class PCConfigurationLevel3 : MonoBehaviour
     }
 
     /// <summary>
+    /// Refresh gateway field visibility based on switch configuration status
+    /// Called by Level3Manager after switch is configured
+    /// </summary>
+    public void RefreshGatewayFieldVisibility()
+    {
+        Debug.Log("🔄 RefreshGatewayFieldVisibility() called");
+        // For now, this is a placeholder for future enhancement
+        // Gateway field visibility logic can be added here when needed
+    }
+
+    /// <summary>
     /// Get saved input for a PC
     /// </summary>
     private string GetSavedIPInput(int pcIndex)
@@ -341,6 +352,11 @@ public class PCConfigurationLevel3 : MonoBehaviour
     /// Check if PC3 is configured
     /// </summary>
     public bool IsPC3Configured() => pc3Configured;
+
+    /// <summary>
+    /// Check if PC4 is configured
+    /// </summary>
+    public bool IsPC4Configured() => pc4Configured;
 
     /// <summary>
     /// Check if all 4 PCs are configured

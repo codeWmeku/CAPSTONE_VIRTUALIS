@@ -21,7 +21,7 @@ public class Level2Manager : MonoBehaviour
         ConnectPC2 = 5,
         ConfigureRouter = 6,    // NEW: Configure Router Fa0/0 interface
         ConfigureIPs = 7,       // Changed from 6 to 7
-        PingTest = 8            // Changed from 7 to 8
+        PingTest = 8             // Changed from 7 to 8
     }
 
     [SerializeField] private TextMeshProUGUI taskText;
@@ -32,9 +32,9 @@ public class Level2Manager : MonoBehaviour
     [SerializeField] private Button pcButton;  // Single PC button for both PC1 and PC2
     [SerializeField] private Button stCableButton;
     [SerializeField] private Button coCableButton;        // CO_Cable button for Level 2
-    [SerializeField] private Button configureButton;      // Button to open PC configuration
     [SerializeField] private Button evaluationButton;     // Button to redirect to Evaluation scene
     [SerializeField] private Button backButton;           // Button to return to Task Selection scene
+    [SerializeField] private Button undoButton;           // Button to undo the last completed task
     
     [SerializeField] private GameObject levelCanvas;      // The Level 2 gameplay canvas to activate
     
@@ -52,6 +52,10 @@ public class Level2Manager : MonoBehaviour
     private CollisionChecker collisionChecker;
     private TaskType currentTask = TaskType.PlaceRouter;
     private bool[] completedTasks = new bool[8];  // Updated from 7 to 8 (added ConfigureRouter task)
+    
+    // Configuration state tracking
+    private bool isRouterConfigured = false;
+    private bool isPCConfigured = false;
     
     // Device placement
     private enum DeviceMode
@@ -86,6 +90,10 @@ public class Level2Manager : MonoBehaviour
     private float errorDisplayEndTime = 0f;
     private string originalTaskInstruction = "";
     private Color originalTaskTextColor = new Color(0x59 / 255f, 0x16 / 255f, 0x8B / 255f, 1f); // #59168B
+
+    // Undo system
+    private bool isUndoInProgress = false;
+    private float lastUndoTime = 0f; // Debounce undo calls
 
     private void Awake()
     {
@@ -273,6 +281,16 @@ public class Level2Manager : MonoBehaviour
         // NOTE: LevelScorer.StartLevel() is already called in Start()
         // No need to call it again here - we need it active BEFORE AR loads
 
+        // NEW: Auto-find PC Configuration panel if not assigned
+        if (pcConfigurationPanel == null)
+        {
+            pcConfigurationPanel = FindAnyObjectByType<PCConfigurationLevel2>();
+            if (pcConfigurationPanel != null)
+                Debug.Log("✓ PCConfigurationLevel2 panel auto-found");
+            else
+                Debug.LogWarning("⚠️ PCConfigurationLevel2 panel not found in scene - will try to find it dynamically");
+        }
+
         // Attach button listeners
         if (routerButton != null)
             routerButton.onClick.AddListener(OnRouterButtonClicked);
@@ -286,14 +304,14 @@ public class Level2Manager : MonoBehaviour
         if (coCableButton != null)
             coCableButton.onClick.AddListener(OnCOCableButtonClicked);
 
-        if (configureButton != null)
-            configureButton.onClick.AddListener(OnConfigureButtonClicked);
-
         if (evaluationButton != null)
             evaluationButton.onClick.AddListener(OnEvaluationButtonClicked);
 
         if (backButton != null)
             backButton.onClick.AddListener(OnBackButtonClicked);
+
+        if (undoButton != null)
+            undoButton.onClick.AddListener(OnUndoButtonClicked);
 
         // Debug: Check if fields are assigned
         Debug.Log($"taskText assigned: {taskText != null}");
@@ -536,36 +554,6 @@ public class Level2Manager : MonoBehaviour
     /// <summary>
     /// Configure button clicked - open PC configuration panel
     /// </summary>
-    private void OnConfigureButtonClicked()
-    {
-        // Configuration is only during Task 6
-        if (currentTask != TaskType.ConfigureIPs)
-        {
-            ShowValidationError("❌ CONFIGURATION\nNot available for this task");
-            Debug.Log("❌ Configuration is not the current task");
-            return;
-        }
-
-        // Validate both PCs are placed
-        if (pc1Device == null || pc2Device == null)
-        {
-            ShowValidationError("❌ CONFIGURATION ERROR\nBoth PC1 and PC2 must be placed first");
-            Debug.Log("❌ Both PCs must be placed before configuration");
-            return;
-        }
-
-        // Open configuration panel for PC1 first
-        if (pcConfigurationPanel != null)
-        {
-            pcConfigurationPanel.OpenConfigurationForPC(1);
-            Debug.Log("🔧 PC Configuration panel opened for PC1");
-        }
-        else
-        {
-            Debug.LogError("❌ PC Configuration panel not found!");
-        }
-    }
-
     /// <summary>
     /// Evaluation button clicked - complete level and return to main menu
     /// </summary>
@@ -608,6 +596,193 @@ public class Level2Manager : MonoBehaviour
         {
             Debug.LogError("Failed to return to Level Selection: " + e.Message);
         }
+    }
+
+    private void OnUndoButtonClicked()
+    {
+        // Debounce: prevent undo calls within 0.5 seconds of each other
+        if (Time.time - lastUndoTime < 0.5f)
+        {
+            Debug.Log("⚠️ Undo debounced - wait before trying again");
+            return;
+        }
+        
+        Debug.Log("↶ Undo button clicked");
+        lastUndoTime = Time.time;
+        UndoCurrentTask();
+    }
+
+    private void UndoCurrentTask()
+    {
+        if (isUndoInProgress)
+        {
+            Debug.Log("⚠️ Undo already in progress - ignoring duplicate call");
+            return;
+        }
+
+        isUndoInProgress = true;
+
+        // Find the last completed task
+        int taskIndexToUndo = -1;
+        for (int i = (int)currentTask - 1; i >= 0; i--)
+        {
+            if (completedTasks[i])
+            {
+                taskIndexToUndo = i;
+                break;
+            }
+        }
+        
+        Debug.Log($"↶ Undo requested - currentTask: {currentTask}, last completed task: {taskIndexToUndo}");
+
+        // Can't undo if no task was completed
+        if (taskIndexToUndo < 0)
+        {
+            ShowValidationError("❌ UNDO ERROR\nNo completed task to undo");
+            Debug.Log("⚠️ Cannot undo - no completed tasks found");
+            isUndoInProgress = false;
+            return;
+        }
+
+        TaskType taskToUndo = (TaskType)(taskIndexToUndo + 1);  // TaskType starts at 1, not 0
+        Debug.Log($"↶ Undoing Task {(int)taskToUndo}");
+
+        // Mark the task as incomplete
+        completedTasks[taskIndexToUndo] = false;
+
+        // Destroy ONLY the specific device or connection for this task
+        if (taskToUndo == TaskType.PlaceRouter)
+        {
+            if (routerDevice != null)
+            {
+                collisionChecker.UnregisterDevice(routerDevice);
+                Destroy(routerDevice);
+                routerDevice = null;
+                Debug.Log("✓ Router removed");
+            }
+        }
+        else if (taskToUndo == TaskType.PlacePC1)
+        {
+            if (pc1Device != null)
+            {
+                collisionChecker.UnregisterDevice(pc1Device);
+                Destroy(pc1Device);
+                pc1Device = null;
+                Debug.Log("✓ PC1 removed");
+            }
+        }
+        else if (taskToUndo == TaskType.PlacePC2)
+        {
+            if (pc2Device != null)
+            {
+                collisionChecker.UnregisterDevice(pc2Device);
+                Destroy(pc2Device);
+                pc2Device = null;
+                Debug.Log("✓ PC2 removed");
+            }
+        }
+        else if (taskToUndo == TaskType.ConnectPC1)
+        {
+            if (cableManager != null && pc1Device != null && routerDevice != null)
+            {
+                cableManager.RemoveConnectionsBetween(pc1Device, routerDevice);
+                Debug.Log("✓ PC1 → Router cable removed");
+            }
+        }
+        else if (taskToUndo == TaskType.ConnectPC2)
+        {
+            if (cableManager != null && pc2Device != null && routerDevice != null)
+            {
+                cableManager.RemoveConnectionsBetween(pc2Device, routerDevice);
+                Debug.Log("✓ PC2 → Router cable removed");
+            }
+        }
+        else if (taskToUndo == TaskType.ConfigureRouter)
+        {
+            isRouterConfigured = false;
+            
+            // Reset router configuration completely
+            RouterConfigurationLevel2 routerConfig = FindAnyObjectByType<RouterConfigurationLevel2>();
+            if (routerConfig != null)
+            {
+                routerConfig.ClearConfigurationFields();
+                Debug.Log("✓ RouterConfigurationLevel2: All fields cleared for undo");
+            }
+            else
+            {
+                Debug.LogWarning("⚠️ RouterConfigurationLevel2 not found for undo");
+            }
+            
+            Debug.Log("✓ Router configuration task undone - ready to reconfigure");
+        }
+        else if (taskToUndo == TaskType.ConfigureIPs)
+        {
+            // Reset PC configuration completely
+            if (pcConfigurationPanel != null)
+            {
+                pcConfigurationPanel.ResetConfiguration();
+                Debug.Log("✓ PCConfigurationLevel2: All fields cleared for undo");
+            }
+            else
+            {
+                Debug.LogWarning("⚠️ PCConfigurationLevel2 not found for undo");
+            }
+            
+            Debug.Log("✓ PC configuration task undone - ready to reconfigure");
+        }
+        else if (taskToUndo == TaskType.PingTest)
+        {
+            Debug.Log("↶ Resetting ping test - cables back to blue");
+            PingTest pingTest = FindAnyObjectByType<PingTest>();
+            if (pingTest != null)
+            {
+                pingTest.ResetCableColorsToBlue();
+                pingTest.ClearPingTestUI();
+                Debug.Log("✓ Ping test UI cleared");
+            }
+            Debug.Log("✓ Ping test reset");
+        }
+
+        // Go back to the task we just undid so user can redo it
+        currentTask = taskToUndo;
+        currentMode = DeviceMode.None;
+        isPlacementModeActive = false;
+
+        // Update UI to reflect undo state
+        UpdateTaskUI();
+        UpdateProgressUI();
+        UpdatePortVisibility();
+
+        // Save state to SessionManager
+        if (SessionManager.Instance != null)
+        {
+            SessionManager.Instance.SetCurrentTask((int)currentTask);
+            
+            // Calculate and save progress percentage
+            int tasksCompleted = 0;
+            for (int i = 0; i < completedTasks.Length; i++)
+            {
+                if (completedTasks[i])
+                    tasksCompleted++;
+            }
+            float progressPercentage = (tasksCompleted * 100f) / completedTasks.Length;
+            SessionManager.Instance.SetProgressPercentage(progressPercentage);
+            
+            Debug.Log($"✓ SessionManager: Task {(int)currentTask}, Progress: {progressPercentage}%");
+        }
+
+        Debug.Log("═══════════════════════════════════════════════════");
+        Debug.Log($"✅ UNDO COMPLETE - Task {(int)taskToUndo} undone, ready to redo");
+        Debug.Log("═══════════════════════════════════════════════════");
+        
+        // Deduct 1 point for using undo
+        if (LevelScorer.Instance != null)
+        {
+            LevelScorer.Instance.AddError("↶ Undo used");
+            Debug.Log("📊 Score: -1 point for undo");
+        }
+        
+        isUndoInProgress = false;
     }
 
     /// <summary>
@@ -654,6 +829,17 @@ public class Level2Manager : MonoBehaviour
         {
             pcConfigurationPanel.ResetForRetry();
         }
+        
+        // NEW: Reset router configuration panel
+        RouterConfigurationLevel2 routerConfigPanel = FindAnyObjectByType<RouterConfigurationLevel2>();
+        if (routerConfigPanel != null)
+        {
+            routerConfigPanel.ResetForRetry();
+        }
+        
+        // Reset configuration states
+        isRouterConfigured = false;
+        isPCConfigured = false;
         
         Debug.Log("✓ Level 2 state reset complete");
     }
@@ -914,45 +1100,96 @@ public class Level2Manager : MonoBehaviour
     {
         string taskInstruction = currentTask switch
         {
-            TaskType.PlaceRouter => "Click Router button, then tap to place\nNetwork Router\n\n" +
-                                    "Router manages traffic between PCs using routing tables\n" +
-                                    "and switching fabric to forward packets.",
+            TaskType.PlaceRouter => "TASK 1: Place Network Router\n\n" +
+                                    "ACTION: Click Router button → Tap ground to place\n\n" +
+                                    "WHY THIS MATTERS:\n" +
+                                    "• Router is the CENTER of your network\n" +
+                                    "• All PCs connect TO the router\n" +
+                                    "• Routes data between connected devices\n\n" +
+                                    "WHAT HAPPENS NEXT:\n" +
+                                    "Place 2 PCs, connect them with cables, then configure IPs",
             
-            TaskType.PlacePC1 => "Click PC button, then tap to place\nPC 1 (First Computer)\n\n" +
-                                 "PC connects to network via Network Interface Card (NIC) Fa0/1\n" +
-                                 "to send and receive data on the LAN.",
+            TaskType.PlacePC1 => "TASK 2: Place First Computer (PC1)\n\n" +
+                                 "ACTION: Click PC button → Tap ground to place\n\n" +
+                                 "WHY THIS MATTERS:\n" +
+                                 "• First PC will get IP 192.168.1.2\n" +
+                                 "• Network Interface Card (NIC) connects to router\n" +
+                                 "• Will communicate through router to PC2\n\n" +
+                                 "WHAT HAPPENS NEXT:\n" +
+                                 "Place PC2, then connect both with cables",
             
-            TaskType.PlacePC2 => "Click PC button, then tap to place\nPC 2 (Second Computer)\n\n" +
-                                 "Second PC also connects via NIC Fa0/1\n" +
-                                 "Both PCs will communicate through the router.",
+            TaskType.PlacePC2 => "TASK 3: Place Second Computer (PC2)\n\n" +
+                                 "ACTION: Click PC button → Tap ground to place\n\n" +
+                                 "WHY THIS MATTERS:\n" +
+                                 "• Second PC will get IP 192.168.1.3\n" +
+                                 "• Needs to be separate from PC1\n" +
+                                 "• Will ping PC1 to test network\n\n" +
+                                 "WHAT HAPPENS NEXT:\n" +
+                                 "Connect both PCs to router with Straight-Through cables",
             
-            TaskType.ConnectPC1 => "Click Straight-Through Cable button\nDrag from PC1 NIC to Router Fa0/1\n\n" +
-                                   "ST cable connects PC1 Network Interface\n" +
-                                   "to Router FastEthernet port for network access.",
+            TaskType.ConnectPC1 => "TASK 4: Connect PC1 to Router\n\n" +
+                                   "ACTION: Select Straight-Through Cable\n" +
+                                   "Drag from PC1 NIC → Router Fa0/1\n\n" +
+                                   "WHY THIS MATTERS:\n" +
+                                   "• Physical cable = data can flow\n" +
+                                   "• Straight-Through cable = pins line up correctly (1-1, 2-2, etc)\n" +
+                                   "• Fa0/1 = Router's first PC port\n\n" +
+                                 "WHAT HAPPENS NEXT:\n" +
+                                   "Connect PC2 to router as well",
             
-            TaskType.ConnectPC2 => "Click Straight-Through Cable button\nDrag from PC2 NIC to Router Fa0/2\n\n" +
-                                   "ST cable connects PC2 Network Interface\n" +
-                                   "to Router second FastEthernet port.",
+            TaskType.ConnectPC2 => "TASK 5: Connect PC2 to Router\n\n" +
+                                   "ACTION: Select Straight-Through Cable\n" +
+                                   "Drag from PC2 NIC → Router Fa0/2\n\n" +
+                                   "WHY THIS MATTERS:\n" +
+                                   "• Each PC gets its own port\n" +
+                                   "• Fa0/2 = Router's second PC port\n" +
+                                   "• Both PCs now have physical connection\n\n" +
+                                 "WHAT HAPPENS NEXT:\n" +
+                                   "Configure router gateway address",
             
-            TaskType.ConfigureRouter => "Configure Router Gateway Interface\n\n" +
-                                        "Steps:\n" +
+            TaskType.ConfigureRouter => "TASK 6: Configure Router Gateway (Fa0/0)\n\n" +
+                                        "ACTION: Use CLI to configure router\n\n" +
+                                        "WHY THIS MATTERS:\n" +
+                                        "• Gateway = where all PCs send external traffic\n" +
+                                        "• ALL PCs will use 192.168.1.1 as gateway\n" +
+                                        "• Must be done BEFORE configuring PCs\n\n" +
+                                        "STEPS (in order):\n" +
                                         "1. Type: config t\n" +
+                                        "   (enters configuration mode)\n" +
                                         "2. Type: interface fa0/0\n" +
-                                        "3. Type: ip address 192.168.1.1 255.255.255.0\n\n" +
-                                        "This sets the gateway both PCs will use.",
+                                        "   (fa0/0 = gateway interface)\n" +
+                                        "3. Type: ip address 192.168.1.1 255.255.255.0\n" +
+                                        "   (sets gateway IP and subnet)\n" +
+                                        "4. Click SAVE button\n\n" +
+                                        "WHAT HAPPENS NEXT:\n" +
+                                        "Configure each PC with its own IP",
             
-            TaskType.ConfigureIPs => "Configure PC Network Interfaces\n\n" +
-                                     "• PC1: 192.168.1.2\n" +
-                                     "• PC2: 192.168.1.3\n" +
-                                     "• Gateway: 192.168.1.1 (Router)\n" +
-                                     "• Subnet Mask: 255.255.255.0\n\n" +
-                                     "Each PC needs a unique IP on the same subnet.",
+            TaskType.ConfigureIPs => "TASK 7: Configure PC Network Addresses\n\n" +
+                                     "ACTION: Enter IP and Subnet for each PC\n\n" +
+                                     "WHY THIS MATTERS:\n" +
+                                     "• Each PC needs UNIQUE IP on same network\n" +
+                                     "• Gateway tells PC where to send traffic\n" +
+                                     "• Subnet defines which IPs are local\n\n" +
+                                     "FOR EACH PC:\n" +
+                                     "• Host-Name: Auto-filled (CCSEPC-01 or CCSEPC-02)\n" +
+                                     "• IP Address: PC1=192.168.1.2, PC2=192.168.1.3\n" +
+                                     "• Subnet Mask: 255.255.255.0 (same for both)\n" +
+                                     "• Gateway: 192.168.1.1 (from router config)\n\n" +
+                                     "WHAT HAPPENS NEXT:\n" +
+                                     "Test connectivity with ping",
             
-            TaskType.PingTest => "Test connectivity between PCs\n\n" +
-                                 "Steps:\n" +
+            TaskType.PingTest => "TASK 8: Ping Test (Verify Network Works)\n\n" +
+                                 "ACTION: Ping between PCs to verify connectivity\n\n" +
+                                 "WHY THIS MATTERS:\n" +
+                                 "• Ping = ICMP echo test\n" +
+                                 "• Confirms PC1 can reach PC2 through router\n" +
+                                 "• Confirms PC2 can reach PC1 through router\n" +
+                                 "• Proves network is configured CORRECTLY\n\n" +
+                                 "TEST SEQUENCE:\n" +
                                  "1. Ping from PC1 to PC2 (192.168.1.3)\n" +
                                  "2. Ping from PC2 to PC1 (192.168.1.2)\n\n" +
-                                 "Verifies both PCs can communicate through router.",
+                                 "SUCCESS = All packets round-trip successfully!\n" +
+                                 "Then evaluation button will appear",
             
             _ => "Unknown Task"
         };
@@ -960,9 +1197,14 @@ public class Level2Manager : MonoBehaviour
         // Show completion message when all tasks are done
         if (currentTask > TaskType.PingTest)
         {
-            taskInstruction = "✓ LEVEL 2 COMPLETE\n\n" +
-                             "Successfully configured a 2-PC LAN network.\n" +
-                             "Click Evaluation to review your performance!";
+            taskInstruction = "✓✓✓ LEVEL 2 COMPLETE ✓✓✓\n\n" +
+                             "You successfully configured a 2-PC LAN!\n\n" +
+                             "WHAT YOU LEARNED:\n" +
+                             "• Router = network hub for all devices\n" +
+                             "• Each device needs UNIQUE IP address\n" +
+                             "• Gateway = exit point for external traffic\n" +
+                             "• Ping = verify end-to-end connectivity\n\n" +
+                             "Click EVALUATION to review your performance!";
             Debug.Log("🎉 All tasks completed - showing completion message");
         }
 
@@ -1028,14 +1270,14 @@ public class Level2Manager : MonoBehaviour
 
         string[] taskNames = new string[]
         {
-            "Place Router",
-            "Place PC1",
-            "Place PC2",
-            "Connect PC1 → Router",
-            "Connect PC2 → Router",
-            "Configure Router Interfaces",  // NEW: Router configuration task
-            "Configure Network IPs",
-            "Test Connectivity"
+            "1. Place Router",
+            "2. Place PC1",
+            "3. Place PC2",
+            "4. Connect PC1 to Router (Straight-Through Cable)",
+            "5. Connect PC2 to Router (Straight-Through Cable)",
+            "6. Configure Router Gateway (Fa0/0: 192.168.1.1)",
+            "7. Configure PC IPs (PC1: 192.168.1.2 | PC2: 192.168.1.3)",
+            "8. Ping Test (PC1 ↔ PC2)"
         };
 
         string checklist = "";
@@ -1055,7 +1297,7 @@ public class Level2Manager : MonoBehaviour
             }
         }
 
-        checklistText.text = checklist.TrimEnd();
+        checklistText.text = checklist.TrimEnd(); // Remove trailing newline
     }
 
     /// <summary>
@@ -1076,6 +1318,8 @@ public class Level2Manager : MonoBehaviour
                 Debug.Log($"✓ SessionManager: Task {taskIndex} marked as completed");
             }
         }
+        // Immediately update checklist to show the checkmark
+        UpdateChecklistUI();
         AdvanceTask();
     }
 
@@ -1084,12 +1328,51 @@ public class Level2Manager : MonoBehaviour
     /// </summary>
     public void AdvanceTask()
     {
-        if ((int)currentTask <= 7)
+        // Allow advancing through all 8 tasks, plus one more to show completion
+        if ((int)currentTask <= 8)
         {
             currentTask = (TaskType)((int)currentTask + 1);
             UpdateTaskUI();
             UpdatePortVisibility();
             Debug.Log($"✓ Advanced to Task {(int)currentTask}");
+            
+            // NEW: Open router configuration panel when Task 6 (ConfigureRouter) is reached
+            if (currentTask == TaskType.ConfigureRouter)
+            {
+                RouterConfigurationLevel2 routerConfigPanel = FindAnyObjectByType<RouterConfigurationLevel2>();
+                if (routerConfigPanel != null)
+                {
+                    routerConfigPanel.gameObject.SetActive(true);
+                    Debug.Log("🔧 Router Configuration panel opened for Task 6");
+                }
+                else
+                {
+                    Debug.LogWarning("⚠️ RouterConfigurationLevel2 panel not found in scene");
+                }
+            }
+            
+            // NEW: Open PC configuration panel when Task 7 (ConfigureIPs) is reached
+            if (currentTask == TaskType.ConfigureIPs)
+            {
+                // Auto-find PC configuration panel if not already assigned
+                if (pcConfigurationPanel == null)
+                {
+                    pcConfigurationPanel = FindAnyObjectByType<PCConfigurationLevel2>();
+                }
+                
+                if (pcConfigurationPanel != null)
+                {
+                    // IMPORTANT: Reset PC configuration state when entering Task 7
+                    pcConfigurationPanel.ResetConfiguration();
+                    // Start with PC1
+                    pcConfigurationPanel.OpenConfigurationForPC(1);
+                    Debug.Log("🖥️ PC Configuration panel opened for Task 7 - starting with PC1");
+                }
+                else
+                {
+                    Debug.LogWarning("⚠️ PCConfigurationLevel2 panel not found in scene");
+                }
+            }
             
             // Save current task and progress to SessionManager
             if (SessionManager.Instance != null)
@@ -1112,6 +1395,14 @@ public class Level2Manager : MonoBehaviour
     }
 
     /// <summary>
+    /// Public method to advance task (called by RouterConfigurationLevel2, similar to Level 1)
+    /// </summary>
+    public void AdvanceTaskPublic()
+    {
+        AdvanceTask();
+    }
+
+    /// <summary>
     /// Get current task
     /// </summary>
     public TaskType GetCurrentTask()
@@ -1122,6 +1413,35 @@ public class Level2Manager : MonoBehaviour
     public GameObject GetRouterDevice() => routerDevice;
     public GameObject GetPC1Device() => pc1Device;
     public GameObject GetPC2Device() => pc2Device;
+
+    /// <summary>
+    /// Check if router is configured (returns local flag set by SetRouterConfigured)
+    /// </summary>
+    public bool IsRouterConfigured()
+    {
+        return isRouterConfigured;
+    }
+
+    /// <summary>
+    /// Called by RouterConfigurationLevel2 when router config is complete (following Level 1 pattern)
+    /// </summary>
+    public void SetRouterConfigured(bool configured)
+    {
+        isRouterConfigured = configured;
+        Debug.Log($"🔧 Router Configuration state: {configured}");
+    }
+
+    /// <summary>
+    /// NEW: Get the gateway IP from locally stored configuration
+    /// </summary>
+    public string GetConfiguredGatewayIP()
+    {
+        // Gateway IP is fixed once router is configured
+        const string GATEWAY_IP = "192.168.1.1";
+        string result = isRouterConfigured ? GATEWAY_IP : "";
+        Debug.Log($"🔍 GetConfiguredGatewayIP() - isRouterConfigured={isRouterConfigured}, returning: '{result}'");
+        return result;
+    }
 
     /// <summary>
     /// Check if both PCs are configured with IP addresses
@@ -1178,16 +1498,11 @@ public class Level2Manager : MonoBehaviour
         // Hide all ports first
         HideAllPorts();
 
-        // Show configure button only during Task 6
-        if (configureButton != null)
-        {
-            configureButton.gameObject.SetActive(currentTask == TaskType.ConfigureIPs);
-        }
-
-        // Show evaluation button ONLY if all tasks are completed (after PingTest)
+        // Show evaluation button ONLY if all tasks are completed (after PingTest - Task 8)
         if (evaluationButton != null)
         {
-            bool allTasksCompleted = (int)currentTask > 7;
+            // Task 8 (PingTest) is the last task, so show evaluation only if currentTask > 8
+            bool allTasksCompleted = (int)currentTask > 8;
             evaluationButton.gameObject.SetActive(allTasksCompleted);
             Debug.Log("Evaluation button: " + (allTasksCompleted ? "VISIBLE" : "HIDDEN") + " (currentTask: " + (int)currentTask + ")");
         }
