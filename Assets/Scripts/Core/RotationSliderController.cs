@@ -2,6 +2,8 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
 using UnityEngine.EventSystems;
+using UnityEngine.XR.ARFoundation;
+using UnityEngine.XR.ARSubsystems;
 using TMPro;
 using System.Collections.Generic;
 
@@ -33,6 +35,22 @@ public class RotationSliderController : MonoBehaviour
 
     private GameObject selectedDevice;
     private Camera mainCamera;
+
+    // Cached device lookup — refreshed at most every 2 seconds to avoid
+    // calling the expensive FindObjectsByType on every tap.
+    private RotationIndicator[] cachedIndicators;
+    private float lastCacheRefresh = -999f;
+    private const float CACHE_REFRESH_INTERVAL = 2f;
+
+    // AR plane detection toggle — turns off detection when all devices are
+    // placed (no new devices for 5 seconds), turns back on when devices are
+    // removed (undo/reset) or count is 0 (level start).
+    private ARPlaneManager cachedARPlaneManager;
+    private int lastIndicatorCount = 0;
+    private float lastPlacementTime = 0f;
+    private float lastPlaneCheck = 0f;
+    private const float PLANE_CHECK_INTERVAL = 1f;
+    private const float PLACEMENT_GRACE_PERIOD = 5f;
 
     // ── Lifecycle ──────────────────────────────────────────────────────────────
 
@@ -80,6 +98,9 @@ public class RotationSliderController : MonoBehaviour
         if (selectedDevice != null && !selectedDevice.activeInHierarchy)
             DeselectDevice();
 
+        // Toggle AR plane detection based on placement activity (reduces heat).
+        UpdatePlaneDetection();
+
         HandleInput();
     }
 
@@ -100,6 +121,9 @@ public class RotationSliderController : MonoBehaviour
         }
     }
 
+    // Pre-allocated buffer to avoid garbage on every tap (mobile GC spike prevention).
+    private RaycastHit[] raycastBuffer = new RaycastHit[16];
+
     private void HandleTap(Vector2 screenPosition)
     {
         // If the tap landed on any UI element (slider, buttons, panels), don't
@@ -109,14 +133,17 @@ public class RotationSliderController : MonoBehaviour
 
         Ray ray = mainCamera.ScreenPointToRay(screenPosition);
 
-        // ── Attempt 1: Physics.RaycastAll ────────────────────────────────────
+        // ── Attempt 1: Physics.RaycastNonAlloc ────────────────────────────────
         // Works for devices that have colliders the ray can reach.
-        RaycastHit[] hits = Physics.RaycastAll(ray, 1000f);
-        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        // Uses a pre-allocated buffer to avoid garbage collection on every tap.
+        int hitCount = Physics.RaycastNonAlloc(ray, raycastBuffer, 1000f);
 
-        foreach (RaycastHit hit in hits)
+        // Sort only the filled portion by distance — closest first.
+        System.Array.Sort(raycastBuffer, 0, hitCount, Comparer<RaycastHit>.Create((a, b) => a.distance.CompareTo(b.distance)));
+
+        for (int i = 0; i < hitCount; i++)
         {
-            GameObject device = FindDeviceWithRotationIndicator(hit.collider.gameObject);
+            GameObject device = FindDeviceWithRotationIndicator(raycastBuffer[i].collider.gameObject);
             if (device != null)
             {
                 SelectDevice(device);
@@ -130,7 +157,8 @@ public class RotationSliderController : MonoBehaviour
         // bounds center (middle of the visible model) instead of transform.position
         // (which is at the base on the AR plane) so the user can tap anywhere
         // on the device body.
-        RotationIndicator[] indicators = FindObjectsByType<RotationIndicator>(FindObjectsSortMode.None);
+        EnsureIndicatorCache();
+        RotationIndicator[] indicators = cachedIndicators;
 
         GameObject closest  = null;
         float    closestDist = float.MaxValue;
@@ -215,6 +243,60 @@ public class RotationSliderController : MonoBehaviour
             current = current.parent;
         }
         return null;
+    }
+
+    /// <summary>
+    /// Refreshes the cached RotationIndicator list at most every CACHE_REFRESH_INTERVAL
+    /// seconds, avoiding the expensive FindObjectsByType call on every tap.
+    /// </summary>
+    private void EnsureIndicatorCache()
+    {
+        if (cachedIndicators == null || Time.time - lastCacheRefresh > CACHE_REFRESH_INTERVAL)
+        {
+            cachedIndicators = FindObjectsByType<RotationIndicator>();
+            lastCacheRefresh = Time.time;
+        }
+    }
+
+    /// <summary>
+    /// Toggles AR plane detection to reduce CPU/GPU load on mobile.
+    /// Detection is ON when: no devices placed yet, a device was just removed
+    /// (undo/reset), or a device was placed within the last 5 seconds.
+    /// Detection is OFF when: all devices are placed and stable for 5+ seconds.
+    /// </summary>
+    private void UpdatePlaneDetection()
+    {
+        if (Time.time - lastPlaneCheck < PLANE_CHECK_INTERVAL) return;
+        lastPlaneCheck = Time.time;
+
+        if (cachedARPlaneManager == null)
+            cachedARPlaneManager = FindAnyObjectByType<ARPlaneManager>();
+        if (cachedARPlaneManager == null) return;
+
+        EnsureIndicatorCache();
+
+        int currentCount = 0;
+        foreach (RotationIndicator ri in cachedIndicators)
+            if (ri != null) currentCount++;
+
+        // A new device was placed
+        if (currentCount > lastIndicatorCount)
+            lastPlacementTime = Time.time;
+
+        bool shouldDetect =
+            currentCount == 0 ||                          // no devices yet
+            currentCount < lastIndicatorCount ||          // a device was removed (undo/reset)
+            Time.time - lastPlacementTime < PLACEMENT_GRACE_PERIOD; // recent placement
+
+        var desiredMode = shouldDetect ? PlaneDetectionMode.Horizontal : PlaneDetectionMode.None;
+
+        if (cachedARPlaneManager.requestedDetectionMode != desiredMode)
+        {
+            cachedARPlaneManager.requestedDetectionMode = desiredMode;
+            Debug.Log($"[RotationSlider] Plane detection → {(shouldDetect ? "ON" : "OFF")} (devices: {currentCount})");
+        }
+
+        lastIndicatorCount = currentCount;
     }
 
     // ── Select / Deselect ─────────────────────────────────────────────────────

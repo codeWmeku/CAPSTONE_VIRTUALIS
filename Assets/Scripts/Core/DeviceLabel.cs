@@ -246,7 +246,7 @@ public class DeviceLabel : MonoBehaviour
         _tmp.color              = TextCol;
         _tmp.fontStyle          = FontStyles.Bold;
         _tmp.overflowMode       = TextOverflowModes.Ellipsis;
-        _tmp.enableWordWrapping = false;
+        _tmp.textWrappingMode   = TextWrappingModes.NoWrap;
         _tmp.raycastTarget      = false;
 
         // Load project font — Inter Medium is in Assets/TextMesh Pro/Fonts/

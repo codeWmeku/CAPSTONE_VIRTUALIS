@@ -48,6 +48,23 @@ public class GameFlowController : MonoBehaviour
 
     private void Awake()
     {
+        // ── Performance optimizations (safe, no gameplay impact) ──────────────
+        // Cap frame rate to prevent GPU from running at max speed (reduces heat).
+        Application.targetFrameRate = 60;
+        // Disable verbose logging in release builds (reduces per-frame CPU overhead).
+#if !UNITY_EDITOR
+        Debug.unityLogger.logEnabled = false;
+#endif
+        // Reduce GPU workload (no visual change in AR — models are simple lit meshes).
+        QualitySettings.vSyncCount    = 0;                       // we cap FPS ourselves
+        QualitySettings.pixelLightCount = 0;                      // no per-pixel lights needed
+        QualitySettings.shadows       = ShadowQuality.Disable;   // no shadows in AR
+        QualitySettings.antiAliasing  = 0;                        // skip AA on mobile
+        // Prevent screen from sleeping during AR gameplay.
+        Screen.sleepTimeout          = SleepTimeout.NeverSleep;
+        // Disable backface raycasting (saves raycast computation, not needed here).
+        Physics.queriesHitBackfaces   = false;
+
         GameState.InitializeIfNeeded();
     }
 

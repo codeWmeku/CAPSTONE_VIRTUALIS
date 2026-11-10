@@ -633,36 +633,54 @@ public class Level5Manager : MonoBehaviour
 
         isUndoInProgress = true;
 
-        // SPECIAL CASE: If we're ON ConfigureIPs task, handle PC configuration undo only
+        // SPECIAL CASE: If we're ON ConfigureSwitches task, undo last switch config
+        if (currentTask == TaskType.ConfigureSwitches && switchConfigurationPanel != null)
+        {
+            // Find the LAST configured switch and undo it
+            // Order: Library (3) → Lab (2) → Admin (1) → Main (0)
+            for (int i = 3; i >= 0; i--)
+            {
+                if (switchConfigurationPanel.IsSwitchConfigured(i))
+                {
+                    Debug.Log($"↶ Undoing switch {i + 1}");
+                    switchConfigurationPanel.ResetSwitchConfig(i);
+
+                    if (LevelScorer.Instance != null)
+                    {
+                        LevelScorer.Instance.AddError("↶ Undo used");
+                        Debug.Log("📊 Score: -1 point for undo");
+                    }
+
+                    isUndoInProgress = false;
+                    return;
+                }
+            }
+            // No switches configured — fall through to standard undo (undo previous task)
+        }
+
+        // SPECIAL CASE: If we're ON ConfigureIPs task, undo last PC config
         if (currentTask == TaskType.ConfigureIPs && pcConfigurationPanel != null)
         {
-            Debug.Log("🔧 ON ConfigureIPs task - handling PC configuration undo");
-            
             // Find the LAST SAVED PC and undo it, show it for redo
             // Order check: PC6 → PC5 → PC4 → PC3 → PC2 → PC1
             for (int i = 5; i >= 0; i--)
             {
                 if (pcConfigurationPanel.IsDeviceConfigured(i))
                 {
-                    Debug.Log($"↶ Undoing PC{i + 1} (PC{i + 1} is saved)");
+                    Debug.Log($"↶ Undoing PC{i + 1}");
                     pcConfigurationPanel.UndoDeviceConfiguration(i);
-                    
+
                     if (LevelScorer.Instance != null)
                     {
                         LevelScorer.Instance.AddError("↶ Undo used");
                         Debug.Log("📊 Score: -1 point for undo");
                     }
-                    
+
                     isUndoInProgress = false;
                     return;
                 }
             }
-            
-            // No devices are configured - cannot undo ConfigureIPs task
-            ShowValidationError("❌ UNDO ERROR\nNo device configuration to undo");
-            Debug.Log("⚠️ Cannot undo - no device configured yet");
-            isUndoInProgress = false;
-            return;
+            // No PCs configured — fall through to standard undo (undo ConfigureSwitches)
         }
 
         // Standard undo for other tasks (placement, cables, etc.)
@@ -699,60 +717,70 @@ public class Level5Manager : MonoBehaviour
         // Undo device destruction (switches and PCs)
         if (taskToUndo == TaskType.PlaceMainSwitch && mainSwitch != null)
         {
+            if (collisionChecker != null) collisionChecker.UnregisterDevice(mainSwitch);
             Destroy(mainSwitch);
             mainSwitch = null;
             Debug.Log("✓ Main Switch removed");
         }
         else if (taskToUndo == TaskType.PlaceAdministrationSwitch && adminSwitch != null)
         {
+            if (collisionChecker != null) collisionChecker.UnregisterDevice(adminSwitch);
             Destroy(adminSwitch);
             adminSwitch = null;
             Debug.Log("✓ Admin Switch removed");
         }
         else if (taskToUndo == TaskType.PlaceLaboratorySwitch && labSwitch != null)
         {
+            if (collisionChecker != null) collisionChecker.UnregisterDevice(labSwitch);
             Destroy(labSwitch);
             labSwitch = null;
             Debug.Log("✓ Lab Switch removed");
         }
         else if (taskToUndo == TaskType.PlaceLibrarySwitch && librarySwitch != null)
         {
+            if (collisionChecker != null) collisionChecker.UnregisterDevice(librarySwitch);
             Destroy(librarySwitch);
             librarySwitch = null;
             Debug.Log("✓ Library Switch removed");
         }
         else if (taskToUndo == TaskType.PlacePC1 && pc1Device != null)
         {
+            if (collisionChecker != null) collisionChecker.UnregisterDevice(pc1Device);
             Destroy(pc1Device);
             pc1Device = null;
             Debug.Log("✓ PC1 removed");
         }
         else if (taskToUndo == TaskType.PlacePC2 && pc2Device != null)
         {
+            if (collisionChecker != null) collisionChecker.UnregisterDevice(pc2Device);
             Destroy(pc2Device);
             pc2Device = null;
             Debug.Log("✓ PC2 removed");
         }
         else if (taskToUndo == TaskType.PlacePC3 && pc3Device != null)
         {
+            if (collisionChecker != null) collisionChecker.UnregisterDevice(pc3Device);
             Destroy(pc3Device);
             pc3Device = null;
             Debug.Log("✓ PC3 removed");
         }
         else if (taskToUndo == TaskType.PlacePC4 && pc4Device != null)
         {
+            if (collisionChecker != null) collisionChecker.UnregisterDevice(pc4Device);
             Destroy(pc4Device);
             pc4Device = null;
             Debug.Log("✓ PC4 removed");
         }
         else if (taskToUndo == TaskType.PlacePC5 && pc5Device != null)
         {
+            if (collisionChecker != null) collisionChecker.UnregisterDevice(pc5Device);
             Destroy(pc5Device);
             pc5Device = null;
             Debug.Log("✓ PC5 removed");
         }
         else if (taskToUndo == TaskType.PlacePC6 && pc6Device != null)
         {
+            if (collisionChecker != null) collisionChecker.UnregisterDevice(pc6Device);
             Destroy(pc6Device);
             pc6Device = null;
             Debug.Log("✓ PC6 removed");
@@ -803,14 +831,31 @@ public class Level5Manager : MonoBehaviour
             cableManager.RemoveConnectionsBetween(pc6Device, librarySwitch);
             Debug.Log("✓ PC6 → Library cable removed");
         }
+        else if (taskToUndo == TaskType.ConfigureSwitches)
+        {
+            if (switchConfigurationPanel != null)
+            {
+                switchConfigurationPanel.ResetForRetry();
+                Debug.Log("✓ All switch configurations reset");
+            }
+        }
+        else if (taskToUndo == TaskType.ConfigureIPs)
+        {
+            if (pcConfigurationPanel != null)
+            {
+                pcConfigurationPanel.ResetForRetry();
+                Debug.Log("✓ All PC configurations reset");
+            }
+        }
         else if (taskToUndo == TaskType.TestConnectivity)
         {
-            // Reset cable colors after ping test
+            // Reset cable colors and clear ping test UI
             PingTest pingTest = FindAnyObjectByType<PingTest>();
             if (pingTest != null)
             {
                 pingTest.ResetCableColorsToBlue();
-                Debug.Log("✓ Test connectivity reset - cables back to blue");
+                pingTest.ClearPingTestUI();
+                Debug.Log("✓ Test connectivity reset - cables back to blue, UI cleared");
             }
         }
 
