@@ -30,6 +30,14 @@ public class RotationIndicator : MonoBehaviour
 
     private void Awake()
     {
+        Debug.Log($"[RotationIndicator] Awake for '{gameObject.name}'");
+
+        // Ensure there is at least one non-trigger collider on this device so that
+        // Physics.Raycast can hit it (required by RotationSliderController).
+        // If neither this object nor any child has a non-trigger collider, add a
+        // BoxCollider sized to the renderer bounds.
+        EnsureCollider();
+
         // Cache all renderers in this object and children
         renderers = GetComponentsInChildren<Renderer>();
         originalMaterials = new Material[renderers.Length];
@@ -222,5 +230,66 @@ public class RotationIndicator : MonoBehaviour
         // Clean up guide
         if (rotationGuide != null)
             Destroy(rotationGuide);
+    }
+
+    /// <summary>
+    /// Ensures this device has a collider large enough for Physics.Raycast to
+    /// detect taps.  The collider is placed on a dedicated child as a TRIGGER so
+    /// that CollisionChecker.GetDeviceBounds (which skips triggers) and
+    /// CanPlaceDevice (which checks the "Device" tag/layer) both ignore it.
+    /// </summary>
+    private void EnsureCollider()
+    {
+        // Check existing non-trigger colliders — if one is large enough, done.
+        Collider[] existing = GetComponentsInChildren<Collider>();
+        foreach (Collider col in existing)
+        {
+            if (!col.isTrigger && col.bounds.size.magnitude > 0.05f)
+            {
+                Debug.Log($"[RotationIndicator] '{gameObject.name}' already has collider: {col.GetType().Name} (bounds {col.bounds.size})");
+                return;
+            }
+        }
+
+        // No suitable collider — compute renderer bounds (include inactive children).
+        Renderer[] rends = GetComponentsInChildren<Renderer>(true);
+
+        Vector3 worldSize;
+        Vector3 worldCenter;
+
+        if (rends.Length == 0)
+        {
+            worldSize  = new Vector3(0.1f, 0.1f, 0.1f);
+            worldCenter = transform.position;
+        }
+        else
+        {
+            Bounds bounds = rends[0].bounds;
+            for (int i = 1; i < rends.Length; i++)
+                bounds.Encapsulate(rends[i].bounds);
+            worldSize   = bounds.size.magnitude > 0.05f ? bounds.size : new Vector3(0.1f, 0.1f, 0.1f);
+            worldCenter = bounds.center;
+        }
+
+        // Create a child GameObject for the tap collider.
+        // It has NO "Device" tag and is a trigger, so CollisionChecker ignores it,
+        // but Physics.Raycast still hits it for tap-to-select.
+        GameObject tapObj = new GameObject("TapCollider");
+        tapObj.transform.SetParent(transform, false);
+        tapObj.transform.localPosition = Vector3.zero;
+        tapObj.transform.localRotation = Quaternion.identity;
+        tapObj.transform.localScale    = Vector3.one;
+
+        BoxCollider box = tapObj.AddComponent<BoxCollider>();
+        box.isTrigger = false;
+        box.center    = transform.InverseTransformPoint(worldCenter);
+
+        Vector3 scale = transform.lossyScale;
+        box.size = new Vector3(
+            Mathf.Abs(scale.x) > 0.0001f ? worldSize.x / Mathf.Abs(scale.x) : worldSize.x,
+            Mathf.Abs(scale.y) > 0.0001f ? worldSize.y / Mathf.Abs(scale.y) : worldSize.y,
+            Mathf.Abs(scale.z) > 0.0001f ? worldSize.z / Mathf.Abs(scale.z) : worldSize.z);
+
+        Debug.Log($"[RotationIndicator] Added tap collider child to '{gameObject.name}' (trigger, local size {box.size})");
     }
 }

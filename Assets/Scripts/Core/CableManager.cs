@@ -89,6 +89,36 @@ public class CableManager : MonoBehaviour
 
     public List<CableConnection> GetConnections() => connections;
 
+    /// <summary>
+    /// Enable or disable the running light and lightning flicker animations
+    /// on every cable. Called by the animation toggle button after level completion.
+    /// </summary>
+    public void SetCableAnimationsActive(bool active)
+    {
+        int count = 0;
+        foreach (var conn in connections)
+        {
+            // LightningFlicker — stored directly on the connection
+            if (conn.lightningFlicker != null)
+            {
+                conn.lightningFlicker.enabled = active;
+                count++;
+            }
+
+            // RunningLights — child of cableRoot (the LineRenderer's GameObject)
+            // The LineRenderer is ON cableRoot, so its transform IS cableRoot
+            if (conn.lineRenderer != null)
+            {
+                RunningLight[] runners = conn.lineRenderer.GetComponentsInChildren<RunningLight>(true);
+                foreach (var r in runners)
+                    r.gameObject.SetActive(active);
+
+                if (runners.Length > 0) count++;
+            }
+        }
+        Debug.Log($"[CableManager] Cable animations {(active ? "ENABLED" : "DISABLED")} on {count} cables (total: {connections.Count})");
+    }
+
     // ── Input handling ────────────────────────────────────────────────────────
 
     private void HandleMouseDrag()
@@ -453,9 +483,9 @@ public class CableManager : MonoBehaviour
             {
                 if (flicker == null)
                     flicker = lightningT.gameObject.AddComponent<LightningFlicker>();
-                flicker.enabled = true;
                 flicker.Initialize(from, to);
-                Debug.Log("[CableManager] ✓ LightningFlicker initialised");
+                flicker.enabled = false;   // disabled until user unlocks via toggle button
+                Debug.Log("[CableManager] ✓ LightningFlicker initialised (disabled until unlock)");
             }
             else
             {
@@ -517,8 +547,9 @@ public class CableManager : MonoBehaviour
 
         RunningLight runningLight = container.AddComponent<RunningLight>();
         runningLight.Initialize(sphere.transform, endAnchor.transform, startPos, endPos);
+        container.SetActive(false);   // disabled until user unlocks via toggle button
 
-        Debug.Log("[CableManager] ✓ Running sphere added to cable");
+        Debug.Log("[CableManager] ✓ Running sphere added to cable (disabled until unlock)");
     }
 
     // ── Level-specific connection validation ──────────────────────────────────

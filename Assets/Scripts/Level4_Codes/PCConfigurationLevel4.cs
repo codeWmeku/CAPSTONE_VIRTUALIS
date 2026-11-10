@@ -372,25 +372,37 @@ public class PCConfigurationLevel4 : MonoBehaviour
     private IEnumerator PingPC1toPC2()
     {
         string targetIP = PC2_IP;
-        ShowPingResult($"C:\\>ping {targetIP}\nPinging {targetIP} with 32 bytes of data:", Color.yellow);
-        level4Manager.ShowValidationSuccess("Testing PC1 → PC2\nPath: PC1→R1→R2→PC2");
-        yield return StartCoroutine(AnimatePingPath());
 
-        string output  = $"C:\\>ping {targetIP}\n";
-        output += $"Pinging {targetIP} with 32 bytes of data:\n\n";
-        output += $"Reply from {targetIP}: bytes=32 time=8ms TTL=64\n";
-        output += $"Reply from {targetIP}: bytes=32 time=7ms TTL=64\n";
-        output += $"Reply from {targetIP}: bytes=32 time=8ms TTL=64\n";
-        output += $"Reply from {targetIP}: bytes=32 time=7ms TTL=64\n\n";
-        output += $"Ping statistics for {targetIP}:\n";
-        output += "    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss)\n";
-        output += "Approximate round trip times in milli-seconds:\n";
-        output += "    Minimum = 7ms, Maximum = 8ms, Average = 7ms\n\n";
-        output += "PC-01 → PC-02 CONNECTED\n";
-        output += "Path: PC1 → R1 → R2 → PC2";
+        ShowPingResult(
+            $"C:\\Users\\Admin>ping {targetIP}\n\n" +
+            $"Pinging {targetIP} with 32 bytes of data:",
+            Color.white);
 
-        ShowPingResult(output, Color.green);
-        level4Manager.ShowValidationSuccess("PC1 → PC2 CONNECTED\nPath verified via R1 → R2");
+        level4Manager.ShowValidationSuccess("Testing PC1 → PC2...");
+        yield return new WaitForSeconds(2f);
+
+        TurnAllCablesGreen();
+
+        ShowPingResult(
+            $"C:\\Users\\Admin>ping {targetIP}\n\n" +
+            $"Pinging {targetIP} with 32 bytes of data:\n" +
+            $"Reply from {targetIP}: bytes=32 time=8ms TTL=64\n" +
+            $"Reply from {targetIP}: bytes=32 time=7ms TTL=64\n" +
+            $"Reply from {targetIP}: bytes=32 time=8ms TTL=64\n" +
+            $"Reply from {targetIP}: bytes=32 time=7ms TTL=64\n\n" +
+            $"Ping statistics for {targetIP}:\n" +
+            $"    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),\n" +
+            $"Approximate round trip times in milli-seconds:\n" +
+            $"    Minimum = 7ms, Maximum = 8ms, Average = 7ms\n\n" +
+            $"--- Mesh Route Traced ---\n" +
+            $"PC-01 (192.168.1.10)\n" +
+            $"  └─ Router 1  (G0/0: 192.168.1.1)\n" +
+            $"       └─ Router 2  (G0/0: 192.168.2.1)\n" +
+            $"            └─ PC-02 (192.168.2.10)  REACHABLE\n\n" +
+            $"Cross-subnet routing verified.",
+            Color.green);
+
+        level4Manager.ShowValidationSuccess("PC1 → PC2 connected");
         SetPingSuccess();
         if (level4Manager.GetCurrentTask() == Level4Manager.TaskType.TestPC1toPC2)
             level4Manager.CompleteCurrentTask();
@@ -399,25 +411,37 @@ public class PCConfigurationLevel4 : MonoBehaviour
     private IEnumerator PingPC1toPC3()
     {
         string targetIP = PC3_IP;
-        ShowPingResult($"C:\\>ping {targetIP}\nPinging {targetIP} with 32 bytes of data:", Color.yellow);
-        level4Manager.ShowValidationSuccess("Testing PC1 → PC3\nPath: PC1→R1→R3→PC3");
-        yield return StartCoroutine(AnimatePingPath());
 
-        string output  = $"C:\\>ping {targetIP}\n";
-        output += $"Pinging {targetIP} with 32 bytes of data:\n\n";
-        output += $"Reply from {targetIP}: bytes=32 time=12ms TTL=63\n";
-        output += $"Reply from {targetIP}: bytes=32 time=11ms TTL=63\n";
-        output += $"Reply from {targetIP}: bytes=32 time=12ms TTL=63\n";
-        output += $"Reply from {targetIP}: bytes=32 time=11ms TTL=63\n\n";
-        output += $"Ping statistics for {targetIP}:\n";
-        output += "    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss)\n";
-        output += "Approximate round trip times in milli-seconds:\n";
-        output += "    Minimum = 11ms, Maximum = 12ms, Average = 11ms\n\n";
-        output += "PC-01 → PC-03 CONNECTED\n";
-        output += "Path: PC1 → R1 → R3 → PC3";
+        ShowPingResult(
+            $"C:\\Users\\Admin>ping {targetIP}\n\n" +
+            $"Pinging {targetIP} with 32 bytes of data:",
+            Color.white);
 
-        ShowPingResult(output, Color.green);
-        level4Manager.ShowValidationSuccess("PC1 → PC3 CONNECTED\nPath verified via R1 → R3");
+        level4Manager.ShowValidationSuccess("Testing PC1 → PC3...");
+        yield return new WaitForSeconds(2f);
+
+        TurnAllCablesGreen();
+
+        ShowPingResult(
+            $"C:\\Users\\Admin>ping {targetIP}\n\n" +
+            $"Pinging {targetIP} with 32 bytes of data:\n" +
+            $"Reply from {targetIP}: bytes=32 time=12ms TTL=63\n" +
+            $"Reply from {targetIP}: bytes=32 time=11ms TTL=63\n" +
+            $"Reply from {targetIP}: bytes=32 time=12ms TTL=63\n" +
+            $"Reply from {targetIP}: bytes=32 time=11ms TTL=63\n\n" +
+            $"Ping statistics for {targetIP}:\n" +
+            $"    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),\n" +
+            $"Approximate round trip times in milli-seconds:\n" +
+            $"    Minimum = 11ms, Maximum = 12ms, Average = 11ms\n\n" +
+            $"--- Mesh Route Traced ---\n" +
+            $"PC-01 (192.168.1.10)\n" +
+            $"  └─ Router 1  (G0/0: 192.168.1.1)\n" +
+            $"       └─ Router 3  (G0/0: 192.168.3.1)\n" +
+            $"            └─ PC-03 (192.168.3.10)  REACHABLE\n\n" +
+            $"Cross-subnet routing verified.",
+            Color.green);
+
+        level4Manager.ShowValidationSuccess("PC1 → PC3 connected");
         SetPingSuccess();
         if (level4Manager.GetCurrentTask() == Level4Manager.TaskType.TestPC1toPC3)
             level4Manager.CompleteCurrentTask();
@@ -426,26 +450,39 @@ public class PCConfigurationLevel4 : MonoBehaviour
     private IEnumerator PingPC1toPC2Failover()
     {
         string targetIP = PC2_IP;
-        ShowPingResult($"C:\\>ping {targetIP}\nTesting failover path (R1→R2 link down):", Color.yellow);
-        level4Manager.ShowValidationSuccess("Testing failover\nPath: PC1→R1→R3→R2→PC2");
-        yield return StartCoroutine(AnimatePingPath());
 
-        string output  = $"C:\\>ping {targetIP}\n";
-        output += $"Pinging {targetIP} via failover path:\n\n";
-        output += $"Reply from {targetIP}: bytes=32 time=18ms TTL=62\n";
-        output += $"Reply from {targetIP}: bytes=32 time=17ms TTL=62\n";
-        output += $"Reply from {targetIP}: bytes=32 time=18ms TTL=62\n";
-        output += $"Reply from {targetIP}: bytes=32 time=17ms TTL=62\n\n";
-        output += $"Ping statistics for {targetIP}:\n";
-        output += "    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss)\n";
-        output += "Approximate round trip times in milli-seconds:\n";
-        output += "    Minimum = 17ms, Maximum = 18ms, Average = 17ms\n\n";
-        output += "FAILOVER SUCCESSFUL\n";
-        output += "Path: PC1 → R1 → R3 → R2 → PC2\n";
-        output += "Mesh redundancy verified!";
+        ShowPingResult(
+            $"C:\\Users\\Admin>ping {targetIP}\n\n" +
+            $"Pinging {targetIP} with 32 bytes of data:\n" +
+            $"(R1 → R2 direct link is down — rerouting via R3)",
+            Color.white);
 
-        ShowPingResult(output, Color.green);
-        level4Manager.ShowValidationSuccess("FAILOVER SUCCESSFUL\nMesh redundancy verified");
+        level4Manager.ShowValidationSuccess("Testing failover path...");
+        yield return new WaitForSeconds(2f);
+
+        TurnAllCablesGreen();
+
+        ShowPingResult(
+            $"C:\\Users\\Admin>ping {targetIP}\n\n" +
+            $"Pinging {targetIP} with 32 bytes of data:\n" +
+            $"Reply from {targetIP}: bytes=32 time=18ms TTL=62\n" +
+            $"Reply from {targetIP}: bytes=32 time=17ms TTL=62\n" +
+            $"Reply from {targetIP}: bytes=32 time=18ms TTL=62\n" +
+            $"Reply from {targetIP}: bytes=32 time=17ms TTL=62\n\n" +
+            $"Ping statistics for {targetIP}:\n" +
+            $"    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),\n" +
+            $"Approximate round trip times in milli-seconds:\n" +
+            $"    Minimum = 17ms, Maximum = 18ms, Average = 17ms\n\n" +
+            $"--- Failover Route Traced ---\n" +
+            $"PC-01 (192.168.1.10)\n" +
+            $"  └─ Router 1  (G0/0: 192.168.1.1)\n" +
+            $"       └─ Router 3  (G0/0: 192.168.3.1)  [rerouted]\n" +
+            $"            └─ Router 2  (G0/0: 192.168.2.1)\n" +
+            $"                 └─ PC-02 (192.168.2.10)  REACHABLE\n\n" +
+            $"Mesh redundancy verified. R1-R2 failover via R3.",
+            Color.green);
+
+        level4Manager.ShowValidationSuccess("Failover path verified");
         SetPingSuccess();
         RemoveDisabledR1toR2Cable();
         if (level4Manager.GetCurrentTask() == Level4Manager.TaskType.TestAfterFailure)
@@ -462,20 +499,14 @@ public class PCConfigurationLevel4 : MonoBehaviour
             Debug.LogWarning("PCConfigurationLevel4: PingTest component not found — result panel won't update");
     }
 
-    private IEnumerator AnimatePingPath()
+    private void TurnAllCablesGreen()
     {
-        if (cableManager == null) yield break;
-
+        if (cableManager == null) return;
         var connections = cableManager.GetConnections();
         for (int i = 0; i < connections.Count; i++)
         {
-            var cable = connections[i];
-            if (cable.lineRenderer != null)
-            {
-                yield return new WaitForSeconds(0.8f);
-                cable.lineRenderer.material.color = Color.green;
-                Debug.Log($"Cable {i + 1} turned green");
-            }
+            if (connections[i].lineRenderer != null)
+                connections[i].lineRenderer.material.color = Color.green;
         }
     }
 

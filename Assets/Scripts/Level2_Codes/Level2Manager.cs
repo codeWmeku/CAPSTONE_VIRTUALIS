@@ -34,6 +34,7 @@ public class Level2Manager : MonoBehaviour
     [SerializeField] private Button stCableButton;
     [SerializeField] private Button coCableButton;        // CO_Cable button for Level 2
     [SerializeField] private Button evaluationButton;     // Button to redirect to Evaluation scene
+    [SerializeField] private CableAnimationToggle cableAnimationToggle;
     [SerializeField] private Button backButton;           // Button to return to Task Selection scene
     [SerializeField] private Button undoButton;           // Button to undo the last completed task
     
@@ -95,6 +96,8 @@ public class Level2Manager : MonoBehaviour
     private bool isUndoInProgress = false;
     private float lastUndoTime = 0f; // Debounce undo calls
 
+    private RotationSliderController rotationController;
+
     private void Awake()
     {
         arInteractionHandler = FindAnyObjectByType<ARInteractionHandler>();
@@ -116,6 +119,8 @@ public class Level2Manager : MonoBehaviour
             collisionChecker = gameObject.AddComponent<CollisionChecker>();
             Debug.Log("✓ CollisionChecker added to Level2Manager");
         }
+
+        rotationController = GetComponent<RotationSliderController>();
     }
 
     private void Start()
@@ -293,25 +298,46 @@ public class Level2Manager : MonoBehaviour
 
         // Attach button listeners
         if (routerButton != null)
+        {
+            routerButton.onClick.RemoveListener(OnRouterButtonClicked);
             routerButton.onClick.AddListener(OnRouterButtonClicked);
+        }
         
         if (pcButton != null)
+        {
+            pcButton.onClick.RemoveListener(OnPCButtonClicked);
             pcButton.onClick.AddListener(OnPCButtonClicked);
+        }
 
         if (stCableButton != null)
+        {
+            stCableButton.onClick.RemoveListener(OnSTCableButtonClicked);
             stCableButton.onClick.AddListener(OnSTCableButtonClicked);
+        }
 
         if (coCableButton != null)
+        {
+            coCableButton.onClick.RemoveListener(OnCOCableButtonClicked);
             coCableButton.onClick.AddListener(OnCOCableButtonClicked);
+        }
 
         if (evaluationButton != null)
+        {
+            evaluationButton.onClick.RemoveListener(OnEvaluationButtonClicked);
             evaluationButton.onClick.AddListener(OnEvaluationButtonClicked);
+        }
 
         if (backButton != null)
+        {
+            backButton.onClick.RemoveListener(OnBackButtonClicked);
             backButton.onClick.AddListener(OnBackButtonClicked);
+        }
 
         if (undoButton != null)
+        {
+            undoButton.onClick.RemoveListener(OnUndoButtonClicked);
             undoButton.onClick.AddListener(OnUndoButtonClicked);
+        }
 
         // Debug: Check if fields are assigned
         Debug.Log($"taskText assigned: {taskText != null}");
@@ -812,6 +838,13 @@ public class Level2Manager : MonoBehaviour
         pc1Device = null;
         pc2Device = null;
         
+        // Reset label counters for the next level
+        PrefabLabelManager.GetOrCreate().ResetLevel();
+
+        // Deselect any device being rotated
+        if (rotationController != null)
+            rotationController.ForceDeselect();
+        
         // Clear collision tracking
         if (collisionChecker != null)
         {
@@ -855,6 +888,7 @@ public class Level2Manager : MonoBehaviour
             evaluationButton.gameObject.SetActive(false);
             Debug.Log("✓ Evaluation button hidden for replay");
         }
+        if (cableAnimationToggle != null) cableAnimationToggle.Hide();
         
         Debug.Log("✓ Level 2 UI reinitialized to Task 1");
     }
@@ -883,6 +917,9 @@ public class Level2Manager : MonoBehaviour
             }
 
             routerDevice = PlacementUtils.InstantiateOnSurface(routerPrefab, pose.position, pose.rotation);
+            PrefabLabelManager.GetOrCreate().Register(routerDevice, "Router", 1);
+            if (routerDevice.GetComponent<RotationIndicator>() == null)
+                routerDevice.AddComponent<RotationIndicator>();
             collisionChecker.RegisterDevice(routerDevice);
             
             Debug.Log("✓ Router placed successfully");
@@ -916,6 +953,9 @@ public class Level2Manager : MonoBehaviour
             }
 
             pc1Device = PlacementUtils.InstantiateOnSurface(pcPrefab, pose.position, pose.rotation);
+            PrefabLabelManager.GetOrCreate().Register(pc1Device, "PC", 1);
+            if (pc1Device.GetComponent<RotationIndicator>() == null)
+                pc1Device.AddComponent<RotationIndicator>();
             collisionChecker.RegisterDevice(pc1Device);
             
             // Ports already exist in prefab - no need to add them
@@ -953,6 +993,9 @@ public class Level2Manager : MonoBehaviour
             }
 
             pc2Device = PlacementUtils.InstantiateOnSurface(pcPrefab, pose.position, pose.rotation);
+            PrefabLabelManager.GetOrCreate().Register(pc2Device, "PC", 2);
+            if (pc2Device.GetComponent<RotationIndicator>() == null)
+                pc2Device.AddComponent<RotationIndicator>();
             collisionChecker.RegisterDevice(pc2Device);
             
             // Ports already exist in prefab - no need to add them
@@ -1284,12 +1327,12 @@ public class Level2Manager : MonoBehaviour
             if (isDone)
             {
                 // Green color for entire completed task with checkmark
-                checklist += $"<color=green>[{CHECKED}] {STRIKETHROUGH}{taskNames[i]}{END_STRIKETHROUGH}</color>\n";
+                checklist += $"<color=green>{CHECKED} {STRIKETHROUGH}{taskNames[i]}{END_STRIKETHROUGH}</color>\n";
             }
             else
             {
                 // White/default color for uncompleted tasks
-                checklist += $"[{UNCHECKED}] {taskNames[i]}\n";
+                checklist += $"{UNCHECKED} {taskNames[i]}\n";
             }
         }
 
@@ -1539,10 +1582,13 @@ public class Level2Manager : MonoBehaviour
         // Show evaluation button ONLY if all tasks are completed (after PingTest - Task 8)
         if (evaluationButton != null)
         {
-            // Task 8 (PingTest) is the last task, so show evaluation only if currentTask > 8
             bool allTasksCompleted = (int)currentTask > 8;
             evaluationButton.gameObject.SetActive(allTasksCompleted);
-            Debug.Log("Evaluation button: " + (allTasksCompleted ? "VISIBLE" : "HIDDEN") + " (currentTask: " + (int)currentTask + ")");
+            if (cableAnimationToggle != null)
+            {
+                if (allTasksCompleted) cableAnimationToggle.Show();
+                else                   cableAnimationToggle.Hide();
+            }
         }
 
         // Show only the ports needed for current task

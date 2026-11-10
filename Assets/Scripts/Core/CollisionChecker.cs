@@ -96,15 +96,30 @@ public class CollisionChecker : MonoBehaviour
             return new Bounds(device.transform.position, Vector3.one * 0.2f);
         }
 
-        Bounds bounds = colliders[0].bounds;
-        
-        for (int i = 1; i < colliders.Length; i++)
+        Bounds bounds = new Bounds(device.transform.position, Vector3.zero);
+        bool found = false;
+
+        for (int i = 0; i < colliders.Length; i++)
         {
-            if (!colliders[i].isTrigger) // Ignore trigger colliders (like ports)
+            // Ignore trigger colliders (like ports)
+            if (colliders[i].isTrigger) continue;
+
+            // Ignore tap-only colliders (added by RotationIndicator for raycast selection)
+            if (colliders[i].gameObject.name == "TapCollider") continue;
+
+            if (!found)
+            {
+                bounds = colliders[i].bounds;
+                found = true;
+            }
+            else
             {
                 bounds.Encapsulate(colliders[i].bounds);
             }
         }
+
+        if (!found)
+            return new Bounds(device.transform.position, Vector3.one * 0.2f);
 
         return bounds;
     }

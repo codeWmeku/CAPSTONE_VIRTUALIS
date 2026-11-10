@@ -73,8 +73,6 @@ public class SwitchConfigurationLevel5 : MonoBehaviour
 
     private const string SUBNET_MASK      = "255.255.255.0";
     private const float  SUCCESS_DURATION = 1.5f;
-    private const float  MARQUEE_SPEED    = 0.03f;
-    private const float  MARQUEE_PAUSE    = 1.2f;
 
     // ── State ──────────────────────────────────────────────────────────────
     private Level5Manager level5Manager;
@@ -88,8 +86,6 @@ public class SwitchConfigurationLevel5 : MonoBehaviour
     private bool   isInVlanMode        = false;
     private string currentMode         = "switch>";
     private string cliOutput           = "";
-
-    private Coroutine marqueeCoroutine = null;
 
     // ── Lifecycle ──────────────────────────────────────────────────────────
 
@@ -112,34 +108,27 @@ public class SwitchConfigurationLevel5 : MonoBehaviour
 
     private void OnEnable()
     {
-        if (cliPromptText != null && string.IsNullOrEmpty(cliOutput))
-        {
-            cliOutput = $"{SWITCH_NAMES[currentSwitchIndex]}#\n";
-            cliPromptText.text = cliOutput;
-        }
+        // Fires after Start() on first activation — TMP is fully initialized here.
+        // Also fires on every subsequent activation.
+        UpdateSwitchHeader();
+        ResetCLIState();
+        UpdateInterfaceTable();
+        Debug.Log($"SwitchConfigurationLevel5.OnEnable — {SWITCH_LABELS[currentSwitchIndex]}");
     }
 
     // ── Public open method ─────────────────────────────────────────────────
 
-    /// <summary>
-    /// Called by Level5Manager when Configure button is tapped for switch config tasks.
-    /// Sets the current switch index and activates the panel.
-    /// </summary>
     public void OpenConfiguration()
     {
         Debug.Log("SwitchConfigurationLevel5: OpenConfiguration() called");
 
-        // Find first unconfigured switch
+        // Find first unconfigured switch and set index BEFORE SetActive
+        // OnEnable fires after activation and reads currentSwitchIndex
         currentSwitchIndex = 0;
         for (int i = 0; i < 4; i++)
         {
             if (!switchConfigured[i]) { currentSwitchIndex = i; break; }
         }
-
-        // Set header + reset CLI before activating
-        UpdateSwitchHeader();
-        ResetCLIState();
-        UpdateInterfaceTable();
 
         gameObject.SetActive(true);
         Debug.Log($"Switch config panel opened for {SWITCH_LABELS[currentSwitchIndex]}");
@@ -168,8 +157,8 @@ public class SwitchConfigurationLevel5 : MonoBehaviour
         if (cliInputField  != null) cliInputField.text  = "";
         if (resultPanelText != null)
         {
-            resultPanelText.text  = "Ready · Type: config t";
-            resultPanelText.color = Color.white;
+            resultPanelText.text  = $"Ready · Type: config t";
+            resultPanelText.color = new Color(1f, 1f, 0.5f);
         }
     }
 
@@ -274,6 +263,7 @@ public class SwitchConfigurationLevel5 : MonoBehaviour
 
         isSavingInProgress = true;
 
+        UpdateResultPanel($"✓ {SWITCH_LABELS[currentSwitchIndex]} Configured\nVLAN 1: {SWITCH_IPS[currentSwitchIndex]}");
         level5Manager?.ShowValidationSuccess(
             $"{SWITCH_LABELS[currentSwitchIndex]} Configured\nVLAN 1: {SWITCH_IPS[currentSwitchIndex]}");
 
@@ -302,8 +292,9 @@ public class SwitchConfigurationLevel5 : MonoBehaviour
                 if (!switchConfigured[i])
                 {
                     currentSwitchIndex = i;
-                    ResetCLIState();
+                    // Panel already active — update directly
                     UpdateSwitchHeader();
+                    ResetCLIState();
                     UpdateInterfaceTable();
                     isSavingInProgress = false;
                     Debug.Log($"Advanced to {SWITCH_LABELS[currentSwitchIndex]}");
@@ -350,55 +341,22 @@ public class SwitchConfigurationLevel5 : MonoBehaviour
         }
     }
 
-    // ── Result panel (marquee) ─────────────────────────────────────────────
+    // ── Result panel ──────────────────────────────────────────────────────
 
     private void UpdateResultPanel(string message)
     {
         if (resultPanelText == null) return;
 
-        string single = message
-            .Replace("\r\n", " · ").Replace("\n", " · ")
-            .Replace("  ", " ").Trim();
+        resultPanelText.text = message;
 
-        resultPanelText.color = message.StartsWith("VLAN 1 Configured") || message.StartsWith("All") || message.StartsWith("Entered")
-            ? Color.green
-            : message.StartsWith("Wrong") || message.StartsWith("Invalid") || message.StartsWith("Must") || message.StartsWith("Unknown")
-                ? Color.red
-                : new Color(1f, 1f, 0.5f);
-
-        if (marqueeCoroutine != null) StopCoroutine(marqueeCoroutine);
-        marqueeCoroutine = StartCoroutine(MarqueeText(single));
-    }
-
-    private IEnumerator MarqueeText(string text)
-    {
-        resultPanelText.text = "";
-        foreach (char c in text)
-        {
-            resultPanelText.text += c;
-            yield return new WaitForSeconds(MARQUEE_SPEED);
-        }
-        yield return new WaitForSeconds(MARQUEE_PAUSE);
-
-        string padded = text + "   ";
-        while (true)
-        {
-            for (int i = 0; i < padded.Length; i++)
-            {
-                resultPanelText.text = padded.Substring(i);
-                yield return new WaitForSeconds(MARQUEE_SPEED);
-            }
-            resultPanelText.text = "";
-            yield return new WaitForSeconds(MARQUEE_PAUSE * 0.5f);
-
-            resultPanelText.text = "";
-            foreach (char c in text)
-            {
-                resultPanelText.text += c;
-                yield return new WaitForSeconds(MARQUEE_SPEED);
-            }
-            yield return new WaitForSeconds(MARQUEE_PAUSE);
-        }
+        if (message.StartsWith("VLAN 1 Configured") || message.StartsWith("All") || message.StartsWith("Entered"))
+            resultPanelText.color = Color.green;
+        else if (message.StartsWith("Wrong") || message.StartsWith("Invalid") ||
+                 message.StartsWith("Must")  || message.StartsWith("Unknown") ||
+                 message.StartsWith("not configured"))
+            resultPanelText.color = Color.red;
+        else
+            resultPanelText.color = new Color(1f, 1f, 0.5f); // light yellow
     }
 
     private void UpdateCLIDisplay()

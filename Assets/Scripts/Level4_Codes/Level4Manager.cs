@@ -42,6 +42,7 @@ public class Level4Manager : MonoBehaviour
     [SerializeField] private Button configureButton;
     [SerializeField] private Button pingButton;
     [SerializeField] private Button evaluationButton;
+    [SerializeField] private CableAnimationToggle cableAnimationToggle;
     [SerializeField] private Button undoButton;  // Undo button for task reversal
     [SerializeField] private Button backButton;  // Back button to return to level selection
     
@@ -102,6 +103,8 @@ public class Level4Manager : MonoBehaviour
     private bool arInitialized = false;
     private GameFlowController flowController;
 
+    private RotationSliderController rotationController;
+
     private void Awake()
     {
         arInteractionHandler = FindAnyObjectByType<ARInteractionHandler>();
@@ -123,6 +126,8 @@ public class Level4Manager : MonoBehaviour
             collisionChecker = gameObject.AddComponent<CollisionChecker>();
             Debug.Log("CollisionChecker added to Level4Manager");
         }
+
+        rotationController = GetComponent<RotationSliderController>();
     }
 
     private void Start()
@@ -168,23 +173,50 @@ public class Level4Manager : MonoBehaviour
         flowController = FindAnyObjectByType<GameFlowController>();
         
         if (routerButton != null)
+        {
+            routerButton.onClick.RemoveListener(OnRouterButtonClicked);
             routerButton.onClick.AddListener(OnRouterButtonClicked);
+        }
         if (pcButton != null)
+        {
+            pcButton.onClick.RemoveListener(OnPCButtonClicked);
             pcButton.onClick.AddListener(OnPCButtonClicked);
+        }
         if (stCableButton != null)
+        {
+            stCableButton.onClick.RemoveListener(OnSTCableButtonClicked);
             stCableButton.onClick.AddListener(OnSTCableButtonClicked);
+        }
         if (coCableButton != null)
+        {
+            coCableButton.onClick.RemoveListener(OnCOCableButtonClicked);
             coCableButton.onClick.AddListener(OnCOCableButtonClicked);
+        }
         if (configureButton != null)
+        {
+            configureButton.onClick.RemoveListener(OnConfigureButtonClicked);
             configureButton.onClick.AddListener(OnConfigureButtonClicked);
+        }
         if (pingButton != null)
+        {
+            pingButton.onClick.RemoveListener(OnPingButtonClicked);
             pingButton.onClick.AddListener(OnPingButtonClicked);
+        }
         if (evaluationButton != null)
+        {
+            evaluationButton.onClick.RemoveListener(OnEvaluationButtonClicked);
             evaluationButton.onClick.AddListener(OnEvaluationButtonClicked);
+        }
         if (undoButton != null)
+        {
+            undoButton.onClick.RemoveListener(OnUndoButtonClicked);
             undoButton.onClick.AddListener(OnUndoButtonClicked);
+        }
         if (backButton != null)
+        {
+            backButton.onClick.RemoveListener(OnBackButtonClicked);
             backButton.onClick.AddListener(OnBackButtonClicked);
+        }
 
         InitializeLevel();
     }
@@ -773,6 +805,13 @@ public class Level4Manager : MonoBehaviour
         pc2Device = null;
         pc3Device = null;
         
+        // Reset label counters for the next level
+        PrefabLabelManager.GetOrCreate().ResetLevel();
+
+        // Deselect any device being rotated
+        if (rotationController != null)
+            rotationController.ForceDeselect();
+        
         if (collisionChecker != null)
         {
             collisionChecker.ClearAllDevices();
@@ -787,8 +826,7 @@ public class Level4Manager : MonoBehaviour
         {
             evaluationButton.gameObject.SetActive(false);
         }
-        
-        Debug.Log("Level 4 state fully reset");
+        if (cableAnimationToggle != null) cableAnimationToggle.Hide();
     }
 
     public void ReinitializeUI()
@@ -825,6 +863,9 @@ public class Level4Manager : MonoBehaviour
             }
 
             router1Device = PlacementUtils.InstantiateOnSurface(routerPrefab, pose.position, pose.rotation);
+            PrefabLabelManager.GetOrCreate().Register(router1Device, "Router", 1);
+            if (router1Device.GetComponent<RotationIndicator>() == null)
+                router1Device.AddComponent<RotationIndicator>();
             collisionChecker.RegisterDevice(router1Device);
             EnsureRouterPorts(router1Device);
             
@@ -853,6 +894,9 @@ public class Level4Manager : MonoBehaviour
             }
 
             router2Device = PlacementUtils.InstantiateOnSurface(routerPrefab, pose.position, pose.rotation);
+            PrefabLabelManager.GetOrCreate().Register(router2Device, "Router", 2);
+            if (router2Device.GetComponent<RotationIndicator>() == null)
+                router2Device.AddComponent<RotationIndicator>();
             collisionChecker.RegisterDevice(router2Device);
             EnsureRouterPorts(router2Device);
             
@@ -881,6 +925,9 @@ public class Level4Manager : MonoBehaviour
             }
 
             router3Device = PlacementUtils.InstantiateOnSurface(routerPrefab, pose.position, pose.rotation);
+            PrefabLabelManager.GetOrCreate().Register(router3Device, "Router", 3);
+            if (router3Device.GetComponent<RotationIndicator>() == null)
+                router3Device.AddComponent<RotationIndicator>();
             collisionChecker.RegisterDevice(router3Device);
             EnsureRouterPorts(router3Device);
             
@@ -909,6 +956,9 @@ public class Level4Manager : MonoBehaviour
             }
 
             pc1Device = PlacementUtils.InstantiateOnSurface(pcPrefab, pose.position, pose.rotation);
+            PrefabLabelManager.GetOrCreate().Register(pc1Device, "PC", 1);
+            if (pc1Device.GetComponent<RotationIndicator>() == null)
+                pc1Device.AddComponent<RotationIndicator>();
             collisionChecker.RegisterDevice(pc1Device);
             EnsurePCPorts(pc1Device);
             
@@ -937,6 +987,9 @@ public class Level4Manager : MonoBehaviour
             }
 
             pc2Device = PlacementUtils.InstantiateOnSurface(pcPrefab, pose.position, pose.rotation);
+            PrefabLabelManager.GetOrCreate().Register(pc2Device, "PC", 2);
+            if (pc2Device.GetComponent<RotationIndicator>() == null)
+                pc2Device.AddComponent<RotationIndicator>();
             collisionChecker.RegisterDevice(pc2Device);
             EnsurePCPorts(pc2Device);
             
@@ -965,6 +1018,9 @@ public class Level4Manager : MonoBehaviour
             }
 
             pc3Device = PlacementUtils.InstantiateOnSurface(pcPrefab, pose.position, pose.rotation);
+            PrefabLabelManager.GetOrCreate().Register(pc3Device, "PC", 3);
+            if (pc3Device.GetComponent<RotationIndicator>() == null)
+                pc3Device.AddComponent<RotationIndicator>();
             collisionChecker.RegisterDevice(pc3Device);
             EnsurePCPorts(pc3Device);
             
@@ -1331,11 +1387,11 @@ public class Level4Manager : MonoBehaviour
             
             if (isDone)
             {
-                checklist += $"<color=green>[{CHECKED}] {STRIKETHROUGH}{taskNames[i]}{END_STRIKETHROUGH}</color>\n";
+                checklist += $"<color=green>{CHECKED} {STRIKETHROUGH}{taskNames[i]}{END_STRIKETHROUGH}</color>\n";
             }
             else
             {
-                checklist += $"[{UNCHECKED}] {taskNames[i]}\n";
+                checklist += $"{UNCHECKED} {taskNames[i]}\n";
             }
         }
 
@@ -1415,6 +1471,11 @@ public class Level4Manager : MonoBehaviour
         {
             bool allTasksCompleted = currentTask > TaskType.TestAfterFailure;
             evaluationButton.gameObject.SetActive(allTasksCompleted);
+            if (cableAnimationToggle != null)
+            {
+                if (allTasksCompleted) cableAnimationToggle.Show();
+                else                   cableAnimationToggle.Hide();
+            }
         }
 
         if (pingButton != null)

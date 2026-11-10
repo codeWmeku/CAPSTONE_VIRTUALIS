@@ -88,6 +88,7 @@ public class Level5Manager : MonoBehaviour
     [SerializeField] private Button configureButton;
     [SerializeField] private Button pingButton;
     [SerializeField] private Button evaluationButton;
+    [SerializeField] private CableAnimationToggle cableAnimationToggle;
     [SerializeField] private Button undoButton;  // Undo button for task reversal
     [SerializeField] private Button backButton;
     
@@ -151,6 +152,8 @@ public class Level5Manager : MonoBehaviour
     private bool arInitialized = false;
     private GameFlowController flowController;
 
+    private RotationSliderController rotationController;
+
     private void Awake()
     {
         arInteractionHandler = FindAnyObjectByType<ARInteractionHandler>();
@@ -172,6 +175,8 @@ public class Level5Manager : MonoBehaviour
             collisionChecker = gameObject.AddComponent<CollisionChecker>();
             Debug.Log("CollisionChecker added to Level5Manager");
         }
+
+        rotationController = GetComponent<RotationSliderController>();
     }
 
     private void Start()
@@ -217,23 +222,50 @@ public class Level5Manager : MonoBehaviour
         flowController = FindAnyObjectByType<GameFlowController>();
         
         if (switchButton != null)
+        {
+            switchButton.onClick.RemoveListener(OnSwitchButtonClicked);
             switchButton.onClick.AddListener(OnSwitchButtonClicked);
+        }
         if (pcButton != null)
+        {
+            pcButton.onClick.RemoveListener(OnPCButtonClicked);
             pcButton.onClick.AddListener(OnPCButtonClicked);
+        }
         if (stCableButton != null)
+        {
+            stCableButton.onClick.RemoveListener(OnSTCableButtonClicked);
             stCableButton.onClick.AddListener(OnSTCableButtonClicked);
+        }
         if (coCableButton != null)
+        {
+            coCableButton.onClick.RemoveListener(OnCOCableButtonClicked);
             coCableButton.onClick.AddListener(OnCOCableButtonClicked);
+        }
         if (configureButton != null)
+        {
+            configureButton.onClick.RemoveListener(OnConfigureButtonClicked);
             configureButton.onClick.AddListener(OnConfigureButtonClicked);
+        }
         if (pingButton != null)
+        {
+            pingButton.onClick.RemoveListener(OnPingButtonClicked);
             pingButton.onClick.AddListener(OnPingButtonClicked);
+        }
         if (evaluationButton != null)
+        {
+            evaluationButton.onClick.RemoveListener(OnEvaluationButtonClicked);
             evaluationButton.onClick.AddListener(OnEvaluationButtonClicked);
+        }
         if (undoButton != null)
+        {
+            undoButton.onClick.RemoveListener(OnUndoButtonClicked);
             undoButton.onClick.AddListener(OnUndoButtonClicked);
+        }
         if (backButton != null)
+        {
+            backButton.onClick.RemoveListener(OnBackButtonClicked);
             backButton.onClick.AddListener(OnBackButtonClicked);
+        }
 
         InitializeLevel();
     }
@@ -869,6 +901,13 @@ public class Level5Manager : MonoBehaviour
         pc5Device = null;
         pc6Device = null;
         
+        // Reset label counters for the next level
+        PrefabLabelManager.GetOrCreate().ResetLevel();
+
+        // Deselect any device being rotated
+        if (rotationController != null)
+            rotationController.ForceDeselect();
+        
         if (collisionChecker != null)
         {
             collisionChecker.ClearAllDevices();
@@ -893,6 +932,7 @@ public class Level5Manager : MonoBehaviour
         {
             evaluationButton.gameObject.SetActive(false);
         }
+        if (cableAnimationToggle != null) cableAnimationToggle.Hide();
         
         Debug.Log("Level 5 state fully reset");
     }
@@ -931,6 +971,9 @@ public class Level5Manager : MonoBehaviour
             }
 
             mainSwitch = PlacementUtils.InstantiateOnSurface(switchPrefab, pose.position, pose.rotation);
+            PrefabLabelManager.GetOrCreate().Register(mainSwitch, "Main Switch", 1);
+            if (mainSwitch.GetComponent<RotationIndicator>() == null)
+                mainSwitch.AddComponent<RotationIndicator>();
             collisionChecker.RegisterDevice(mainSwitch);
             EnsureSwitchPorts(mainSwitch);
             
@@ -959,6 +1002,9 @@ public class Level5Manager : MonoBehaviour
             }
 
             adminSwitch = PlacementUtils.InstantiateOnSurface(switchPrefab, pose.position, pose.rotation);
+            PrefabLabelManager.GetOrCreate().Register(adminSwitch, "Admin Switch", 1);
+            if (adminSwitch.GetComponent<RotationIndicator>() == null)
+                adminSwitch.AddComponent<RotationIndicator>();
             collisionChecker.RegisterDevice(adminSwitch);
             EnsureSwitchPorts(adminSwitch);
             
@@ -987,6 +1033,9 @@ public class Level5Manager : MonoBehaviour
             }
 
             labSwitch = PlacementUtils.InstantiateOnSurface(switchPrefab, pose.position, pose.rotation);
+            PrefabLabelManager.GetOrCreate().Register(labSwitch, "Lab Switch", 1);
+            if (labSwitch.GetComponent<RotationIndicator>() == null)
+                labSwitch.AddComponent<RotationIndicator>();
             collisionChecker.RegisterDevice(labSwitch);
             EnsureSwitchPorts(labSwitch);
             
@@ -1015,6 +1064,9 @@ public class Level5Manager : MonoBehaviour
             }
 
             librarySwitch = PlacementUtils.InstantiateOnSurface(switchPrefab, pose.position, pose.rotation);
+            PrefabLabelManager.GetOrCreate().Register(librarySwitch, "Library Switch", 1);
+            if (librarySwitch.GetComponent<RotationIndicator>() == null)
+                librarySwitch.AddComponent<RotationIndicator>();
             collisionChecker.RegisterDevice(librarySwitch);
             EnsureSwitchPorts(librarySwitch);
             
@@ -1024,14 +1076,14 @@ public class Level5Manager : MonoBehaviour
         }
     }
 
-    private void PlacePC1(Pose pose) => PlacePC(pose, DeviceMode.PlacingPC1, ref pc1Device, "PC 1");
-    private void PlacePC2(Pose pose) => PlacePC(pose, DeviceMode.PlacingPC2, ref pc2Device, "PC 2");
-    private void PlacePC3(Pose pose) => PlacePC(pose, DeviceMode.PlacingPC3, ref pc3Device, "PC 3");
-    private void PlacePC4(Pose pose) => PlacePC(pose, DeviceMode.PlacingPC4, ref pc4Device, "PC 4");
-    private void PlacePC5(Pose pose) => PlacePC(pose, DeviceMode.PlacingPC5, ref pc5Device, "PC 5");
-    private void PlacePC6(Pose pose) => PlacePC(pose, DeviceMode.PlacingPC6, ref pc6Device, "PC 6");
+    private void PlacePC1(Pose pose) => PlacePC(pose, DeviceMode.PlacingPC1, ref pc1Device, 1);
+    private void PlacePC2(Pose pose) => PlacePC(pose, DeviceMode.PlacingPC2, ref pc2Device, 2);
+    private void PlacePC3(Pose pose) => PlacePC(pose, DeviceMode.PlacingPC3, ref pc3Device, 3);
+    private void PlacePC4(Pose pose) => PlacePC(pose, DeviceMode.PlacingPC4, ref pc4Device, 4);
+    private void PlacePC5(Pose pose) => PlacePC(pose, DeviceMode.PlacingPC5, ref pc5Device, 5);
+    private void PlacePC6(Pose pose) => PlacePC(pose, DeviceMode.PlacingPC6, ref pc6Device, 6);
 
-    private void PlacePC(Pose pose, DeviceMode mode, ref GameObject pcDevice, string pcName)
+    private void PlacePC(Pose pose, DeviceMode mode, ref GameObject pcDevice, int pcSlot)
     {
         if (pcDevice != null)
         {
@@ -1050,10 +1102,13 @@ public class Level5Manager : MonoBehaviour
             }
 
             pcDevice = PlacementUtils.InstantiateOnSurface(pcPrefab, pose.position, pose.rotation);
+            PrefabLabelManager.GetOrCreate().Register(pcDevice, "PC", pcSlot);
+            if (pcDevice.GetComponent<RotationIndicator>() == null)
+                pcDevice.AddComponent<RotationIndicator>();
             collisionChecker.RegisterDevice(pcDevice);
             EnsurePCPorts(pcDevice);
             
-            Debug.Log($"{pcName} placed successfully");
+            Debug.Log($"PC {pcSlot} placed successfully");
             isPlacementModeActive = false;
             CompleteCurrentTask();
         }
@@ -1234,135 +1289,295 @@ public class Level5Manager : MonoBehaviour
 
         string instruction = currentTask switch
         {
-            TaskType.PlaceMainSwitch => "Place Main Switch\n\n" +
-                                        "Click the SWITCH button\n" +
-                                        "Tap on the ground to place Main Switch",
-            
-            TaskType.PlaceAdministrationSwitch => "Place Administration Switch\n\n" +
-                                                  "Click the SWITCH button\n" +
-                                                  "Tap on the ground to place Administration Switch",
-            
-            TaskType.PlaceLaboratorySwitch => "Place Laboratory Switch\n\n" +
-                                              "Click the SWITCH button\n" +
-                                              "Tap on the ground to place Laboratory Switch",
-            
-            TaskType.PlaceLibrarySwitch => "Place Library Switch\n\n" +
-                                           "Click the SWITCH button\n" +
-                                           "Tap on the ground to place Library Switch",
-            
-            TaskType.PlacePC1 => "Place PC 1\n\n" +
-                                 "Click the PC button\n" +
-                                 "Tap on the ground to place PC 1",
-            
-            TaskType.PlacePC2 => "Place PC 2\n\n" +
-                                 "Click the PC button\n" +
-                                 "Tap on the ground to place PC 2",
-            
-            TaskType.PlacePC3 => "Place PC 3\n\n" +
-                                 "Click the PC button\n" +
-                                 "Tap on the ground to place PC 3",
-            
-            TaskType.PlacePC4 => "Place PC 4\n\n" +
-                                 "Click the PC button\n" +
-                                 "Tap on the ground to place PC 4",
-            
-            TaskType.PlacePC5 => "Place PC 5\n\n" +
-                                 "Click the PC button\n" +
-                                 "Tap on the ground to place PC 5",
-            
-            TaskType.PlacePC6 => "Place PC 6\n\n" +
-                                 "Click the PC button\n" +
-                                 "Tap on the ground to place PC 6",
-            
-            TaskType.ConnectMainToAdmin => "Connect Main Switch to Administration Switch\n\n" +
-                                           "Select Crossover Cable\n" +
-                                           "Drag from Main Switch Fa0/1\n" +
-                                           "to Admin Switch Fa0/0",
-            
-            TaskType.ConnectMainToLab => "Connect Main Switch to Laboratory Switch\n\n" +
-                                         "Select Crossover Cable\n" +
-                                         "Drag from Main Switch Fa0/2\n" +
-                                         "to Lab Switch Fa0/0",
-            
-            TaskType.ConnectMainToLibrary => "Connect Main Switch to Library Switch\n\n" +
-                                             "Select Crossover Cable\n" +
-                                             "Drag from Main Switch Fa0/3\n" +
-                                             "to Library Switch Fa0/0",
-            
-            TaskType.ConnectPC1 => "Connect PC 1 to Administration Switch\n\n" +
-                                   "Select Straight-Through cable\n" +
-                                   "Drag from PC1 NIC Fa0/1\n" +
-                                   "to Admin Switch Fa0/1",
-            
-            TaskType.ConnectPC2 => "Connect PC 2 to Administration Switch\n\n" +
-                                   "Select Straight-Through cable\n" +
-                                   "Drag from PC2 NIC Fa0/1\n" +
-                                   "to Admin Switch Fa0/2",
-            
-            TaskType.ConnectPC3 => "Connect PC 3 to Laboratory Switch\n\n" +
-                                   "Select Straight-Through cable\n" +
-                                   "Drag from PC3 NIC Fa0/1\n" +
-                                   "to Lab Switch Fa0/1",
-            
-            TaskType.ConnectPC4 => "Connect PC 4 to Laboratory Switch\n\n" +
-                                   "Select Straight-Through cable\n" +
-                                   "Drag from PC4 NIC Fa0/1\n" +
-                                   "to Lab Switch Fa0/2",
-            
-            TaskType.ConnectPC5 => "Connect PC 5 to Library Switch\n\n" +
-                                   "Select Straight-Through cable\n" +
-                                   "Drag from PC5 NIC Fa0/1\n" +
-                                   "to Library Switch Fa0/1",
-            
-            TaskType.ConnectPC6 => "Connect PC 6 to Library Switch\n\n" +
-                                   "Select Straight-Through cable\n" +
-                                   "Drag from PC6 NIC Fa0/1\n" +
-                                   "to Library Switch Fa0/2",
-            
+            TaskType.PlaceMainSwitch =>
+                "📋 WORK ORDER #L5-01\n" +
+                "Westfield Academy — Core Switch\n\n" +
+                "The school's IT director needs a\n" +
+                "campus-wide network before the new\n" +
+                "semester starts. Three departments\n" +
+                "— Admin, Lab, and Library — must\n" +
+                "all share one managed network.\n" +
+                "Start by placing the Main Switch,\n" +
+                "the central hub of the tree.\n\n" +
+                "▶ Tap SWITCH, then tap the floor\n" +
+                "  to position the Main Switch.",
+
+            TaskType.PlaceAdministrationSwitch =>
+                "📋 WORK ORDER #L5-02\n" +
+                "Westfield Academy — Admin Switch\n\n" +
+                "Main Switch is live. Now place the\n" +
+                "Administration department switch.\n" +
+                "PC-01 and PC-02 (front desk and\n" +
+                "registrar terminals) will connect\n" +
+                "through this switch to the campus\n" +
+                "backbone.\n\n" +
+                "▶ Tap SWITCH, then tap the floor\n" +
+                "  to position the Admin Switch.",
+
+            TaskType.PlaceLaboratorySwitch =>
+                "📋 WORK ORDER #L5-03\n" +
+                "Westfield Academy — Lab Switch\n\n" +
+                "Admin Switch is in place. Set up\n" +
+                "the Computer Laboratory switch.\n" +
+                "PC-03 and PC-04 (student lab\n" +
+                "workstations) will connect here.\n" +
+                "Lab traffic stays local to this\n" +
+                "switch before reaching the core.\n\n" +
+                "▶ Tap SWITCH, then tap the floor\n" +
+                "  to position the Lab Switch.",
+
+            TaskType.PlaceLibrarySwitch =>
+                "📋 WORK ORDER #L5-04\n" +
+                "Westfield Academy — Library Switch\n\n" +
+                "Three of four switches are placed.\n" +
+                "Add the Library switch — the last\n" +
+                "branch of the tree. PC-05 and\n" +
+                "PC-06 (catalog and reading room\n" +
+                "terminals) connect through here.\n" +
+                "The tree structure is taking shape.\n\n" +
+                "▶ Tap SWITCH, then tap the floor\n" +
+                "  to position the Library Switch.",
+
+            TaskType.PlacePC1 =>
+                "📋 WORK ORDER #L5-05\n" +
+                "Westfield Academy — PC 1\n\n" +
+                "All switches are placed. Time to\n" +
+                "add the workstations. PC-01 is\n" +
+                "the front desk terminal in the\n" +
+                "Administration office. It will get\n" +
+                "IP 192.168.1.10 and connect to\n" +
+                "the Admin Switch.\n\n" +
+                "▶ Tap PC, then tap the floor\n" +
+                "  to position PC 1.",
+
+            TaskType.PlacePC2 =>
+                "📋 WORK ORDER #L5-06\n" +
+                "Westfield Academy — PC 2\n\n" +
+                "PC-01 is placed. Add PC-02 — the\n" +
+                "registrar's terminal, also in the\n" +
+                "Admin office. It will get IP\n" +
+                "192.168.1.11 and share the Admin\n" +
+                "Switch with PC-01.\n\n" +
+                "▶ Tap PC, then tap the floor\n" +
+                "  to position PC 2.",
+
+            TaskType.PlacePC3 =>
+                "📋 WORK ORDER #L5-07\n" +
+                "Westfield Academy — PC 3\n\n" +
+                "Admin terminals are set. Move to\n" +
+                "the Computer Lab. PC-03 is the\n" +
+                "first student workstation — it\n" +
+                "will get IP 192.168.1.20 and\n" +
+                "connect to the Lab Switch.\n\n" +
+                "▶ Tap PC, then tap the floor\n" +
+                "  to position PC 3.",
+
+            TaskType.PlacePC4 =>
+                "📋 WORK ORDER #L5-08\n" +
+                "Westfield Academy — PC 4\n\n" +
+                "First lab station is placed. Add\n" +
+                "the second — PC-04 gets IP\n" +
+                "192.168.1.21 and also connects\n" +
+                "to the Lab Switch. Both lab PCs\n" +
+                "share that switch to reach the\n" +
+                "campus backbone.\n\n" +
+                "▶ Tap PC, then tap the floor\n" +
+                "  to position PC 4.",
+
+            TaskType.PlacePC5 =>
+                "📋 WORK ORDER #L5-09\n" +
+                "Westfield Academy — PC 5\n\n" +
+                "Lab is set. Head to the Library.\n" +
+                "PC-05 is the catalog terminal at\n" +
+                "the front desk. It gets IP\n" +
+                "192.168.1.30 and connects to\n" +
+                "the Library Switch.\n\n" +
+                "▶ Tap PC, then tap the floor\n" +
+                "  to position PC 5.",
+
+            TaskType.PlacePC6 =>
+                "📋 WORK ORDER #L5-10\n" +
+                "Westfield Academy — PC 6\n\n" +
+                "Almost done with device placement.\n" +
+                "PC-06 is the reading room terminal\n" +
+                "at the back of the Library. It\n" +
+                "gets IP 192.168.1.31 and shares\n" +
+                "the Library Switch with PC-05.\n\n" +
+                "▶ Tap PC, then tap the floor\n" +
+                "  to position PC 6.",
+
+            TaskType.ConnectMainToAdmin =>
+                "📋 WORK ORDER #L5-11\n" +
+                "Uplink: Main Switch → Admin Switch\n\n" +
+                "All 10 devices are placed. Now\n" +
+                "wire the tree backbone. Switch-\n" +
+                "to-switch links use Crossover\n" +
+                "cable. Start with the uplink from\n" +
+                "Main Switch to Admin Switch.\n\n" +
+                "▶ Tap CO CABLE\n" +
+                "  Drag from Main Switch LanPort1\n" +
+                "  to Admin Switch LanPort1.",
+
+            TaskType.ConnectMainToLab =>
+                "📋 WORK ORDER #L5-12\n" +
+                "Uplink: Main Switch → Lab Switch\n\n" +
+                "Admin branch is connected. Wire\n" +
+                "the second backbone uplink from\n" +
+                "Main Switch to the Lab Switch.\n" +
+                "This completes the Lab branch\n" +
+                "of the tree hierarchy.\n\n" +
+                "▶ Tap CO CABLE\n" +
+                "  Drag from Main Switch LanPort2\n" +
+                "  to Lab Switch LanPort1.",
+
+            TaskType.ConnectMainToLibrary =>
+                "📋 WORK ORDER #L5-13\n" +
+                "Uplink: Main Switch → Library Switch\n\n" +
+                "Two branches are live. Connect\n" +
+                "the last backbone uplink — Main\n" +
+                "Switch to Library Switch. With\n" +
+                "this cable all three departments\n" +
+                "are connected to the core.\n\n" +
+                "▶ Tap CO CABLE\n" +
+                "  Drag from Main Switch LanPort3\n" +
+                "  to Library Switch LanPort1.",
+
+            TaskType.ConnectPC1 =>
+                "📋 WORK ORDER #L5-14\n" +
+                "Access Link: PC 1 → Admin Switch\n\n" +
+                "Backbone is complete. Now wire\n" +
+                "the access layer. PC-to-switch\n" +
+                "links use Straight-Through cable.\n" +
+                "Connect the front desk terminal\n" +
+                "to the Admin Switch first.\n\n" +
+                "▶ Tap ST CABLE\n" +
+                "  Drag from PC1 NIC\n" +
+                "  to Admin Switch LanPort2.",
+
+            TaskType.ConnectPC2 =>
+                "📋 WORK ORDER #L5-15\n" +
+                "Access Link: PC 2 → Admin Switch\n\n" +
+                "Front desk is wired. Connect the\n" +
+                "registrar terminal to the same\n" +
+                "Admin Switch. Both Admin PCs\n" +
+                "will share that switch to reach\n" +
+                "the rest of the campus network.\n\n" +
+                "▶ Tap ST CABLE\n" +
+                "  Drag from PC2 NIC\n" +
+                "  to Admin Switch LanPort3.",
+
+            TaskType.ConnectPC3 =>
+                "📋 WORK ORDER #L5-16\n" +
+                "Access Link: PC 3 → Lab Switch\n\n" +
+                "Admin section done. Move to the\n" +
+                "Computer Lab. Connect the first\n" +
+                "student workstation to the Lab\n" +
+                "Switch so students can access\n" +
+                "the campus network.\n\n" +
+                "▶ Tap ST CABLE\n" +
+                "  Drag from PC3 NIC\n" +
+                "  to Lab Switch LanPort2.",
+
+            TaskType.ConnectPC4 =>
+                "📋 WORK ORDER #L5-17\n" +
+                "Access Link: PC 4 → Lab Switch\n\n" +
+                "First lab station is wired. Add\n" +
+                "the second workstation to the\n" +
+                "Lab Switch. Both lab PCs are\n" +
+                "now part of the campus tree\n" +
+                "through their local switch.\n\n" +
+                "▶ Tap ST CABLE\n" +
+                "  Drag from PC4 NIC\n" +
+                "  to Lab Switch LanPort3.",
+
+            TaskType.ConnectPC5 =>
+                "📋 WORK ORDER #L5-18\n" +
+                "Access Link: PC 5 → Library Switch\n\n" +
+                "Lab is fully wired. Last stop —\n" +
+                "the Library. Connect the catalog\n" +
+                "terminal to the Library Switch\n" +
+                "so library staff can reach the\n" +
+                "campus network.\n\n" +
+                "▶ Tap ST CABLE\n" +
+                "  Drag from PC5 NIC\n" +
+                "  to Library Switch LanPort2.",
+
+            TaskType.ConnectPC6 =>
+                "📋 WORK ORDER #L5-19\n" +
+                "Access Link: PC 6 → Library Switch\n\n" +
+                "One cable left. Connect the\n" +
+                "reading room terminal to the\n" +
+                "Library Switch. All 9 cables\n" +
+                "will then be in — the full tree\n" +
+                "is physically complete.\n\n" +
+                "▶ Tap ST CABLE\n" +
+                "  Drag from PC6 NIC\n" +
+                "  to Library Switch LanPort3.",
+
             TaskType.ConfigureSwitches =>
-                                   "📋 WORK ORDER #L5-20\n" +
-                                   "Switch Config — VLAN 1 Management IPs\n\n" +
-                                   "Assign a management IP to each\n" +
-                                   "switch's VLAN 1 interface so the\n" +
-                                   "network can be remotely managed.\n\n" +
-                                   "▶ Tap CONFIGURE\n" +
-                                   "  CLI Steps per switch:\n" +
-                                   "  config t\n" +
-                                   "  interface vlan 1\n" +
-                                   "  ip address <IP> 255.255.255.0\n" +
-                                   "  Tap SAVE\n\n" +
-                                   "  Main SW:    192.168.1.1\n" +
-                                   "  Admin SW:   192.168.1.2\n" +
-                                   "  Lab SW:     192.168.1.3\n" +
-                                   "  Library SW: 192.168.1.4",
+                "📋 WORK ORDER #L5-20\n" +
+                "Switch Config — VLAN 1 Mgmt IPs\n\n" +
+                "Physical layer is done. Now give\n" +
+                "each switch a management address\n" +
+                "on VLAN 1 so IT staff can reach\n" +
+                "and monitor them remotely.\n\n" +
+                "▶ Tap CONFIGURE\n" +
+                "  CLI per switch:\n" +
+                "  config t\n" +
+                "  interface vlan 1\n" +
+                "  ip address <IP> 255.255.255.0\n" +
+                "  Tap SAVE\n\n" +
+                "  Main SW:    192.168.1.1\n" +
+                "  Admin SW:   192.168.1.2\n" +
+                "  Lab SW:     192.168.1.3\n" +
+                "  Library SW: 192.168.1.4",
 
             TaskType.ConfigureIPs =>
-                                   "📋 WORK ORDER #L5-21\n" +
-                                   "PC Config — Assign Station IPs\n\n" +
-                                   "Assign static IPs and gateway\n" +
-                                   "to each workstation.\n\n" +
-                                   "▶ Tap CONFIGURE\n" +
-                                   "  PC-01: 192.168.1.10  GW: 192.168.1.1\n" +
-                                   "  PC-02: 192.168.1.11  GW: 192.168.1.1\n" +
-                                   "  PC-03: 192.168.1.20  GW: 192.168.1.1\n" +
-                                   "  PC-04: 192.168.1.21  GW: 192.168.1.1\n" +
-                                   "  PC-05: 192.168.1.30  GW: 192.168.1.1\n" +
-                                   "  PC-06: 192.168.1.31  GW: 192.168.1.1\n" +
-                                   "  Tap SAVE after each.",
+                "📋 WORK ORDER #L5-21\n" +
+                "PC Config — Assign Station IPs\n\n" +
+                "Switches are managed. Now assign\n" +
+                "static IPs and a default gateway\n" +
+                "to each workstation so they can\n" +
+                "communicate across the campus.\n" +
+                "All PCs use 192.168.1.1 as\n" +
+                "gateway (Main Switch VLAN 1).\n\n" +
+                "▶ Tap CONFIGURE\n" +
+                "  PC-01: 192.168.1.10\n" +
+                "  PC-02: 192.168.1.11\n" +
+                "  PC-03: 192.168.1.20\n" +
+                "  PC-04: 192.168.1.21\n" +
+                "  PC-05: 192.168.1.30\n" +
+                "  PC-06: 192.168.1.31\n" +
+                "  GW: 192.168.1.1  Tap SAVE each.",
 
             TaskType.TestConnectivity =>
-                                   "📋 WORK ORDER #L5-22\n" +
-                                   "Sign-Off Test — Tree Connectivity\n\n" +
-                                   "Verify all devices can communicate\n" +
-                                   "through the tree topology.\n\n" +
-                                   "▶ Tap PING\n" +
-                                   "  PC-01 → PC-03 (192.168.1.20)\n" +
-                                   "  PC-01 → PC-05 (192.168.1.30)\n" +
-                                   "  PC-01 → PC-06 (192.168.1.31)\n" +
-                                   "  All traffic routes via Main Switch.",
-            
-            _ => "✓ LEVEL 5 COMPLETE\n\n" +
-                 "Successfully built and tested a\nTree Topology network!"
+                "📋 WORK ORDER #L5-22\n" +
+                "Sign-Off Test — Campus Reachability\n\n" +
+                "All configured. The IT director\n" +
+                "needs proof that any department\n" +
+                "can reach any other before sign-\n" +
+                "off. Ping from PC-01 to PC-03 to\n" +
+                "verify traffic flows through the\n" +
+                "Main Switch to any department.\n" +
+                "One ping proves the full tree.\n\n" +
+                "▶ Tap PING\n" +
+                "  Target: PC-03 (192.168.1.20)\n" +
+                "  Path: Admin → Main SW → Lab\n" +
+                "  Cables turn green = pass.",
+
+            _ =>
+                "✅ TICKET CLOSED — Level 5 Done!\n\n" +
+                "Westfield Academy now has a fully\n" +
+                "managed tree topology network.\n" +
+                "Every department is connected,\n" +
+                "each switch is remotely managed,\n" +
+                "and cross-campus reachability\n" +
+                "has been verified.\n\n" +
+                "What you just built:\n" +
+                "  Tree topology — 4 switches, 6 PCs\n" +
+                "  VLAN 1 mgmt on all switches\n" +
+                "  Single subnet: 192.168.1.0/24\n\n" +
+                "▶ Tap EVALUATION to finish."
         };
 
         taskText.text = instruction;
@@ -1440,11 +1655,11 @@ public class Level5Manager : MonoBehaviour
             
             if (isDone)
             {
-                checklist += $"<color=green>[{CHECKED}] {STRIKETHROUGH}{taskNames[i]}{END_STRIKETHROUGH}</color>\n";
+                checklist += $"<color=green>{CHECKED} {STRIKETHROUGH}{taskNames[i]}{END_STRIKETHROUGH}</color>\n";
             }
             else
             {
-                checklist += $"[{UNCHECKED}] {taskNames[i]}\n";
+                checklist += $"{UNCHECKED} {taskNames[i]}\n";
             }
         }
 
@@ -1529,11 +1744,15 @@ public class Level5Manager : MonoBehaviour
             pingButton.gameObject.SetActive(showPingButton);
         }
 
-        // Show evaluation button after all tasks complete
         if (evaluationButton != null)
         {
             bool allTasksCompleted = currentTask > TaskType.TestConnectivity;
             evaluationButton.gameObject.SetActive(allTasksCompleted);
+            if (cableAnimationToggle != null)
+            {
+                if (allTasksCompleted) cableAnimationToggle.Show();
+                else                   cableAnimationToggle.Hide();
+            }
         }
 
         // Show only the ports needed for current cable connection task

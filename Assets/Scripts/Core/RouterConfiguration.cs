@@ -113,25 +113,27 @@ public class RouterConfiguration : MonoBehaviour
 
     private void InitializePanel()
     {
-        // Initialize Fa0/0 (WAN) - Always down
-        if (fa00IPAddress_Text != null) fa00IPAddress_Text.text = "unassigned";
-        if (fa00Status_Text != null) fa00Status_Text.text = "down";
-        if (fa00Protocol_Text != null) fa00Protocol_Text.text = "down";
+        // Fa0/0 (uplink from WiFi AP) — no IP needed, physical link only
+        // Status goes UP when the AP→Router cable is connected
+        if (fa00IPAddress_Text != null) { fa00IPAddress_Text.text = "unassigned"; fa00IPAddress_Text.color = Color.white; }
+        if (fa00Status_Text    != null) { fa00Status_Text.text    = "down";       fa00Status_Text.color    = Color.red;   }
+        if (fa00Protocol_Text  != null) { fa00Protocol_Text.text  = "down";       fa00Protocol_Text.color  = Color.red;   }
 
-        // Initialize Fa0/1 (LAN) - Will be configured
-        if (fa01IPAddress_Text != null) fa01IPAddress_Text.text = "unassigned";
-        if (fa01Status_Text != null) fa01Status_Text.text = "down";
-        if (fa01Protocol_Text != null) fa01Protocol_Text.text = "down";
+        // Fa0/1 (LAN gateway) — user will configure 192.168.1.1
+        if (fa01IPAddress_Text != null) { fa01IPAddress_Text.text = "unassigned"; fa01IPAddress_Text.color = Color.white; }
+        if (fa01Status_Text    != null) { fa01Status_Text.text    = "down";       fa01Status_Text.color    = Color.red;   }
+        if (fa01Protocol_Text  != null) { fa01Protocol_Text.text  = "down";       fa01Protocol_Text.color  = Color.red;   }
 
-        Debug.Log("✓ Router Interfaces table initialized");
+        Debug.Log("Router interfaces table initialized");
     }
 
     private void OnSaveButtonClicked()
     {
-        // Prevent multiple concurrent saves
+        // If save already completed (isSavingInProgress stays true after success),
+        // ignore extra taps to prevent double task advancement
         if (isSavingInProgress)
         {
-            Debug.LogWarning("⚠️ Save already in progress, ignoring duplicate click");
+            Debug.LogWarning("Save already completed — ignoring duplicate click");
             return;
         }
 
@@ -207,13 +209,10 @@ public class RouterConfiguration : MonoBehaviour
     {
         yield return new WaitForSeconds(SUCCESS_MESSAGE_DURATION);
 
-        // Reset the save flag so user can save again after undo
-        isSavingInProgress = false;
-
+        // Do NOT reset isSavingInProgress here — keep it true so duplicate
+        // Save taps after completion do nothing. It resets only on ClearConfigurationFields (undo).
         if (level1Manager != null)
-        {
             level1Manager.AdvanceTaskPublic();
-        }
     }
 
     private void OnSubmitCommandClicked()
@@ -246,103 +245,43 @@ public class RouterConfiguration : MonoBehaviour
     /// </summary>
     private void UpdateInterfacesTable()
     {
-        // Check if WiFi→Router cable is connected (for Fa0/0 status)
-        bool wifiToRouterConnected = false;
-        if (cableManager != null)
+        // Fa0/0 — uplink from WiFi AP, no IP configured, status depends on cable
+        bool wifiToRouterConnected = cableManager != null && cableManager.IsWiFiToRouterConnected();
+
+        if (fa00IPAddress_Text != null)
         {
-            wifiToRouterConnected = cableManager.IsWiFiToRouterConnected();
+            fa00IPAddress_Text.text  = "unassigned";
+            fa00IPAddress_Text.color = Color.white;
+        }
+        if (fa00Status_Text != null)
+        {
+            fa00Status_Text.text  = wifiToRouterConnected ? "UP" : "down";
+            fa00Status_Text.color = wifiToRouterConnected ? Color.green : Color.red;
+        }
+        if (fa00Protocol_Text != null)
+        {
+            fa00Protocol_Text.text  = wifiToRouterConnected ? "UP" : "down";
+            fa00Protocol_Text.color = wifiToRouterConnected ? Color.green : Color.red;
         }
 
-        // Update Fa0/0 (WAN - status depends on cable connection)
-        if (fa00IPAddress_Text != null) fa00IPAddress_Text.text = "unassigned";
-        
-        if (fa00Status_Text != null) 
+        // Fa0/1 (LAN gateway) — configured by user
+        if (isRouterConfigured)
         {
-            if (wifiToRouterConnected)
-            {
-                fa00Status_Text.text = "UP ✓";
-                fa00Status_Text.color = Color.green;  // Green = UP (cable connected)
-                Debug.Log("🟢 Fa0/0: UP (WiFi→Router cable connected)");
-            }
-            else
-            {
-                fa00Status_Text.text = "down";
-                fa00Status_Text.color = Color.red;  // Red = down (cable not connected)
-                Debug.Log("🔴 Fa0/0: DOWN (WiFi→Router cable disconnected)");
-            }
+            if (fa01IPAddress_Text != null) { fa01IPAddress_Text.text = "192.168.1.1"; fa01IPAddress_Text.color = Color.green; }
+            if (fa01Status_Text    != null) { fa01Status_Text.text    = "UP";          fa01Status_Text.color    = Color.green; }
+            if (fa01Protocol_Text  != null) { fa01Protocol_Text.text  = "UP";          fa01Protocol_Text.color  = Color.green; }
         }
-        
-        if (fa00Protocol_Text != null) 
+        else if (isInInterfaceMode)
         {
-            if (wifiToRouterConnected)
-            {
-                fa00Protocol_Text.text = "UP ✓";
-                fa00Protocol_Text.color = Color.green;
-            }
-            else
-            {
-                fa00Protocol_Text.text = "down";
-                fa00Protocol_Text.color = Color.red;
-            }
-        }
-
-        // Update Fa0/1 (LAN - changes based on configuration state)
-        if (isInInterfaceMode && !isRouterConfigured)
-        {
-            // Currently being configured
-            if (fa01IPAddress_Text != null) 
-            {
-                fa01IPAddress_Text.text = "unassigned";
-                fa01IPAddress_Text.color = Color.yellow;  // Yellow = configuring
-            }
-            if (fa01Status_Text != null) 
-            {
-                fa01Status_Text.text = "config";
-                fa01Status_Text.color = Color.yellow;
-            }
-            if (fa01Protocol_Text != null) 
-            {
-                fa01Protocol_Text.text = "config";
-                fa01Protocol_Text.color = Color.yellow;
-            }
-        }
-        else if (isRouterConfigured)
-        {
-            // Successfully configured
-            if (fa01IPAddress_Text != null) 
-            {
-                fa01IPAddress_Text.text = "192.168.1.1";
-                fa01IPAddress_Text.color = Color.green;  // Green = configured
-            }
-            if (fa01Status_Text != null) 
-            {
-                fa01Status_Text.text = "UP ✓";
-                fa01Status_Text.color = Color.green;
-            }
-            if (fa01Protocol_Text != null) 
-            {
-                fa01Protocol_Text.text = "UP ✓";
-                fa01Protocol_Text.color = Color.green;
-            }
+            if (fa01IPAddress_Text != null) { fa01IPAddress_Text.text = "configuring..."; fa01IPAddress_Text.color = Color.yellow; }
+            if (fa01Status_Text    != null) { fa01Status_Text.text    = "config";         fa01Status_Text.color    = Color.yellow; }
+            if (fa01Protocol_Text  != null) { fa01Protocol_Text.text  = "config";         fa01Protocol_Text.color  = Color.yellow; }
         }
         else
         {
-            // Not yet touched
-            if (fa01IPAddress_Text != null) 
-            {
-                fa01IPAddress_Text.text = "unassigned";
-                fa01IPAddress_Text.color = Color.white;
-            }
-            if (fa01Status_Text != null) 
-            {
-                fa01Status_Text.text = "down";
-                fa01Status_Text.color = Color.red;  // Red = down/not configured
-            }
-            if (fa01Protocol_Text != null) 
-            {
-                fa01Protocol_Text.text = "down";
-                fa01Protocol_Text.color = Color.red;  // Red = down/not configured
-            }
+            if (fa01IPAddress_Text != null) { fa01IPAddress_Text.text = "unassigned"; fa01IPAddress_Text.color = Color.white; }
+            if (fa01Status_Text    != null) { fa01Status_Text.text    = "down";       fa01Status_Text.color    = Color.red;   }
+            if (fa01Protocol_Text  != null) { fa01Protocol_Text.text  = "down";       fa01Protocol_Text.color  = Color.red;   }
         }
     }
 
@@ -581,10 +520,9 @@ public class RouterConfiguration : MonoBehaviour
         isInInterfaceMode = false;
         currentMode = "router>";
         isSavingInProgress = false;
-        
-        // Update interfaces table to reset colors and text back to default white
+
+        // Refresh table — Fa0/0 keeps its WAN IP, Fa0/1 resets to unassigned
         UpdateInterfacesTable();
-        Debug.Log("✓ Interfaces table reset to default state");
         
         // Also hide gateway field in PC Configuration since router is no longer configured
         PCConfiguration pcConfig = FindAnyObjectByType<PCConfiguration>();
