@@ -35,7 +35,7 @@ public class PCConfigurationLevel3 : MonoBehaviour
     private const string PC4_IP = "192.168.1.5";
     private const string GATEWAY_IP = "192.168.1.1";  // Default gateway (Switch)
     private const string SUBNET_MASK = "255.255.255.0";
-    private const float SUCCESS_MESSAGE_DURATION = 2f;
+    private const float SUCCESS_MESSAGE_DURATION = 0.8f;
 
     // Host names for each PC
     private const string PC1_HOSTNAME = "CCSE-01";
@@ -79,6 +79,14 @@ public class PCConfigurationLevel3 : MonoBehaviour
     }
 
     /// <summary>
+    /// Called when panel is enabled - no validation needed (Level 2 style)
+    /// </summary>
+    private void OnEnable()
+    {
+        Debug.Log("✓ PCConfigurationLevel3.OnEnable() called - No validation (Level 2 style)");
+    }
+
+    /// <summary>
     /// Update the header to show which PC is being configured
     /// </summary>
     private void UpdatePCHeader()
@@ -88,7 +96,9 @@ public class PCConfigurationLevel3 : MonoBehaviour
             string pcName = $"PC-{currentPCIndex:D2}";
             string ipToSet = GetIPForPC(currentPCIndex);
             
-            pcHeaderText.text = pcName;
+            // Match Level 2 format: "Configuring PC-XX\n(IP: xxx.xxx.xxx.xxx)"
+            pcHeaderText.text = $"Configuring {pcName}\n(IP: {ipToSet})";
+            
             // Color code each PC
             Color[] colors = new Color[]
             {
@@ -99,7 +109,7 @@ public class PCConfigurationLevel3 : MonoBehaviour
             };
             pcHeaderText.color = colors[currentPCIndex - 1];
             
-            Debug.Log($"📌 Header updated: {pcName} (IP: {ipToSet})");
+            Debug.Log($"📌 Header updated: Configuring {pcName} (IP: {ipToSet})");
         }
     }
 
@@ -273,6 +283,14 @@ public class PCConfigurationLevel3 : MonoBehaviour
             case 4: pc4Configured = true; break;
         }
         
+        // Update switch interface table to show this port as UP
+        SwitchConfigurationLevel3 switchConfig = FindAnyObjectByType<SwitchConfigurationLevel3>();
+        if (switchConfig != null)
+        {
+            switchConfig.UpdateInterfaceTable();
+            Debug.Log($"🔌 Switch interface table updated after PC{currentPCIndex} configuration");
+        }
+        
         // Save IP configuration to SessionManager
         string ipAddress = ipAddressField != null ? ipAddressField.text.Trim() : "";
         if (SessionManager.Instance != null && !string.IsNullOrEmpty(ipAddress))
@@ -331,11 +349,13 @@ public class PCConfigurationLevel3 : MonoBehaviour
     /// </summary>
     public void OpenConfigurationForPC(int pcIndex)
     {
+        Debug.Log($"🔧 OpenConfigurationForPC({pcIndex}) called");
         currentPCIndex = pcIndex;
         UpdatePCHeader();
         UpdateInputFields();
+        Debug.Log($"📌 About to call SetActive(true) - this will trigger OnEnable()");
         gameObject.SetActive(true);
-        Debug.Log($"🔧 Configuration panel opened for PC{pcIndex}");
+        Debug.Log($"✓ SetActive(true) completed, panel state: active={gameObject.activeSelf}");
     }
 
     /// <summary>
@@ -365,6 +385,7 @@ public class PCConfigurationLevel3 : MonoBehaviour
     {
         return pc1Configured && pc2Configured && pc3Configured && pc4Configured;
     }
+
     public void ResetConfiguration()
     {
         pc1Configured = false;
@@ -379,7 +400,8 @@ public class PCConfigurationLevel3 : MonoBehaviour
         isSavingInProgress = false;
         UpdatePCHeader();
         UpdateInputFields();
-        gameObject.SetActive(false);
+        // Don't auto-close panel on reset - let Level3Manager control visibility
+        // gameObject.SetActive(false);
         Debug.Log("🔄 PC Configuration reset");
     }
 

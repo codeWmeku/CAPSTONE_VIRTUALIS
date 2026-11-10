@@ -27,6 +27,7 @@ public class Level2Manager : MonoBehaviour
     [SerializeField] private TextMeshProUGUI taskText;
     [SerializeField] private TextMeshProUGUI progressText;
     [SerializeField] private TextMeshProUGUI checklistText;
+    [SerializeField] private ScrollRect checklistScrollRect;
     
     [SerializeField] private Button routerButton;
     [SerializeField] private Button pcButton;  // Single PC button for both PC1 and PC2
@@ -55,7 +56,6 @@ public class Level2Manager : MonoBehaviour
     
     // Configuration state tracking
     private bool isRouterConfigured = false;
-    private bool isPCConfigured = false;
     
     // Device placement
     private enum DeviceMode
@@ -839,7 +839,6 @@ public class Level2Manager : MonoBehaviour
         
         // Reset configuration states
         isRouterConfigured = false;
-        isPCConfigured = false;
         
         Debug.Log("✓ Level 2 state reset complete");
     }
@@ -883,7 +882,7 @@ public class Level2Manager : MonoBehaviour
                 return;
             }
 
-            routerDevice = Instantiate(routerPrefab, pose.position, pose.rotation);
+            routerDevice = PlacementUtils.InstantiateOnSurface(routerPrefab, pose.position, pose.rotation);
             collisionChecker.RegisterDevice(routerDevice);
             
             Debug.Log("✓ Router placed successfully");
@@ -916,7 +915,7 @@ public class Level2Manager : MonoBehaviour
                 return;
             }
 
-            pc1Device = Instantiate(pcPrefab, pose.position, pose.rotation);
+            pc1Device = PlacementUtils.InstantiateOnSurface(pcPrefab, pose.position, pose.rotation);
             collisionChecker.RegisterDevice(pc1Device);
             
             // Ports already exist in prefab - no need to add them
@@ -953,7 +952,7 @@ public class Level2Manager : MonoBehaviour
                 return;
             }
 
-            pc2Device = Instantiate(pcPrefab, pose.position, pose.rotation);
+            pc2Device = PlacementUtils.InstantiateOnSurface(pcPrefab, pose.position, pose.rotation);
             collisionChecker.RegisterDevice(pc2Device);
             
             // Ports already exist in prefab - no need to add them
@@ -1100,111 +1099,108 @@ public class Level2Manager : MonoBehaviour
     {
         string taskInstruction = currentTask switch
         {
-            TaskType.PlaceRouter => "TASK 1: Place Network Router\n\n" +
-                                    "ACTION: Click Router button → Tap ground to place\n\n" +
-                                    "WHY THIS MATTERS:\n" +
-                                    "• Router is the CENTER of your network\n" +
-                                    "• All PCs connect TO the router\n" +
-                                    "• Routes data between connected devices\n\n" +
-                                    "WHAT HAPPENS NEXT:\n" +
-                                    "Place 2 PCs, connect them with cables, then configure IPs",
-            
-            TaskType.PlacePC1 => "TASK 2: Place First Computer (PC1)\n\n" +
-                                 "ACTION: Click PC button → Tap ground to place\n\n" +
-                                 "WHY THIS MATTERS:\n" +
-                                 "• First PC will get IP 192.168.1.2\n" +
-                                 "• Network Interface Card (NIC) connects to router\n" +
-                                 "• Will communicate through router to PC2\n\n" +
-                                 "WHAT HAPPENS NEXT:\n" +
-                                 "Place PC2, then connect both with cables",
-            
-            TaskType.PlacePC2 => "TASK 3: Place Second Computer (PC2)\n\n" +
-                                 "ACTION: Click PC button → Tap ground to place\n\n" +
-                                 "WHY THIS MATTERS:\n" +
-                                 "• Second PC will get IP 192.168.1.3\n" +
-                                 "• Needs to be separate from PC1\n" +
-                                 "• Will ping PC1 to test network\n\n" +
-                                 "WHAT HAPPENS NEXT:\n" +
-                                 "Connect both PCs to router with Straight-Through cables",
-            
-            TaskType.ConnectPC1 => "TASK 4: Connect PC1 to Router\n\n" +
-                                   "ACTION: Select Straight-Through Cable\n" +
-                                   "Drag from PC1 NIC → Router Fa0/1\n\n" +
-                                   "WHY THIS MATTERS:\n" +
-                                   "• Physical cable = data can flow\n" +
-                                   "• Straight-Through cable = pins line up correctly (1-1, 2-2, etc)\n" +
-                                   "• Fa0/1 = Router's first PC port\n\n" +
-                                 "WHAT HAPPENS NEXT:\n" +
-                                   "Connect PC2 to router as well",
-            
-            TaskType.ConnectPC2 => "TASK 5: Connect PC2 to Router\n\n" +
-                                   "ACTION: Select Straight-Through Cable\n" +
-                                   "Drag from PC2 NIC → Router Fa0/2\n\n" +
-                                   "WHY THIS MATTERS:\n" +
-                                   "• Each PC gets its own port\n" +
-                                   "• Fa0/2 = Router's second PC port\n" +
-                                   "• Both PCs now have physical connection\n\n" +
-                                 "WHAT HAPPENS NEXT:\n" +
-                                   "Configure router gateway address",
-            
-            TaskType.ConfigureRouter => "TASK 6: Configure Router Gateway (Fa0/0)\n\n" +
-                                        "ACTION: Use CLI to configure router\n\n" +
-                                        "WHY THIS MATTERS:\n" +
-                                        "• Gateway = where all PCs send external traffic\n" +
-                                        "• ALL PCs will use 192.168.1.1 as gateway\n" +
-                                        "• Must be done BEFORE configuring PCs\n\n" +
-                                        "STEPS (in order):\n" +
-                                        "1. Type: config t\n" +
-                                        "   (enters configuration mode)\n" +
-                                        "2. Type: interface fa0/0\n" +
-                                        "   (fa0/0 = gateway interface)\n" +
-                                        "3. Type: ip address 192.168.1.1 255.255.255.0\n" +
-                                        "   (sets gateway IP and subnet)\n" +
-                                        "4. Click SAVE button\n\n" +
-                                        "WHAT HAPPENS NEXT:\n" +
-                                        "Configure each PC with its own IP",
-            
-            TaskType.ConfigureIPs => "TASK 7: Configure PC Network Addresses\n\n" +
-                                     "ACTION: Enter IP and Subnet for each PC\n\n" +
-                                     "WHY THIS MATTERS:\n" +
-                                     "• Each PC needs UNIQUE IP on same network\n" +
-                                     "• Gateway tells PC where to send traffic\n" +
-                                     "• Subnet defines which IPs are local\n\n" +
-                                     "FOR EACH PC:\n" +
-                                     "• Host-Name: Auto-filled (CCSEPC-01 or CCSEPC-02)\n" +
-                                     "• IP Address: PC1=192.168.1.2, PC2=192.168.1.3\n" +
-                                     "• Subnet Mask: 255.255.255.0 (same for both)\n" +
-                                     "• Gateway: 192.168.1.1 (from router config)\n\n" +
-                                     "WHAT HAPPENS NEXT:\n" +
-                                     "Test connectivity with ping",
-            
-            TaskType.PingTest => "TASK 8: Ping Test (Verify Network Works)\n\n" +
-                                 "ACTION: Ping between PCs to verify connectivity\n\n" +
-                                 "WHY THIS MATTERS:\n" +
-                                 "• Ping = ICMP echo test\n" +
-                                 "• Confirms PC1 can reach PC2 through router\n" +
-                                 "• Confirms PC2 can reach PC1 through router\n" +
-                                 "• Proves network is configured CORRECTLY\n\n" +
-                                 "TEST SEQUENCE:\n" +
-                                 "1. Ping from PC1 to PC2 (192.168.1.3)\n" +
-                                 "2. Ping from PC2 to PC1 (192.168.1.2)\n\n" +
-                                 "SUCCESS = All packets round-trip successfully!\n" +
-                                 "Then evaluation button will appear",
-            
+            TaskType.PlaceRouter =>
+                "📋 WORK ORDER #L2-01\n" +
+                "TechBridge HQ — IT Room, 2nd Floor\n\n" +
+                "Two new hires start Monday and\n" +
+                "both need wired internet at their\n" +
+                "desks. Start by racking the router\n" +
+                "that will serve their subnet.\n\n" +
+                "▶ Tap ROUTER, then tap the floor\n" +
+                "  to position the router.",
+
+            TaskType.PlacePC1 =>
+                "📋 WORK ORDER #L2-02\n" +
+                "TechBridge HQ — Desk A\n\n" +
+                "Router is in. Set up the first\n" +
+                "workstation — this goes to\n" +
+                "the new developer on Desk A.\n" +
+                "She'll be on 192.168.1.2.\n\n" +
+                "▶ Tap PC, then tap the floor\n" +
+                "  to position PC 1.",
+
+            TaskType.PlacePC2 =>
+                "📋 WORK ORDER #L2-03\n" +
+                "TechBridge HQ — Desk B\n\n" +
+                "Now the second workstation\n" +
+                "for the new designer on Desk B.\n" +
+                "He'll be on 192.168.1.3.\n" +
+                "Keep some space between desks.\n\n" +
+                "▶ Tap PC, then tap the floor\n" +
+                "  to position PC 2.",
+
+            TaskType.ConnectPC1 =>
+                "📋 WORK ORDER #L2-04\n" +
+                "Cabling: PC 1 → Router\n\n" +
+                "Run a patch cable from Desk A\n" +
+                "to the router. PC-to-router is\n" +
+                "always Straight-Through — the\n" +
+                "pin-out is 1:1 on both ends.\n\n" +
+                "▶ Tap ST CABLE\n" +
+                "  Drag from PC1 NIC\n" +
+                "  to Router port.",
+
+            TaskType.ConnectPC2 =>
+                "📋 WORK ORDER #L2-05\n" +
+                "Cabling: PC 2 → Router\n\n" +
+                "Same run for Desk B. Each PC\n" +
+                "gets its own dedicated port on\n" +
+                "the router — no sharing.\n\n" +
+                "▶ Tap ST CABLE\n" +
+                "  Drag from PC2 NIC\n" +
+                "  to Router port.",
+
+            TaskType.ConfigureRouter =>
+                "📋 WORK ORDER #L2-06\n" +
+                "Router Config — Gateway Address\n\n" +
+                "Both cables are in. Now log in\n" +
+                "and assign the router's gateway\n" +
+                "IP. This is the address both PCs\n" +
+                "will point to as their exit door.\n\n" +
+                "▶ Tap CONFIGURE\n" +
+                "  Interface: Fa0/0\n" +
+                "  IP: 192.168.1.1 / 255.255.255.0\n" +
+                "  Tap SAVE.",
+
+            TaskType.ConfigureIPs =>
+                "📋 WORK ORDER #L2-07\n" +
+                "PC Config — Assign Static IPs\n\n" +
+                "Gateway is live. Now give each\n" +
+                "workstation its static address\n" +
+                "so they can talk to each other\n" +
+                "through the router.\n\n" +
+                "▶ Tap CONFIGURE\n" +
+                "  PC 1 → IP: 192.168.1.2\n" +
+                "  PC 2 → IP: 192.168.1.3\n" +
+                "  Gateway: 192.168.1.1\n" +
+                "  Tap SAVE after each.",
+
+            TaskType.PingTest =>
+                "📋 WORK ORDER #L2-08\n" +
+                "Sign-Off Test — PC1 ↔ PC2\n\n" +
+                "Both PCs are configured. Before\n" +
+                "the new hires arrive Monday, the\n" +
+                "IT manager wants a ping test\n" +
+                "logged — Desk A must reach Desk B.\n\n" +
+                "▶ Tap PING\n" +
+                "  PC1 → PC2: 192.168.1.3\n" +
+                "  PC2 → PC1: 192.168.1.2\n" +
+                "  Wait for green cables.",
+
             _ => "Unknown Task"
         };
 
-        // Show completion message when all tasks are done
         if (currentTask > TaskType.PingTest)
         {
-            taskInstruction = "✓✓✓ LEVEL 2 COMPLETE ✓✓✓\n\n" +
-                             "You successfully configured a 2-PC LAN!\n\n" +
-                             "WHAT YOU LEARNED:\n" +
-                             "• Router = network hub for all devices\n" +
-                             "• Each device needs UNIQUE IP address\n" +
-                             "• Gateway = exit point for external traffic\n" +
-                             "• Ping = verify end-to-end connectivity\n\n" +
-                             "Click EVALUATION to review your performance!";
+            taskInstruction =
+                "✅ TICKET CLOSED — Level 2 Done!\n\n" +
+                "Both desks at TechBridge HQ\n" +
+                "are live and talking to each other.\n\n" +
+                "What you just built:\n" +
+                "  PC1 ─── Router ─── PC2\n" +
+                "  Subnet: 192.168.1.0/24\n" +
+                "  Gateway: 192.168.1.1\n\n" +
+                "▶ Tap EVALUATION to finish.";
             Debug.Log("🎉 All tasks completed - showing completion message");
         }
 
@@ -1298,6 +1294,48 @@ public class Level2Manager : MonoBehaviour
         }
 
         checklistText.text = checklist.TrimEnd(); // Remove trailing newline
+        AutoScrollChecklist();
+    }
+
+    private void AutoScrollChecklist()
+    {
+        if (checklistScrollRect == null)
+            return;
+
+        // Disable elastic scrolling to prevent bounce-back
+        checklistScrollRect.elasticity = 0f;
+
+        StartCoroutine(SmoothScrollToCurrentTask());
+    }
+
+    private System.Collections.IEnumerator SmoothScrollToCurrentTask()
+    {
+        yield return new WaitForEndOfFrame(); // Wait one frame for layout to update
+
+        // Calculate scroll position based on current task with centered viewport
+        int currentTaskLine = (int)currentTask - 1;
+        float progress = (float)currentTaskLine / 7f; // 8 tasks = 7f
+        float halfViewport = (302f / 800f) * 0.5f;
+        float targetScrollPosition = Mathf.Max(0f, progress - halfViewport);
+        targetScrollPosition = Mathf.Clamp01(targetScrollPosition);
+
+        // Smooth scroll over 0.3 seconds
+        float scrollTime = 0.3f;
+        float elapsedTime = 0f;
+        float startPosition = checklistScrollRect.verticalNormalizedPosition;
+        float endPosition = 1f - targetScrollPosition; // Invert for vertical scrolling
+
+        while (elapsedTime < scrollTime)
+        {
+            elapsedTime += Time.deltaTime;
+            float t = elapsedTime / scrollTime;
+            t = Mathf.SmoothStep(0f, 1f, t); // Ease out animation
+            checklistScrollRect.verticalNormalizedPosition = Mathf.Lerp(startPosition, endPosition, t);
+            yield return null;
+        }
+
+        // Ensure final position is set precisely
+        checklistScrollRect.verticalNormalizedPosition = endPosition;
     }
 
     /// <summary>
@@ -1464,7 +1502,7 @@ public class Level2Manager : MonoBehaviour
 
         taskText.text = errorMessage;
         taskText.color = Color.red;
-        errorDisplayEndTime = Time.time + 3f; // Show for 3 seconds
+        errorDisplayEndTime = Time.time + 1.5f; // Show for 1.5 seconds
 
         // Track error in LevelScorer
         if (LevelScorer.Instance != null)
@@ -1485,7 +1523,7 @@ public class Level2Manager : MonoBehaviour
 
         taskText.text = successMessage;
         taskText.color = Color.green;
-        errorDisplayEndTime = Time.time + 3f; // Show for 3 seconds
+        errorDisplayEndTime = Time.time + 1f; // Show for 1 second
 
         Debug.Log($"✓ Success: {successMessage}");
     }

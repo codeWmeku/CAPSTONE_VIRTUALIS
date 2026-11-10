@@ -40,7 +40,7 @@ public class RouterConfiguration : MonoBehaviour
     // Networking constants for Fa0/1 (LAN interface)
     private const string VALID_FA01_IP = "192.168.1.1";
     private const string VALID_SUBNET_MASK = "255.255.255.0";
-    private const float SUCCESS_MESSAGE_DURATION = 2f;
+    private const float SUCCESS_MESSAGE_DURATION = 0.8f;
     
     private bool isSavingInProgress = false;  // Prevent multiple concurrent saves
     private bool isRouterConfigured = false;  // Track if router is configured

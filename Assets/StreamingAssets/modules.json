@@ -6,7 +6,8 @@
       "description": "Learn the fundamental concepts of computer networking, including how data travels across networks and the basic components involved.",
       "category": "Fundamentals",
       "duration": "15 min",
-      "type": "Lesson"
+      "type": "Lesson",
+      "source": "professor"
     },
     {
       "id": 2,
@@ -14,7 +15,8 @@
       "description": "Explore the core concepts, structures, and technologies that connect the modern world — from early computing to cloud and SDN.",
       "category": "Fundamentals",
       "duration": "20 min",
-      "type": "Lesson"
+      "type": "Lesson",
+      "source": "professor"
     },
     {
       "id": 3,
@@ -22,7 +24,8 @@
       "description": "Explore all seven layers of the OSI model and understand how each layer contributes to network communication.",
       "category": "Fundamentals",
       "duration": "20 min",
-      "type": "Lesson"
+      "type": "Lesson",
+      "source": "professor"
     },
     {
       "id": 4,
@@ -30,7 +33,8 @@
       "description": "Understand how star topology works, its main components, advantages, disadvantages, and real-world applications in modern networks.",
       "category": "Topology",
       "duration": "25 min",
-      "type": "Lesson"
+      "type": "Lesson",
+      "source": "professor"
     },
     {
       "id": 5,
@@ -38,7 +42,8 @@
       "description": "Learn how mesh topology uses multiple direct connections to provide high reliability, fault tolerance, and redundancy in networks.",
       "category": "Topology",
       "duration": "25 min",
-      "type": "Lesson"
+      "type": "Lesson",
+      "source": "professor"
     },
     {
       "id": 6,
@@ -46,7 +51,8 @@
       "description": "Explore how ring topology connects devices in a closed loop, how data travels around the ring, and the role of token passing in controlling transmission.",
       "category": "Topology",
       "duration": "25 min",
-      "type": "Lesson"
+      "type": "Lesson",
+      "source": "professor"
     },
     {
       "id": 7,
@@ -54,9 +60,107 @@
       "description": "Understand how tree topology organizes devices in a hierarchy of star networks, its components, advantages, disadvantages, and real-world applications.",
       "category": "Topology",
       "duration": "25 min",
-      "type": "Lesson"
+      "type": "Lesson",
+      "source": "professor"
+    },
+    {
+      "id": 8,
+      "title": "IP Address Computation and Subnet Masking",
+      "description": "A 4-week module covering IPv4 addressing, binary conversion, subnet masks, CIDR, subnetting, and applied network configuration in Cisco Packet Tracer.",
+      "category": "IP Addressing",
+      "duration": "4 Weeks",
+      "type": "Lab",
+      "source": "professor"
+    },
+    {
+      "id": 9,
+      "title": "Router Interfaces: Fa0/0 and Ga0/0",
+      "description": "Learn the difference between FastEthernet and GigabitEthernet interfaces, their speeds, naming convention, and which router models use each.",
+      "category": "Router Config",
+      "duration": "10 min",
+      "type": "Lesson",
+      "source": "ours"
+    },
+    {
+      "id": 10,
+      "title": "Basic Router Configuration",
+      "description": "Step-by-step Cisco IOS CLI walkthrough — entering config mode, setting a hostname, assigning IPs to Fa0/0 and Gi0/0, and saving the configuration.",
+      "category": "Router Config",
+      "duration": "15 min",
+      "type": "Lesson",
+      "source": "ours"
+    },
+    {
+      "id": 11,
+      "title": "Router Command Reference",
+      "description": "A complete reference of navigation, interface, show/verify, and save/reset commands used when configuring a Cisco router.",
+      "category": "Router Config",
+      "duration": "10 min",
+      "type": "Lesson",
+      "source": "ours"
+    },
+    {
+      "id": 12,
+      "title": "PC Configuration Commands",
+      "description": "Configure a PC using the Packet Tracer Desktop GUI or Command Prompt. Covers ipconfig, ping, arp, tracert, and how to read ping output.",
+      "category": "PC Config",
+      "duration": "10 min",
+      "type": "Lesson",
+      "source": "ours"
+    },
+    {
+      "id": 13,
+      "title": "Practical: Connect a PC to a Router",
+      "description": "Full end-to-end activity — set up an IP address plan, configure both the router and the PC, then verify the connection with ping and show commands.",
+      "category": "PC Config",
+      "duration": "15 min",
+      "type": "Lab",
+      "source": "ours"
+    },
+    {
+      "id": 14,
+      "title": "Troubleshooting Router and PC Connections",
+      "description": "Diagnose common router and PC problems using interface status codes, a troubleshooting table, and a step-by-step diagnostic checklist.",
+      "category": "Router Config",
+      "duration": "10 min",
+      "type": "Lesson",
+      "source": "ours"
+    },
+    {
+      "id": 15,
+      "title": "Basic Switch Configuration",
+      "description": "Step-by-step Cisco IOS CLI walkthrough for switches — entering config mode, setting a hostname, assigning a management IP, and saving the configuration.",
+      "category": "Switch Config",
+      "duration": "15 min",
+      "type": "Lesson",
+      "source": "ours"
+    },
+    {
+      "id": 16,
+      "title": "Switch Command Reference",
+      "description": "A complete reference of navigation, VLAN, port, show/verify, and save/reset commands used when configuring a Cisco switch.",
+      "category": "Switch Config",
+      "duration": "10 min",
+      "type": "Lesson",
+      "source": "ours"
+    },
+    {
+      "id": 17,
+      "title": "Practical: Connect PCs Through a Switch",
+      "description": "Full end-to-end activity — place a switch, connect PCs, assign IP addresses, and verify connectivity between devices using ping and show commands.",
+      "category": "Switch Config",
+      "duration": "15 min",
+      "type": "Lab",
+      "source": "ours"
+    },
+    {
+      "id": 18,
+      "title": "Troubleshooting Switch Connections",
+      "description": "Diagnose common switch problems using port status codes, a troubleshooting table, and a step-by-step diagnostic checklist.",
+      "category": "Switch Config",
+      "duration": "10 min",
+      "type": "Lesson",
+      "source": "ours"
     }
   ]
 }
-
-

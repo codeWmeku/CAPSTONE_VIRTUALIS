@@ -157,11 +157,11 @@
             {
               "type": "keypoints",
               "items": [
-                "Task 1 — Place the Internet/Cloud on the detected surface.",
-                "Task 2 — Place the Router near the Internet.",
-                "Task 3 — Place the PC near the Router.",
-                "Task 4 — Connect the Internet to the Router using a Straight-Through Ethernet Cable.",
-                "Task 5 — Connect the Router to the PC using a Straight-Through Ethernet Cable."
+                "Task 1 â€” Place the Internet/Cloud on the detected surface.",
+                "Task 2 â€” Place the Router near the Internet.",
+                "Task 3 â€” Place the PC near the Router.",
+                "Task 4 â€” Connect the Internet to the Router using a Straight-Through Ethernet Cable.",
+                "Task 5 â€” Connect the Router to the PC using a Straight-Through Ethernet Cable."
               ]
             },
             {
@@ -277,7 +277,7 @@
             },
             {
               "type": "paragraph",
-              "text": "Every digital interaction — from a simple email to a global video call — depends on the invisible architecture of networks."
+              "text": "Every digital interaction â€” from a simple email to a global video call â€” depends on the invisible architecture of networks."
             },
             {
               "type": "heading",
@@ -285,7 +285,7 @@
             },
             {
               "type": "paragraph",
-              "text": "Early computing relied on time-sharing — multiple users accessing one central machine with no connectivity between systems."
+              "text": "Early computing relied on time-sharing â€” multiple users accessing one central machine with no connectivity between systems."
             },
             {
               "type": "heading",
@@ -298,7 +298,7 @@
             {
               "type": "callout",
               "variant": "info",
-              "text": "Networking is fundamentally about communication and resource sharing — the backbone of every modern business and institution."
+              "text": "Networking is fundamentally about communication and resource sharing â€” the backbone of every modern business and institution."
             }
           ]
         },
@@ -312,7 +312,7 @@
             },
             {
               "type": "paragraph",
-              "text": "A network is a collection of devices connected by transmission media — fiber, copper, or wireless signals — enabling data to flow between endpoints."
+              "text": "A network is a collection of devices connected by transmission media â€” fiber, copper, or wireless signals â€” enabling data to flow between endpoints."
             },
             {
               "type": "heading",
@@ -321,14 +321,14 @@
             {
               "type": "keypoints",
               "items": [
-                "NIC (Network Interface Card) — the physical bridge between a device and the network.",
-                "Hubs and Switches — manage local data flow, directing traffic to the correct destination port.",
-                "Routers — determine the best path for data across interconnected networks."
+                "NIC (Network Interface Card) â€” the physical bridge between a device and the network.",
+                "Hubs and Switches â€” manage local data flow, directing traffic to the correct destination port.",
+                "Routers â€” determine the best path for data across interconnected networks."
               ]
             },
             {
               "type": "tip",
-              "text": "Switches are smarter than hubs — they send data only to the intended destination port rather than broadcasting to all ports."
+              "text": "Switches are smarter than hubs â€” they send data only to the intended destination port rather than broadcasting to all ports."
             }
           ]
         },
@@ -347,8 +347,8 @@
             {
               "type": "keypoints",
               "items": [
-                "Peer-to-Peer — best for small teams; simple, low-cost, decentralized. Each device can act as both client and server.",
-                "Client-Server — essential for enterprises; centralized security, authentication, and management at scale."
+                "Peer-to-Peer â€” best for small teams; simple, low-cost, decentralized. Each device can act as both client and server.",
+                "Client-Server â€” essential for enterprises; centralized security, authentication, and management at scale."
               ]
             },
             {
@@ -373,15 +373,15 @@
             {
               "type": "keypoints",
               "items": [
-                "LAN (Local Area Network) — confined to a single office, building, or campus. High speed, low latency.",
-                "MAN (Metropolitan Area Network) — interconnects resources across a city or region, bridging multiple LANs.",
-                "WAN (Wide Area Network) — the global backbone connecting geographically distinct LANs and MANs across continents."
+                "LAN (Local Area Network) â€” confined to a single office, building, or campus. High speed, low latency.",
+                "MAN (Metropolitan Area Network) â€” interconnects resources across a city or region, bridging multiple LANs.",
+                "WAN (Wide Area Network) â€” the global backbone connecting geographically distinct LANs and MANs across continents."
               ]
             },
             {
               "type": "callout",
               "variant": "info",
-              "text": "The Internet is the largest WAN in existence — a global network of interconnected networks."
+              "text": "The Internet is the largest WAN in existence â€” a global network of interconnected networks."
             },
             {
               "type": "diagram",
@@ -404,9 +404,9 @@
             {
               "type": "keypoints",
               "items": [
-                "TCP/IP — the foundational protocol suite powering the modern Internet.",
-                "IP Address — a unique identifier assigned to every device on a network.",
-                "DNS — translates human-readable domain names into IP addresses for routing."
+                "TCP/IP â€” the foundational protocol suite powering the modern Internet.",
+                "IP Address â€” a unique identifier assigned to every device on a network.",
+                "DNS â€” translates human-readable domain names into IP addresses for routing."
               ]
             },
             {
@@ -415,7 +415,7 @@
             },
             {
               "type": "paragraph",
-              "text": "Modern networks rely on packet switching — data is broken into small fragments, each routed independently across shared paths."
+              "text": "Modern networks rely on packet switching â€” data is broken into small fragments, each routed independently across shared paths."
             },
             {
               "type": "diagram",
@@ -439,16 +439,16 @@
             {
               "type": "keypoints",
               "items": [
-                "1960s — Early packet-switching principles laid the theoretical groundwork for connected networks.",
-                "1980s-90s — TCP/IP became the universal standard; the Internet opened to commercial and public use.",
-                "2000s — ISPs interconnected globally; BGP routing protocols managed complex multi-provider data paths.",
-                "Today — Modern networks balance speed, performance, and reliability while managing scarce IP address resources."
+                "1960s â€” Early packet-switching principles laid the theoretical groundwork for connected networks.",
+                "1980s-90s â€” TCP/IP became the universal standard; the Internet opened to commercial and public use.",
+                "2000s â€” ISPs interconnected globally; BGP routing protocols managed complex multi-provider data paths.",
+                "Today â€” Modern networks balance speed, performance, and reliability while managing scarce IP address resources."
               ]
             },
             {
               "type": "callout",
               "variant": "info",
-              "text": "IPv4 is running out of addresses. IPv6 with 128-bit addressing was introduced to solve this — providing trillions of unique addresses."
+              "text": "IPv4 is running out of addresses. IPv6 with 128-bit addressing was introduced to solve this â€” providing trillions of unique addresses."
             }
           ]
         },
@@ -462,14 +462,14 @@
             },
             {
               "type": "paragraph",
-              "text": "Networks are under constant attack. Security must be built into the architecture — not added as an afterthought."
+              "text": "Networks are under constant attack. Security must be built into the architecture â€” not added as an afterthought."
             },
             {
               "type": "keypoints",
               "items": [
-                "Firewalls — act as sentinels on the network path, filtering unauthorized traffic before it reaches internal systems.",
-                "IPS (Intrusion Prevention Systems) — actively monitor and block threats in real time.",
-                "Data Security — critical for protecting mission-critical applications and sensitive organizational data."
+                "Firewalls â€” act as sentinels on the network path, filtering unauthorized traffic before it reaches internal systems.",
+                "IPS (Intrusion Prevention Systems) â€” actively monitor and block threats in real time.",
+                "Data Security â€” critical for protecting mission-critical applications and sensitive organizational data."
               ]
             },
             {
@@ -478,13 +478,13 @@
             },
             {
               "type": "paragraph",
-              "text": "Networks have evolved from a luxury into a required utility — as essential as electricity or water for global business and society."
+              "text": "Networks have evolved from a luxury into a required utility â€” as essential as electricity or water for global business and society."
             },
             {
               "type": "keypoints",
               "items": [
-                "Cloud Integration — seamless hybrid and multi-cloud architectures reshaping how organizations deploy infrastructure.",
-                "Software-Defined Networking (SDN) — decouples control from hardware, enabling programmable and scalable network management."
+                "Cloud Integration â€” seamless hybrid and multi-cloud architectures reshaping how organizations deploy infrastructure.",
+                "Software-Defined Networking (SDN) â€” decouples control from hardware, enabling programmable and scalable network management."
               ]
             },
             {
@@ -514,7 +514,7 @@
             {
               "type": "callout",
               "variant": "info",
-              "text": "The OSI model does not describe a physical implementation — it is a reference model used for understanding and troubleshooting."
+              "text": "The OSI model does not describe a physical implementation â€” it is a reference model used for understanding and troubleshooting."
             }
           ]
         },
@@ -529,9 +529,9 @@
             {
               "type": "keypoints",
               "items": [
-                "Layer 1 — Physical: raw bit transmission over cables, fiber, or radio; defines voltage levels, pin layouts, cable specs.",
-                "Layer 2 — Data Link: frames data for transmission, handles MAC addresses and error detection (Ethernet, Wi-Fi).",
-                "Layer 3 — Network: logical addressing and routing using IP addresses; routers operate here."
+                "Layer 1 â€” Physical: raw bit transmission over cables, fiber, or radio; defines voltage levels, pin layouts, cable specs.",
+                "Layer 2 â€” Data Link: frames data for transmission, handles MAC addresses and error detection (Ethernet, Wi-Fi).",
+                "Layer 3 â€” Network: logical addressing and routing using IP addresses; routers operate here."
               ]
             },
             {
@@ -551,14 +551,14 @@
             {
               "type": "keypoints",
               "items": [
-                "Layer 4 — Transport: end-to-end communication, segmentation, flow control, and error recovery; TCP and UDP live here.",
-                "Layer 5 — Session: establishes, maintains, and terminates sessions between applications; handles authentication and reconnection."
+                "Layer 4 â€” Transport: end-to-end communication, segmentation, flow control, and error recovery; TCP and UDP live here.",
+                "Layer 5 â€” Session: establishes, maintains, and terminates sessions between applications; handles authentication and reconnection."
               ]
             },
             {
               "type": "callout",
               "variant": "info",
-              "text": "TCP at Layer 4 guarantees delivery. UDP does not — it trades reliability for speed."
+              "text": "TCP at Layer 4 guarantees delivery. UDP does not â€” it trades reliability for speed."
             }
           ]
         },
@@ -573,8 +573,8 @@
             {
               "type": "keypoints",
               "items": [
-                "Layer 6 — Presentation: data translation, encryption, and compression; converts data to a format the application can use.",
-                "Layer 7 — Application: the layer end users interact with; HTTP, FTP, SMTP, DNS all operate here."
+                "Layer 6 â€” Presentation: data translation, encryption, and compression; converts data to a format the application can use.",
+                "Layer 7 â€” Application: the layer end users interact with; HTTP, FTP, SMTP, DNS all operate here."
               ]
             },
             {
@@ -697,10 +697,10 @@
             {
               "type": "keypoints",
               "items": [
-                "Computers (PCs) — end devices that connect to the switch via cable or wireless.",
-                "Server — provides shared files, accounts, applications, and network resources.",
-                "Printer — a network printer connected to the switch can be shared by all computers.",
-                "Ethernet cables — Cat5e, Cat6, or Cat6a cables are commonly used for wired connections."
+                "Computers (PCs) â€” end devices that connect to the switch via cable or wireless.",
+                "Server â€” provides shared files, accounts, applications, and network resources.",
+                "Printer â€” a network printer connected to the switch can be shared by all computers.",
+                "Ethernet cables â€” Cat5e, Cat6, or Cat6a cables are commonly used for wired connections."
               ]
             }
           ]
@@ -787,12 +787,12 @@
             {
               "type": "keypoints",
               "items": [
-                "Easy to Install — every device has a dedicated connection to the central device.",
-                "Easy to Manage — administrators monitor and manage devices through the central switch.",
-                "Easy to Troubleshoot — a problem is isolated to one device and its cable or port.",
-                "Single cable failure affects only one device — other devices continue communicating.",
-                "Easy to Add Devices — connect to an available port on the switch without redesigning the network.",
-                "Better Performance — switches intelligently forward traffic to the appropriate destination."
+                "Easy to Install â€” every device has a dedicated connection to the central device.",
+                "Easy to Manage â€” administrators monitor and manage devices through the central switch.",
+                "Easy to Troubleshoot â€” a problem is isolated to one device and its cable or port.",
+                "Single cable failure affects only one device â€” other devices continue communicating.",
+                "Easy to Add Devices â€” connect to an available port on the switch without redesigning the network.",
+                "Better Performance â€” switches intelligently forward traffic to the appropriate destination."
               ]
             },
             {
@@ -817,10 +817,10 @@
             {
               "type": "keypoints",
               "items": [
-                "Central device failure — if the switch fails, all connected devices lose connectivity.",
-                "Requires more cable — each device needs its own connection to the switch.",
-                "Higher cost — a central networking device and individual cables cost more than a bus topology.",
-                "Limited by switch ports — more devices require an additional switch."
+                "Central device failure â€” if the switch fails, all connected devices lose connectivity.",
+                "Requires more cable â€” each device needs its own connection to the switch.",
+                "Higher cost â€” a central networking device and individual cables cost more than a bus topology.",
+                "Limited by switch ports â€” more devices require an additional switch."
               ]
             },
             {
@@ -895,7 +895,7 @@
             },
             {
               "type": "diagram",
-              "diagram": "  PC 1 ────────┐\n  PC 2 ──── X  ├── Switch\n  PC 3 ────────┘"
+              "diagram": "  PC 1 â”€â”€â”€â”€â”€â”€â”€â”€â”\n  PC 2 â”€â”€â”€â”€ X  â”œâ”€â”€ Switch\n  PC 3 â”€â”€â”€â”€â”€â”€â”€â”€â”˜"
             },
             {
               "type": "heading",
@@ -920,7 +920,7 @@
                 "Every device has its own dedicated connection to the central switch.",
                 "The central switch manages all communication between devices.",
                 "A single cable failure affects only the one connected device.",
-                "Adding a new device is easy — just use an available switch port.",
+                "Adding a new device is easy â€” just use an available switch port.",
                 "The central device is the critical point of failure.",
                 "Star topology is widely used in schools, offices, and modern networks."
               ]
@@ -955,7 +955,7 @@
             },
             {
               "type": "tip",
-              "text": "Think of mesh as a web of connections — if one path breaks, data can still travel through another."
+              "text": "Think of mesh as a web of connections â€” if one path breaks, data can still travel through another."
             }
           ]
         },
@@ -1004,7 +1004,7 @@
             {
               "type": "keypoints",
               "items": [
-                "Very reliable — multiple paths are always available.",
+                "Very reliable â€” multiple paths are always available.",
                 "One failed connection does not stop communication.",
                 "Good fault tolerance across the entire network.",
                 "Devices can communicate directly without a central hub."
@@ -1048,7 +1048,7 @@
             {
               "type": "callout",
               "variant": "info",
-              "text": "Partial mesh is a practical compromise — redundancy where it matters most, without the full cost of connecting every device to every other."
+              "text": "Partial mesh is a practical compromise â€” redundancy where it matters most, without the full cost of connecting every device to every other."
             }
           ]
         },
@@ -1101,11 +1101,11 @@
             {
               "type": "keypoints",
               "items": [
-                "High Reliability — the network keeps running even if one connection fails.",
-                "Fault Tolerance — a broken link does not affect the entire network.",
-                "Multiple Paths — data can travel through different routes to reach its destination.",
-                "Better Privacy — devices communicate directly without passing through a shared central device.",
-                "Easy Fault Identification — independent connections make it easier to isolate a failed link."
+                "High Reliability â€” the network keeps running even if one connection fails.",
+                "Fault Tolerance â€” a broken link does not affect the entire network.",
+                "Multiple Paths â€” data can travel through different routes to reach its destination.",
+                "Better Privacy â€” devices communicate directly without passing through a shared central device.",
+                "Easy Fault Identification â€” independent connections make it easier to isolate a failed link."
               ]
             }
           ]
@@ -1121,11 +1121,11 @@
             {
               "type": "keypoints",
               "items": [
-                "Expensive — requires many cables, ports, and network interfaces.",
-                "Complex Installation — many individual connections are difficult to set up.",
-                "Difficult Maintenance — more connections means more to manage as the network grows.",
-                "More Hardware Required — each device needs multiple ports for direct connections.",
-                "Not Practical for Large Networks — cost and complexity grow too quickly with scale."
+                "Expensive â€” requires many cables, ports, and network interfaces.",
+                "Complex Installation â€” many individual connections are difficult to set up.",
+                "Difficult Maintenance â€” more connections means more to manage as the network grows.",
+                "More Hardware Required â€” each device needs multiple ports for direct connections.",
+                "Not Practical for Large Networks â€” cost and complexity grow too quickly with scale."
               ]
             }
           ]
@@ -1145,11 +1145,11 @@
             {
               "type": "keypoints",
               "items": [
-                "Wireless Mesh Networks — Wi-Fi access points link to each other for wider coverage.",
-                "Military Networks — multiple paths maintain connectivity when some links go down.",
-                "Smart Cities — sensors and devices communicate across redundant network paths.",
-                "Industrial Networks — factories use redundant links between machines and control systems.",
-                "Internet Infrastructure — key routers are interconnected with redundant paths for reliability."
+                "Wireless Mesh Networks â€” Wi-Fi access points link to each other for wider coverage.",
+                "Military Networks â€” multiple paths maintain connectivity when some links go down.",
+                "Smart Cities â€” sensors and devices communicate across redundant network paths.",
+                "Industrial Networks â€” factories use redundant links between machines and control systems.",
+                "Internet Infrastructure â€” key routers are interconnected with redundant paths for reliability."
               ]
             }
           ]
@@ -1257,7 +1257,7 @@
             },
             {
               "type": "tip",
-              "text": "Think of ring topology like a relay race — data is passed from one device to the next all the way around the loop."
+              "text": "Think of ring topology like a relay race â€” data is passed from one device to the next all the way around the loop."
             }
           ]
         },
@@ -1271,7 +1271,7 @@
             },
             {
               "type": "paragraph",
-              "text": "Each device in the ring has exactly two connections — one to the device before it and one to the device after it."
+              "text": "Each device in the ring has exactly two connections â€” one to the device before it and one to the device after it."
             },
             {
               "type": "diagram",
@@ -1356,11 +1356,11 @@
             {
               "type": "keypoints",
               "items": [
-                "Computers/PCs — send and receive data around the ring.",
-                "Network Interface Card (NIC) — allows each device to connect to and communicate over the ring.",
-                "Network cables — the physical links connecting each device to its two neighbors.",
-                "Token — a small control frame that circulates to manage transmission rights.",
-                "Data/Frames — the information transmitted around the ring from device to device."
+                "Computers/PCs â€” send and receive data around the ring.",
+                "Network Interface Card (NIC) â€” allows each device to connect to and communicate over the ring.",
+                "Network cables â€” the physical links connecting each device to its two neighbors.",
+                "Token â€” a small control frame that circulates to manage transmission rights.",
+                "Data/Frames â€” the information transmitted around the ring from device to device."
               ]
             },
             {
@@ -1381,11 +1381,11 @@
             {
               "type": "keypoints",
               "items": [
-                "Organized Transmission — data follows a predictable, established path around the ring.",
-                "Reduced Collisions — token passing controls access so devices do not transmit simultaneously.",
-                "Equal Access — every device gets a turn to transmit; no single device dominates.",
-                "Handles Heavy Traffic — performs efficiently when many devices communicate using an appropriate ring protocol.",
-                "Clear Transmission Path — the loop structure makes it straightforward to trace how data travels."
+                "Organized Transmission â€” data follows a predictable, established path around the ring.",
+                "Reduced Collisions â€” token passing controls access so devices do not transmit simultaneously.",
+                "Equal Access â€” every device gets a turn to transmit; no single device dominates.",
+                "Handles Heavy Traffic â€” performs efficiently when many devices communicate using an appropriate ring protocol.",
+                "Clear Transmission Path â€” the loop structure makes it straightforward to trace how data travels."
               ]
             }
           ]
@@ -1401,11 +1401,11 @@
             {
               "type": "keypoints",
               "items": [
-                "Single failure can disrupt the ring — in a basic single ring, one broken link can stop communication.",
-                "Troubleshooting is difficult — finding the faulty device or cable takes time.",
-                "Adding or removing devices — changing the ring requires modifying existing connections.",
-                "Network changes cause disruption — modifying a physical ring can temporarily interrupt communication.",
-                "Less common today — modern networks generally use star or switched Ethernet instead."
+                "Single failure can disrupt the ring â€” in a basic single ring, one broken link can stop communication.",
+                "Troubleshooting is difficult â€” finding the faulty device or cable takes time.",
+                "Adding or removing devices â€” changing the ring requires modifying existing connections.",
+                "Network changes cause disruption â€” modifying a physical ring can temporarily interrupt communication.",
+                "Less common today â€” modern networks generally use star or switched Ethernet instead."
               ]
             },
             {
@@ -1456,11 +1456,11 @@
             {
               "type": "keypoints",
               "items": [
-                "Telecommunication networks — backbone rings carry traffic across wide areas.",
-                "Industrial networks — factory control systems use ring layouts for reliability.",
-                "Metro and wide-area networks — city-scale fiber rings connect multiple sites.",
-                "Fiber-optic infrastructure — SONET/SDH rings are a classic example of ring topology in use.",
-                "Some data center networks — dual-ring designs provide redundancy for critical systems."
+                "Telecommunication networks â€” backbone rings carry traffic across wide areas.",
+                "Industrial networks â€” factory control systems use ring layouts for reliability.",
+                "Metro and wide-area networks â€” city-scale fiber rings connect multiple sites.",
+                "Fiber-optic infrastructure â€” SONET/SDH rings are a classic example of ring topology in use.",
+                "Some data center networks â€” dual-ring designs provide redundancy for critical systems."
               ]
             },
             {
@@ -1484,7 +1484,7 @@
             },
             {
               "type": "paragraph",
-              "text": "The actual cables form a physical circle — each device is wired directly to its two neighbors."
+              "text": "The actual cables form a physical circle â€” each device is wired directly to its two neighbors."
             },
             {
               "type": "diagram",
@@ -1522,7 +1522,7 @@
             },
             {
               "type": "paragraph",
-              "text": "If PC3 is disconnected in a simple single ring, the normal path is broken and PC4 may lose communication — which is why redundancy matters in real ring networks."
+              "text": "If PC3 is disconnected in a simple single ring, the normal path is broken and PC4 may lose communication â€” which is why redundancy matters in real ring networks."
             },
             {
               "type": "diagram",
@@ -1546,12 +1546,12 @@
             {
               "type": "keypoints",
               "items": [
-                "Ring Topology — devices connected in a closed loop, each linking to exactly two neighbors.",
-                "Token — a control frame that circulates to determine which device may transmit.",
-                "Unidirectional — data travels in one direction only around the ring.",
-                "Bidirectional — data can travel in either direction around the ring.",
-                "Redundancy — an alternative path or connection that keeps the network running when a failure occurs.",
-                "Fault — a problem with a device, cable, or connection in the ring."
+                "Ring Topology â€” devices connected in a closed loop, each linking to exactly two neighbors.",
+                "Token â€” a control frame that circulates to determine which device may transmit.",
+                "Unidirectional â€” data travels in one direction only around the ring.",
+                "Bidirectional â€” data can travel in either direction around the ring.",
+                "Redundancy â€” an alternative path or connection that keeps the network running when a failure occurs.",
+                "Fault â€” a problem with a device, cable, or connection in the ring."
               ]
             },
             {
@@ -1580,7 +1580,7 @@
             },
             {
               "type": "paragraph",
-              "text": "A Tree Network Topology combines characteristics of star and bus topology, organizing devices in a hierarchical structure — similar to the branches of a tree."
+              "text": "A Tree Network Topology combines characteristics of star and bus topology, organizing devices in a hierarchical structure â€” similar to the branches of a tree."
             },
             {
               "type": "paragraph",
@@ -1592,7 +1592,7 @@
             },
             {
               "type": "tip",
-              "text": "Tree topology is essentially a hierarchy of star networks — each switch forms its own star, and those stars connect up to a higher-level device."
+              "text": "Tree topology is essentially a hierarchy of star networks â€” each switch forms its own star, and those stars connect up to a higher-level device."
             }
           ]
         },
@@ -1629,11 +1629,11 @@
             {
               "type": "keypoints",
               "items": [
-                "Root device — the highest-level device (router or core switch) at the top of the hierarchy.",
-                "Parent devices — switches that connect to and manage lower-level devices beneath them.",
-                "Child devices — switches, computers, or printers connected underneath a parent device.",
-                "Branches — the connections between different levels of the network.",
-                "End devices — computers, printers, servers, and IP phones used by network users."
+                "Root device â€” the highest-level device (router or core switch) at the top of the hierarchy.",
+                "Parent devices â€” switches that connect to and manage lower-level devices beneath them.",
+                "Child devices â€” switches, computers, or printers connected underneath a parent device.",
+                "Branches â€” the connections between different levels of the network.",
+                "End devices â€” computers, printers, servers, and IP phones used by network users."
               ]
             }
           ]
@@ -1669,9 +1669,9 @@
             {
               "type": "keypoints",
               "items": [
-                "Scalable — add switches and devices to existing branches without redesigning the network.",
-                "Centralized Management — higher-level devices control multiple lower-level segments.",
-                "Departmental Organization — each branch can represent a different department or building."
+                "Scalable â€” add switches and devices to existing branches without redesigning the network.",
+                "Centralized Management â€” higher-level devices control multiple lower-level segments.",
+                "Departmental Organization â€” each branch can represent a different department or building."
               ]
             }
           ]
@@ -1687,11 +1687,11 @@
             {
               "type": "keypoints",
               "items": [
-                "Highly scalable — expand the network by adding switches and branches as needed.",
-                "Easy to manage — administrators manage individual departments or branches independently.",
-                "Supports large networks — suitable for schools, universities, companies, and large organizations.",
-                "Easier troubleshooting — problems can often be isolated to one branch or section.",
-                "Departmental organization — different branches represent different departments or buildings."
+                "Highly scalable â€” expand the network by adding switches and branches as needed.",
+                "Easy to manage â€” administrators manage individual departments or branches independently.",
+                "Supports large networks â€” suitable for schools, universities, companies, and large organizations.",
+                "Easier troubleshooting â€” problems can often be isolated to one branch or section.",
+                "Departmental organization â€” different branches represent different departments or buildings."
               ]
             },
             {
@@ -1716,11 +1716,11 @@
             {
               "type": "keypoints",
               "items": [
-                "Dependency on higher-level devices — if a parent switch fails, all devices below it lose connectivity.",
-                "More expensive — requires more switches, cables, and equipment than simpler topologies.",
-                "More complex than star — designing and maintaining a large hierarchy requires careful planning.",
-                "Backbone failure affects many devices — a broken main connection can disconnect several branches.",
-                "Requires careful configuration — switches, routers, and IP addresses all need proper setup."
+                "Dependency on higher-level devices â€” if a parent switch fails, all devices below it lose connectivity.",
+                "More expensive â€” requires more switches, cables, and equipment than simpler topologies.",
+                "More complex than star â€” designing and maintaining a large hierarchy requires careful planning.",
+                "Backbone failure affects many devices â€” a broken main connection can disconnect several branches.",
+                "Requires careful configuration â€” switches, routers, and IP addresses all need proper setup."
               ]
             },
             {
@@ -1794,10 +1794,10 @@
             {
               "type": "keypoints",
               "items": [
-                "1 Router — acts as the root device.",
-                "3 Switches — one core switch and two branch switches.",
-                "6 or more PCs — end devices connected to the branch switches.",
-                "Copper Straight-Through cables — to connect all devices."
+                "1 Router â€” acts as the root device.",
+                "3 Switches â€” one core switch and two branch switches.",
+                "6 or more PCs â€” end devices connected to the branch switches.",
+                "Copper Straight-Through cables â€” to connect all devices."
               ]
             },
             {
@@ -1842,9 +1842,728 @@
           ]
         }
       ]
+    },
+    {
+      "id": 8,
+      "sections": [
+        {
+          "id": 1,
+          "title": "Module Overview",
+          "content": [
+            { "type": "heading", "text": "IP Address Computation and Subnet Masking" },
+            { "type": "paragraph", "text": "A 4-Week Module covering IPv4 Addressing, Subnet Masks, CIDR, Subnetting, and Applied Network Configuration in Cisco Packet Tracer." },
+            { "type": "paragraph", "text": "Prepared by: Mary-Ann Elarcoza Lopez-Mzana, MTS" },
+            { "type": "heading", "text": "Course Learning Outcome" },
+            { "type": "paragraph", "text": "At the end of this 4-week module, students will be able to compute IPv4 addresses and subnet masks, and apply subnetting concepts to design and configure functional IP networks." },
+            { "type": "heading", "text": "4-Week Overview" },
+            { "type": "keypoints", "items": [
+              "Week 1 - IPv4 Addressing and Binary: IPv4 and binary computation + Basic PC-to-PC IP configuration.",
+              "Week 2 - Subnet Masks and CIDR: CIDR and subnet mask computation + Configure networks using different masks.",
+              "Week 3 - Subnetting: Network, host, and broadcast computation + Divide a /24 network into subnets.",
+              "Week 4 - Applied Subnetting: Network design computation + Complete school network in Packet Tracer."
+            ]},
+            { "type": "tip", "text": "Suggested sequence: Lecture > Worked Example > Guided Computation > Written Activity > Packet Tracer Demo > Hands-On Lab > Troubleshooting." }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Week 1: Understanding IP Addresses",
+          "content": [
+            { "type": "heading", "text": "What is an IP Address?" },
+            { "type": "paragraph", "text": "An IP address is a logical address assigned to a network device so that it can communicate with other devices on a network." },
+            { "type": "keypoints", "items": ["192.168.1.10", "192.168.1.20", "10.0.0.5", "172.16.10.25"] },
+            { "type": "heading", "text": "IPv4 Structure" },
+            { "type": "paragraph", "text": "An IPv4 address contains 32 bits divided into four groups called octets." },
+            { "type": "diagram", "diagram": "  192      .168      .1        .10\n   |         |         |         |\n  8 bits   8 bits   8 bits   8 bits\n\n  4 octets x 8 bits = 32 bits total" },
+            { "type": "heading", "text": "Binary Representation" },
+            { "type": "paragraph", "text": "Each octet is represented in binary using 8 bit positions with values: 128, 64, 32, 16, 8, 4, 2, 1." },
+            { "type": "diagram", "diagram": "  Convert 192:  128 + 64 = 192  ->  11000000\n  Convert 168:  128 + 32 + 8 = 168  ->  10101000\n\n  192.168.1.10\n  = 11000000.10101000.00000001.00001010" },
+            { "type": "heading", "text": "IPv4 Address Classes" },
+            { "type": "keypoints", "items": [
+              "Class A: First octet 1-126, Default mask 255.0.0.0, Large networks.",
+              "Class B: First octet 128-191, Default mask 255.255.0.0, Medium networks.",
+              "Class C: First octet 192-223, Default mask 255.255.255.0, Smaller networks.",
+              "Class D: First octet 224-239, No default mask, Multicast.",
+              "Class E: First octet 240-255, No default mask, Experimental."
+            ]},
+            { "type": "callout", "variant": "info", "text": "Modern networks use CIDR notation rather than relying on traditional address classes." },
+            { "type": "heading", "text": "Private IP Address Ranges" },
+            { "type": "keypoints", "items": [
+              "10.0.0.0 to 10.255.255.255  (10.0.0.0/8)",
+              "172.16.0.0 to 172.31.255.255  (172.16.0.0/12)",
+              "192.168.0.0 to 192.168.255.255  (192.168.0.0/16)"
+            ]}
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Week 1: Written Activity and Lab",
+          "content": [
+            { "type": "heading", "text": "Written Activity 1" },
+            { "type": "keypoints", "items": [
+              "Part A: Identify the four octets of each IP address: 192.168.1.10 / 10.0.0.25 / 172.16.5.100 / 192.168.10.50 / 10.10.20.30.",
+              "Part B: Convert to binary: 128, 192, 168, 255, 10, 25.",
+              "Part C: Identify private addresses: 192.168.1.15 / 8.8.8.8 / 10.10.1.1 / 172.20.5.10 / 172.40.1.1."
+            ]},
+            { "type": "heading", "text": "Laboratory Activity 1: IPv4 Address Configuration" },
+            { "type": "paragraph", "text": "Topology: PC0 connected to a Switch, Switch connected to PC1." },
+            { "type": "diagram", "diagram": "  PC0 -------- Switch -------- PC1" },
+            { "type": "keypoints", "items": [
+              "Configure PC0: IP 192.168.1.10, Mask 255.255.255.0.",
+              "Configure PC1: IP 192.168.1.20, Mask 255.255.255.0.",
+              "Open PC0 Command Prompt and type: ping 192.168.1.20.",
+              "Expected result: Ping successful — both devices are in the 192.168.1.0/24 network."
+            ]}
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Week 2: Subnet Masks and CIDR",
+          "content": [
+            { "type": "heading", "text": "What is a Subnet Mask?" },
+            { "type": "paragraph", "text": "A subnet mask determines which portion of an IP address represents the network and which portion represents the host." },
+            { "type": "diagram", "diagram": "  IP Address : 192.168.1.10\n  Subnet Mask: 255.255.255.0\n\n  Binary mask: 11111111.11111111.11111111.00000000\n  1s = Network portion\n  0s = Host portion" },
+            { "type": "heading", "text": "Common Subnet Masks" },
+            { "type": "keypoints", "items": [
+              "/8  = 255.0.0.0         (24 host bits)",
+              "/16 = 255.255.0.0       (16 host bits)",
+              "/24 = 255.255.255.0     (8 host bits)",
+              "/25 = 255.255.255.128   (7 host bits)",
+              "/26 = 255.255.255.192   (6 host bits)",
+              "/27 = 255.255.255.224   (5 host bits)",
+              "/28 = 255.255.255.240   (4 host bits)",
+              "/29 = 255.255.255.248   (3 host bits)",
+              "/30 = 255.255.255.252   (2 host bits)"
+            ]},
+            { "type": "heading", "text": "How to Compute Usable Hosts" },
+            { "type": "paragraph", "text": "Formula: Usable hosts = 2^h - 2, where h is the number of host bits." },
+            { "type": "diagram", "diagram": "  /24: 2^8 - 2 = 254 usable hosts\n  /26: 2^6 - 2 =  62 usable hosts\n  /28: 2^4 - 2 =  14 usable hosts" },
+            { "type": "heading", "text": "How to Get Subnet Mask from CIDR" },
+            { "type": "diagram", "diagram": "  192.168.1.0/26\n  /26 = 26 network bits, 6 host bits\n\n  Binary: 11111111.11111111.11111111.11000000\n  Last octet: 128 + 64 = 192\n\n  /26 = 255.255.255.192" }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Week 2: Written Activity and Lab",
+          "content": [
+            { "type": "heading", "text": "Written Activity 2" },
+            { "type": "paragraph", "text": "Complete the table for each CIDR notation: determine the Subnet Mask, number of Host Bits, and number of Usable Hosts." },
+            { "type": "keypoints", "items": ["/24", "/25", "/26", "/27", "/28", "/29", "/30"] },
+            { "type": "heading", "text": "Laboratory Activity 2: Subnet Mask Practice" },
+            { "type": "paragraph", "text": "Network: 192.168.10.0/26. Determine the subnet mask, network address, first and last usable address, broadcast address, and usable host count." },
+            { "type": "diagram", "diagram": "  Network: 192.168.10.0/26\n  Mask:    255.255.255.192\n\n  PC0 = 192.168.10.1\n  PC1 = 192.168.10.2\n  PC2 = 192.168.10.3\n  PC3 = 192.168.10.4" },
+            { "type": "callout", "variant": "info", "text": "After configuration, test connectivity between all PCs using ping." }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Week 3: Subnetting Computation",
+          "content": [
+            { "type": "heading", "text": "The Block Size Method" },
+            { "type": "paragraph", "text": "Block Size = 256 minus the subnet mask value in the relevant octet. This is the easiest method for beginners." },
+            { "type": "diagram", "diagram": "  Mask: 255.255.255.192\n  Block Size: 256 - 192 = 64\n\n  Networks:\n  192.168.1.0\n  192.168.1.64\n  192.168.1.128\n  192.168.1.192" },
+            { "type": "heading", "text": "Complete Subnet Calculation Example" },
+            { "type": "paragraph", "text": "Given: IP 192.168.10.130/26" },
+            { "type": "diagram", "diagram": "  Step 1: /26 = 255.255.255.192\n  Step 2: Block size = 256 - 192 = 64\n  Step 3: Ranges: 0-63 / 64-127 / 128-191 / 192-255\n  Step 4: 130 belongs to 128-191\n\n  Network Address : 192.168.10.128\n  First Host      : 192.168.10.129\n  Last Host       : 192.168.10.190\n  Broadcast       : 192.168.10.191\n  Usable Hosts    : 62" },
+            { "type": "heading", "text": "Another Example: /27" },
+            { "type": "diagram", "diagram": "  IP: 192.168.20.45/27\n  Mask: 255.255.255.224\n  Block: 256 - 224 = 32\n  Ranges: 0-31, 32-63, 64-95 ...\n  45 falls in 32-63\n\n  Network  : 192.168.20.32\n  First    : 192.168.20.33\n  Last     : 192.168.20.62\n  Broadcast: 192.168.20.63" }
+          ]
+        },
+        {
+          "id": 7,
+          "title": "Week 3: Written Activity and Lab",
+          "content": [
+            { "type": "heading", "text": "Written Activity 3" },
+            { "type": "paragraph", "text": "For each IP address, calculate: subnet mask, block size, network address, first host, last host, broadcast address, and usable hosts." },
+            { "type": "keypoints", "items": [
+              "A. 192.168.1.70/26",
+              "B. 192.168.5.100/27",
+              "C. 192.168.10.200/28",
+              "D. 10.10.10.50/28",
+              "E. 172.16.20.145/25"
+            ]},
+            { "type": "heading", "text": "Laboratory Activity 3: Subnetting a Network" },
+            { "type": "paragraph", "text": "A school received network 192.168.50.0/24. Divide it into 4 subnets using /26." },
+            { "type": "diagram", "diagram": "  Subnet 1: 192.168.50.0   - 192.168.50.63\n  Subnet 2: 192.168.50.64  - 192.168.50.127\n  Subnet 3: 192.168.50.128 - 192.168.50.191\n  Subnet 4: 192.168.50.192 - 192.168.50.255" },
+            { "type": "keypoints", "items": [
+              "Create 4 LANs in Packet Tracer, each with PCs and a Switch.",
+              "Assign each LAN its own subnet.",
+              "Demonstrate that devices within the same subnet can ping each other."
+            ]}
+          ]
+        },
+        {
+          "id": 8,
+          "title": "Week 4: Applied Subnetting",
+          "content": [
+            { "type": "heading", "text": "Choosing a Subnet Mask Based on Required Hosts" },
+            { "type": "paragraph", "text": "To find the right prefix, find the smallest subnet that can accommodate the required number of hosts using the formula: usable hosts = 2^h - 2." },
+            { "type": "diagram", "diagram": "  30 hosts needed:\n  Try /27: 2^5 - 2 = 30  -> sufficient\n  Mask: 255.255.255.224\n\n  50 hosts needed:\n  Try /26: 2^6 - 2 = 62  -> sufficient\n  Mask: 255.255.255.192" },
+            { "type": "heading", "text": "Host Requirement Quick Reference" },
+            { "type": "keypoints", "items": [
+              "2 hosts  -> /30  (2 usable)",
+              "6 hosts  -> /29  (6 usable)",
+              "14 hosts -> /28  (14 usable)",
+              "30 hosts -> /27  (30 usable)",
+              "62 hosts -> /26  (62 usable)",
+              "126 hosts -> /25 (126 usable)",
+              "254 hosts -> /24 (254 usable)"
+            ]},
+            { "type": "heading", "text": "Multi-Subnet Design Example" },
+            { "type": "paragraph", "text": "A school has three departments using 192.168.100.0/24:" },
+            { "type": "keypoints", "items": [
+              "Computer Laboratory: 50 hosts -> /26 (255.255.255.192)",
+              "Faculty Office: 20 hosts -> /27 (255.255.255.224)",
+              "Administration: 10 hosts -> /28 (255.255.255.240)"
+            ]}
+          ]
+        },
+        {
+          "id": 9,
+          "title": "Week 4: Written Activity and Lab",
+          "content": [
+            { "type": "heading", "text": "Written Activity 4: IP Address Design" },
+            { "type": "paragraph", "text": "You are the network administrator of a small school using 192.168.10.0/24. Determine the subnet mask, network address, first and last usable IP, broadcast, and usable hosts for each department." },
+            { "type": "keypoints", "items": [
+              "Computer Laboratory: 60 hosts required.",
+              "Faculty: 25 hosts required.",
+              "Registrar: 12 hosts required.",
+              "Guidance Office: 5 hosts required."
+            ]},
+            { "type": "heading", "text": "Laboratory Activity 4: Complete Packet Tracer Network" },
+            { "type": "paragraph", "text": "Design a small school network using 192.168.100.0/24 with three departments: Computer Laboratory (40 hosts), Faculty Office (20 hosts), Administration (10 hosts)." },
+            { "type": "diagram", "diagram": "         Router\n        /      \\\n   Switch      Switch\n    /  \\        /  \\\n  PCs  PCs    PCs  PCs" },
+            { "type": "keypoints", "items": [
+              "Task 1: Calculate appropriate prefix for each department.",
+              "Task 2: Convert prefix to subnet mask in dotted decimal.",
+              "Task 3: Determine network address, first host, last host, and broadcast for each.",
+              "Task 4: Build the topology in Packet Tracer.",
+              "Task 5: Configure IP address, subnet mask, and default gateway on each PC.",
+              "Task 6: Test connectivity using ping.",
+              "Task 7: Troubleshoot if any ping fails — check IP, mask, gateway, cables, and subnet assignment."
+            ]}
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "sections": [
+        {
+          "id": 1,
+          "title": "Overview",
+          "content": [
+            { "type": "heading", "text": "Router Interfaces" },
+            { "type": "paragraph", "text": "A router interface is a physical or logical port that connects the router to a network or device. The two most common Ethernet interface types in Cisco Packet Tracer are Fa0/0 and Ga0/0." }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Fa0/0 - FastEthernet",
+          "content": [
+            { "type": "heading", "text": "Fa0/0 (FastEthernet 0/0)" },
+            { "type": "keypoints", "items": ["Fa stands for FastEthernet.", "Supports speeds up to 100 Mbps.", "Found on older and budget routers such as Cisco 1841 and 2811.", "Used to connect LAN devices, switches, and PCs.", "Uses a standard Ethernet cable (Cat5 or Cat5e)."] }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Ga0/0 - GigabitEthernet",
+          "content": [
+            { "type": "heading", "text": "Ga0/0 / Gi0/0 (GigabitEthernet 0/0)" },
+            { "type": "keypoints", "items": ["Gi stands for GigabitEthernet.", "Supports speeds up to 1,000 Mbps (1 Gbps).", "Found on modern and higher-end routers such as Cisco 1941, 2901, and 4321.", "Used for high-speed LAN and WAN links.", "Uses a standard Ethernet cable (Cat5e or Cat6)."] }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Naming Convention",
+          "content": [
+            { "type": "heading", "text": "Interface Naming: Type Slot/Port" },
+            { "type": "diagram", "diagram": "  FastEthernet 0/0     -> Slot 0, Port 0\n  GigabitEthernet 0/1  -> Slot 0, Port 1" },
+            { "type": "tip", "text": "Always run show ip interface brief to see which interfaces your specific router model actually has." }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Comparison",
+          "content": [
+            { "type": "heading", "text": "Fa0/0 vs Ga0/0" },
+            { "type": "keypoints", "items": ["Full name: FastEthernet 0/0 vs GigabitEthernet 0/0.", "Max speed: 100 Mbps vs 1,000 Mbps (1 Gbps).", "Bandwidth: Lower vs Higher.", "Typical use: Older LAN connections vs Modern LAN and high-speed links.", "Router examples: Cisco 1841, 2811 vs Cisco 1941, 2901, 4321.", "CLI shorthand: fa0/0 vs gi0/0 or g0/0."] },
+            { "type": "callout", "variant": "success", "text": "You have completed Module 8: Router Interfaces. You are ready for Module 9." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "sections": [
+        {
+          "id": 1,
+          "title": "Router CLI Modes",
+          "content": [
+            { "type": "heading", "text": "IOS Command Line Interface Modes" },
+            { "type": "keypoints", "items": ["User EXEC (Router>) - basic show commands only.", "Privileged EXEC (Router#) - full show, debug, and copy commands.", "Global Config (Router(config)#) - change router-wide settings.", "Interface Config (Router(config-if)#) - configure a specific interface."] },
+            { "type": "tip", "text": "You must be in the correct mode to run a command. If a command fails, check your current prompt." }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Enter Config Mode",
+          "content": [
+            { "type": "heading", "text": "Enter Privileged EXEC then Global Config" },
+            { "type": "diagram", "diagram": "  Router> enable\n  Router# configure terminal\n  Router(config)#" }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Set Hostname",
+          "content": [
+            { "type": "heading", "text": "Change the Router Name" },
+            { "type": "diagram", "diagram": "  Router(config)# hostname R1\n  R1(config)#" },
+            { "type": "paragraph", "text": "The prompt immediately changes to reflect the new hostname. This helps identify which router you are configuring when managing multiple devices." }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Configure Fa0/0",
+          "content": [
+            { "type": "heading", "text": "Assign IP to FastEthernet Interface" },
+            { "type": "diagram", "diagram": "  R1(config)# interface fa0/0\n  R1(config-if)# ip address 192.168.1.1 255.255.255.0\n  R1(config-if)# no shutdown\n  R1(config-if)# exit" },
+            { "type": "keypoints", "items": ["interface fa0/0 - selects the FastEthernet interface.", "ip address - assigns the IP address and subnet mask.", "no shutdown - activates the interface (interfaces are off by default).", "exit - returns to global config mode."] }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Configure Gi0/0",
+          "content": [
+            { "type": "heading", "text": "Assign IP to GigabitEthernet Interface" },
+            { "type": "diagram", "diagram": "  R1(config)# interface gigabitEthernet 0/0\n  R1(config-if)# ip address 192.168.2.1 255.255.255.0\n  R1(config-if)# no shutdown\n  R1(config-if)# exit" },
+            { "type": "tip", "text": "Use gigabitEthernet 0/0 or gi0/0 or g0/0 - Cisco IOS accepts all shortened versions." }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Save Configuration",
+          "content": [
+            { "type": "heading", "text": "Save So the Config Survives a Reboot" },
+            { "type": "diagram", "diagram": "  R1(config)# end\n  R1# copy running-config startup-config\n  Destination filename [startup-config]? <- press Enter\n  [OK]" },
+            { "type": "tip", "text": "write memory is a shortcut for copy running-config startup-config. Both save your config to NVRAM." },
+            { "type": "callout", "variant": "success", "text": "You have completed Module 9: Basic Router Configuration. You are ready for Module 10." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "sections": [
+        {
+          "id": 1,
+          "title": "Navigation Commands",
+          "content": [
+            { "type": "heading", "text": "Moving Between CLI Modes" },
+            { "type": "keypoints", "items": ["enable - enters Privileged EXEC mode from User EXEC.", "disable - returns to User EXEC mode.", "configure terminal - enters Global Configuration mode.", "exit - returns to the previous mode.", "end - jumps back to Privileged EXEC from any config mode.", "Ctrl+Z - keyboard shortcut for end."] }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Interface Commands",
+          "content": [
+            { "type": "heading", "text": "Configuring Router Interfaces" },
+            { "type": "keypoints", "items": ["interface fa0/0 - selects FastEthernet 0/0.", "interface gi0/0 - selects GigabitEthernet 0/0.", "ip address IP mask - assigns IP address and subnet mask.", "no ip address - removes the IP address from the interface.", "no shutdown - activates the interface.", "shutdown - deactivates the interface.", "description text - adds a label to the interface."] }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Show and Verify Commands",
+          "content": [
+            { "type": "heading", "text": "Checking the Router Status" },
+            { "type": "keypoints", "items": ["show ip interface brief - summary of all interfaces, IPs, and status.", "show running-config - current active configuration in RAM.", "show startup-config - saved configuration in NVRAM.", "show version - IOS version, uptime, and hardware information.", "show interfaces - detailed statistics for all interfaces.", "show interfaces fa0/0 - detailed stats for a specific interface."] }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Save and Reset Commands",
+          "content": [
+            { "type": "heading", "text": "Saving and Resetting Configuration" },
+            { "type": "keypoints", "items": ["copy running-config startup-config - saves current config to NVRAM.", "write memory - shortcut to save the configuration.", "erase startup-config - wipes the saved config (factory reset).", "reload - reboots the router."] },
+            { "type": "callout", "variant": "warning", "text": "running-config lives in RAM and is lost on reboot. startup-config lives in NVRAM and persists. Always save before rebooting." },
+            { "type": "callout", "variant": "success", "text": "You have completed Module 10: Router Command Reference. You are ready for Module 11." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "sections": [
+        {
+          "id": 1,
+          "title": "Option A - GUI Configuration",
+          "content": [
+            { "type": "heading", "text": "Configure Through Packet Tracer Desktop" },
+            { "type": "keypoints", "items": ["Step 1 - Click the PC icon in the topology.", "Step 2 - Go to the Desktop tab.", "Step 3 - Open IP Configuration.", "Step 4 - Select Static.", "Step 5 - Enter IP Address, Subnet Mask, Default Gateway, and DNS Server."] },
+            { "type": "diagram", "diagram": "  IP Address      : 192.168.1.2\n  Subnet Mask     : 255.255.255.0\n  Default Gateway : 192.168.1.1\n  DNS Server      : 8.8.8.8" }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Option B - Command Prompt",
+          "content": [
+            { "type": "heading", "text": "PC Command Prompt Commands" },
+            { "type": "keypoints", "items": ["ipconfig - shows current IP address, subnet mask, and gateway.", "ipconfig /all - shows detailed info including MAC address.", "ping IP - tests connectivity to an IP address.", "ping 192.168.1.1 - tests connection to the router.", "ping 8.8.8.8 - tests connection to an external IP.", "arp -a - displays the ARP cache (IP-to-MAC table).", "tracert IP - traces the path packets take to a destination.", "ipconfig /release - releases the current DHCP IP address.", "ipconfig /renew - requests a new IP address from DHCP."] }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Reading Ping Output",
+          "content": [
+            { "type": "heading", "text": "Successful Ping" },
+            { "type": "diagram", "diagram": "  C:\\> ping 192.168.1.1\n\n  Reply from 192.168.1.1: bytes=32 time<1ms TTL=255\n  Reply from 192.168.1.1: bytes=32 time<1ms TTL=255\n\n  4 replies = connection is working" },
+            { "type": "heading", "text": "Failed Ping" },
+            { "type": "diagram", "diagram": "  C:\\> ping 192.168.1.1\n\n  Request timed out.\n  Request timed out.\n\n  Timeouts = cable issue, wrong IP, or interface down" },
+            { "type": "callout", "variant": "info", "text": "Packet Tracer's Command Prompt supports fewer commands than a real Windows machine. Commands like netstat may not be available." },
+            { "type": "callout", "variant": "success", "text": "You have completed Module 11: PC Configuration Commands. You are ready for Module 12." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "sections": [
+        {
+          "id": 1,
+          "title": "IP Address Plan",
+          "content": [
+            { "type": "heading", "text": "Network Design" },
+            { "type": "keypoints", "items": ["Router R1 - Interface: Fa0/0 or Gi0/0 - IP: 192.168.1.1 - Mask: 255.255.255.0.", "PC 1 - Interface: FastEthernet0 - IP: 192.168.1.2 - Mask: 255.255.255.0 - Gateway: 192.168.1.1."] },
+            { "type": "tip", "text": "The PC Default Gateway must match the router interface IP on the same subnet." }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Configure the Router",
+          "content": [
+            { "type": "heading", "text": "Router Config - Fa0/0" },
+            { "type": "diagram", "diagram": "  Router> enable\n  Router# configure terminal\n  Router(config)# hostname R1\n  R1(config)# interface fa0/0\n  R1(config-if)# ip address 192.168.1.1 255.255.255.0\n  R1(config-if)# no shutdown\n  R1(config-if)# end\n  R1# write memory" },
+            { "type": "heading", "text": "Router Config - Gi0/0 (Newer Router)" },
+            { "type": "diagram", "diagram": "  R1(config)# interface gigabitEthernet 0/0\n  R1(config-if)# ip address 192.168.1.1 255.255.255.0\n  R1(config-if)# no shutdown\n  R1(config-if)# end\n  R1# write memory" }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Configure the PC",
+          "content": [
+            { "type": "heading", "text": "PC IP Configuration" },
+            { "type": "diagram", "diagram": "  IP Address      : 192.168.1.2\n  Subnet Mask     : 255.255.255.0\n  Default Gateway : 192.168.1.1\n  DNS Server      : 8.8.8.8" }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Verify the Connection",
+          "content": [
+            { "type": "heading", "text": "Test with Ping and Show Commands" },
+            { "type": "diagram", "diagram": "  PC> ping 192.168.1.1\n  (Should receive 4 replies if correct)" },
+            { "type": "diagram", "diagram": "  R1# show ip interface brief\n  Interface         IP-Address    Status  Protocol\n  FastEthernet0/0   192.168.1.1   up      up" },
+            { "type": "callout", "variant": "warning", "text": "Both Status and Protocol must show up. If Protocol is down, check the cable and run no shutdown on both ends." },
+            { "type": "callout", "variant": "success", "text": "You have completed Module 12: Practical Activity. You are ready for Module 13." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "sections": [
+        {
+          "id": 1,
+          "title": "Reading Interface Status",
+          "content": [
+            { "type": "heading", "text": "What Status and Protocol Mean" },
+            { "type": "keypoints", "items": ["up / up - interface is fully working. No action needed.", "administratively down / down - manually shut down. Run no shutdown.", "down / down - no physical signal. Check cable and connected device.", "up / down - physical link ok but Layer 2 failing. Check encapsulation."] }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Common Problems",
+          "content": [
+            { "type": "heading", "text": "Problems and Solutions" },
+            { "type": "keypoints", "items": ["Ping times out - wrong gateway or IP on PC. Check both match the router.", "Interface is administratively down - run no shutdown on the interface.", "Wrong IP assigned - re-enter ip address with the correct values.", "PC pings router but not others - wrong default gateway. Set to router IP.", "Config lost after reboot - run write memory before powering off.", "Wrong subnet mask - make sure PC and router use the same mask."] }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Diagnostic Checklist",
+          "content": [
+            { "type": "heading", "text": "Step-by-Step Diagnosis" },
+            { "type": "keypoints", "items": ["Step 1 - Run show ip interface brief and confirm the interface is up/up.", "Step 2 - Run ipconfig on the PC and confirm IP, mask, and gateway.", "Step 3 - Ping the router from the PC: ping 192.168.1.1.", "Step 4 - If ping fails, check the cable type (straight-through for PC to Router).", "Step 5 - If administratively down, run no shutdown on that interface."] },
+            { "type": "callout", "variant": "success", "text": "You have completed Module 13: Troubleshooting. You are ready for Module 14." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "sections": [
+        {
+          "id": 1,
+          "title": "Switch CLI Modes",
+          "content": [
+            { "type": "heading", "text": "IOS Command Line Interface Modes" },
+            { "type": "keypoints", "items": [
+              "User EXEC (Switch>) - basic show commands only.",
+              "Privileged EXEC (Switch#) - full show, debug, and copy commands.",
+              "Global Config (Switch(config)#) - change switch-wide settings.",
+              "Interface Config (Switch(config-if)#) - configure a specific port.",
+              "VLAN Config (Switch(config-vlan)#) - create and name VLANs."
+            ]},
+            { "type": "tip", "text": "You must be in the correct mode to run a command. If a command fails, check your current prompt." }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Enter Config Mode",
+          "content": [
+            { "type": "heading", "text": "Enter Privileged EXEC then Global Config" },
+            { "type": "diagram", "diagram": "  Switch> enable\n  Switch# configure terminal\n  Switch(config)#" },
+            { "type": "paragraph", "text": "From this point you can set the hostname, configure ports, assign a management IP, and save the configuration." }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Set Hostname",
+          "content": [
+            { "type": "heading", "text": "Change the Switch Name" },
+            { "type": "diagram", "diagram": "  Switch(config)# hostname SW1\n  SW1(config)#" },
+            { "type": "paragraph", "text": "The prompt immediately updates to reflect the new hostname. This is especially useful when managing multiple switches in a network." }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Assign a Management IP",
+          "content": [
+            { "type": "heading", "text": "Configure the VLAN 1 Interface" },
+            { "type": "paragraph", "text": "Switches do not route traffic by default — they have no routable interface like Fa0/0 on a router. Instead, you assign a management IP to the VLAN 1 interface (also called the SVI, Switch Virtual Interface). This allows you to remotely access the switch." },
+            { "type": "diagram", "diagram": "  SW1(config)# interface vlan 1\n  SW1(config-if)# ip address 192.168.1.10 255.255.255.0\n  SW1(config-if)# no shutdown\n  SW1(config-if)# exit" },
+            { "type": "keypoints", "items": [
+              "interface vlan 1 - selects the management VLAN interface.",
+              "ip address - assigns the management IP and subnet mask.",
+              "no shutdown - activates the SVI (it is off by default).",
+              "exit - returns to global config mode."
+            ]},
+            { "type": "callout", "variant": "info", "text": "The management IP is only used to reach the switch itself (e.g. via Telnet or SSH). PCs communicate through switch ports and do not use this IP as a gateway." }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Set Default Gateway",
+          "content": [
+            { "type": "heading", "text": "Allow the Switch to Reach Other Networks" },
+            { "type": "paragraph", "text": "A switch needs a default gateway so that management traffic originating from the switch can reach devices outside its local subnet — for example, when managing it remotely from a different network." },
+            { "type": "diagram", "diagram": "  SW1(config)# ip default-gateway 192.168.1.1" },
+            { "type": "tip", "text": "Set the default gateway to the IP address of the router interface on the same subnet as the switch management IP." }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Save Configuration",
+          "content": [
+            { "type": "heading", "text": "Save So the Config Survives a Reboot" },
+            { "type": "diagram", "diagram": "  SW1(config)# end\n  SW1# copy running-config startup-config\n  Destination filename [startup-config]? <- press Enter\n  [OK]" },
+            { "type": "tip", "text": "write memory is a shortcut for copy running-config startup-config. Both save your config to NVRAM." },
+            { "type": "callout", "variant": "success", "text": "You have completed Module 15: Basic Switch Configuration. You are ready for Module 16." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "sections": [
+        {
+          "id": 1,
+          "title": "Navigation Commands",
+          "content": [
+            { "type": "heading", "text": "Moving Between CLI Modes" },
+            { "type": "keypoints", "items": [
+              "enable - enters Privileged EXEC mode from User EXEC.",
+              "disable - returns to User EXEC mode.",
+              "configure terminal - enters Global Configuration mode.",
+              "exit - returns to the previous mode.",
+              "end - jumps back to Privileged EXEC from any config mode.",
+              "Ctrl+Z - keyboard shortcut for end."
+            ]}
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Management Interface Commands",
+          "content": [
+            { "type": "heading", "text": "Configuring the Switch Management IP" },
+            { "type": "keypoints", "items": [
+              "interface vlan 1 - selects the management SVI.",
+              "ip address IP mask - assigns IP address and subnet mask to the SVI.",
+              "no ip address - removes the IP from the SVI.",
+              "no shutdown - activates the SVI.",
+              "shutdown - deactivates the SVI.",
+              "ip default-gateway IP - sets the switch default gateway.",
+              "description text - adds a label to the interface."
+            ]}
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Port Commands",
+          "content": [
+            { "type": "heading", "text": "Configuring Switch Ports" },
+            { "type": "keypoints", "items": [
+              "interface fa0/1 - selects FastEthernet port 1.",
+              "interface range fa0/1 - 12 - selects a range of ports at once.",
+              "switchport mode access - sets port to access mode (connects end devices).",
+              "switchport mode trunk - sets port to trunk mode (carries multiple VLANs).",
+              "switchport access vlan 10 - assigns port to VLAN 10.",
+              "no shutdown - activates a port.",
+              "shutdown - disables a port."
+            ]},
+            { "type": "tip", "text": "Use interface range to configure multiple ports at the same time and save steps." }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Show and Verify Commands",
+          "content": [
+            { "type": "heading", "text": "Checking the Switch Status" },
+            { "type": "keypoints", "items": [
+              "show ip interface brief - summary of all interfaces and SVI status.",
+              "show interfaces - detailed statistics for all ports.",
+              "show interfaces fa0/1 - detailed stats for a specific port.",
+              "show running-config - current active configuration in RAM.",
+              "show startup-config - saved configuration in NVRAM.",
+              "show version - IOS version, uptime, and hardware information.",
+              "show vlan brief - lists all VLANs and their assigned ports.",
+              "show mac address-table - shows learned MAC addresses and their ports."
+            ]}
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Save and Reset Commands",
+          "content": [
+            { "type": "heading", "text": "Saving and Resetting Configuration" },
+            { "type": "keypoints", "items": [
+              "copy running-config startup-config - saves current config to NVRAM.",
+              "write memory - shortcut to save the configuration.",
+              "erase startup-config - wipes the saved config (factory reset).",
+              "reload - reboots the switch."
+            ]},
+            { "type": "callout", "variant": "warning", "text": "running-config lives in RAM and is lost on reboot. startup-config lives in NVRAM and persists. Always save before rebooting." },
+            { "type": "callout", "variant": "success", "text": "You have completed Module 16: Switch Command Reference. You are ready for Module 17." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "sections": [
+        {
+          "id": 1,
+          "title": "IP Address Plan",
+          "content": [
+            { "type": "heading", "text": "Network Design" },
+            { "type": "keypoints", "items": [
+              "Router R1 - Interface: Fa0/0 or Gi0/0 - IP: 192.168.1.1 - Mask: 255.255.255.0.",
+              "Switch SW1 - VLAN 1 SVI - IP: 192.168.1.10 - Mask: 255.255.255.0 - Gateway: 192.168.1.1.",
+              "PC 1 - IP: 192.168.1.2 - Mask: 255.255.255.0 - Gateway: 192.168.1.1.",
+              "PC 2 - IP: 192.168.1.3 - Mask: 255.255.255.0 - Gateway: 192.168.1.1."
+            ]},
+            { "type": "diagram", "diagram": "  Router (192.168.1.1)\n         |\n   Switch SW1 (192.168.1.10)\n       /     \\\n  PC 1        PC 2\n(192.168.1.2) (192.168.1.3)" },
+            { "type": "tip", "text": "All devices must be on the same subnet. PC default gateways point to the router, not the switch." }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Configure the Switch",
+          "content": [
+            { "type": "heading", "text": "Switch Management IP and Gateway" },
+            { "type": "diagram", "diagram": "  Switch> enable\n  Switch# configure terminal\n  Switch(config)# hostname SW1\n  SW1(config)# interface vlan 1\n  SW1(config-if)# ip address 192.168.1.10 255.255.255.0\n  SW1(config-if)# no shutdown\n  SW1(config-if)# exit\n  SW1(config)# ip default-gateway 192.168.1.1\n  SW1(config)# end\n  SW1# write memory" },
+            { "type": "callout", "variant": "info", "text": "Switch ports are active by default — you do not need to run no shutdown on individual ports unless they have been manually disabled." }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Configure the PCs",
+          "content": [
+            { "type": "heading", "text": "PC IP Configuration" },
+            { "type": "heading", "text": "PC 1" },
+            { "type": "diagram", "diagram": "  IP Address      : 192.168.1.2\n  Subnet Mask     : 255.255.255.0\n  Default Gateway : 192.168.1.1" },
+            { "type": "heading", "text": "PC 2" },
+            { "type": "diagram", "diagram": "  IP Address      : 192.168.1.3\n  Subnet Mask     : 255.255.255.0\n  Default Gateway : 192.168.1.1" },
+            { "type": "tip", "text": "Open each PC in Packet Tracer, go to Desktop > IP Configuration, select Static, and enter the values above." }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Verify the Connection",
+          "content": [
+            { "type": "heading", "text": "Test with Ping and Show Commands" },
+            { "type": "paragraph", "text": "From PC 1, ping PC 2 to confirm they can communicate through the switch:" },
+            { "type": "diagram", "diagram": "  PC1> ping 192.168.1.3\n  (Should receive 4 replies if correct)" },
+            { "type": "paragraph", "text": "From PC 1, ping the router to confirm gateway connectivity:" },
+            { "type": "diagram", "diagram": "  PC1> ping 192.168.1.1\n  (Should receive 4 replies if correct)" },
+            { "type": "paragraph", "text": "On the switch, verify the SVI and connected ports are up:" },
+            { "type": "diagram", "diagram": "  SW1# show ip interface brief\n  Interface         IP-Address     Status  Protocol\n  Vlan1             192.168.1.10   up      up\n  FastEthernet0/1   unassigned     up      up\n  FastEthernet0/2   unassigned     up      up" },
+            { "type": "callout", "variant": "warning", "text": "If Vlan1 shows down/down, check that at least one active device is connected to the switch. The SVI only comes up when a port in that VLAN is active." },
+            { "type": "callout", "variant": "success", "text": "You have completed Module 17: Practical Activity. You are ready for Module 18." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "sections": [
+        {
+          "id": 1,
+          "title": "Reading Port Status",
+          "content": [
+            { "type": "heading", "text": "What Status and Protocol Mean on a Switch" },
+            { "type": "keypoints", "items": [
+              "up / up - port is fully working and a device is connected.",
+              "down / down - no physical signal. Check the cable and connected device.",
+              "administratively down / down - port manually disabled. Run no shutdown.",
+              "up / down - physical link ok but Layer 2 issue. Check the connected device NIC."
+            ]},
+            { "type": "tip", "text": "Run show interfaces fa0/1 to get detailed error counters for a specific port." }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Common Problems",
+          "content": [
+            { "type": "heading", "text": "Problems and Solutions" },
+            { "type": "keypoints", "items": [
+              "PCs cannot ping each other - check that both PCs are on the same subnet and cables are connected.",
+              "Vlan1 SVI is down/down - no active port connected to VLAN 1. Verify cables and port status.",
+              "Cannot ping the switch management IP - confirm the SVI has no shutdown and check the PC gateway.",
+              "Config lost after reboot - run write memory before powering off.",
+              "Wrong IP on PC - re-enter IP address, subnet mask, and gateway in IP Configuration.",
+              "Port is administratively down - run no shutdown on that interface.",
+              "Wrong cable type - use a straight-through cable for PC to switch connections."
+            ]}
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Diagnostic Checklist",
+          "content": [
+            { "type": "heading", "text": "Step-by-Step Diagnosis" },
+            { "type": "keypoints", "items": [
+              "Step 1 - Run show ip interface brief and confirm Vlan1 is up/up.",
+              "Step 2 - Run show interfaces and check that connected ports are up/up.",
+              "Step 3 - Run ipconfig on each PC and confirm IP, mask, and gateway are correct.",
+              "Step 4 - Ping between PCs: ping 192.168.1.3 from PC 1.",
+              "Step 5 - If ping fails, check the cable type (straight-through for PC to Switch).",
+              "Step 6 - If a port is administratively down, run no shutdown on that interface.",
+              "Step 7 - If Vlan1 is still down, connect at least one device to a switch port in VLAN 1."
+            ]},
+            { "type": "callout", "variant": "success", "text": "You have completed Module 18: Troubleshooting Switch Connections." }
+          ]
+        }
+      ]
     }
   ]
 }
-
-
-

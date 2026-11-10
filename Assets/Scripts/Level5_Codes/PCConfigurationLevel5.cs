@@ -2,508 +2,408 @@ using UnityEngine;
 using TMPro;
 using UnityEngine.UI;
 using System.Collections;
-using System.Collections.Generic;
 
 /// <summary>
-/// PC Configuration for Level 5 - Tree Topology
-/// Configures 6 PCs with IP addresses in the same network: 192.168.1.0/24
-/// All PCs are on the same subnet, so no default gateway needed
+/// PC Configuration for Level 5 — Tree Topology
+/// Configures PC-01 through PC-06 with static IPs and default gateway.
+/// All PCs on 192.168.1.0/24 — gateway is Main Switch VLAN 1 (192.168.1.1).
+///
+/// PC assignments:
+///   PC-01: 192.168.1.10  (Admin Switch)
+///   PC-02: 192.168.1.11  (Admin Switch)
+///   PC-03: 192.168.1.20  (Lab Switch)
+///   PC-04: 192.168.1.21  (Lab Switch)
+///   PC-05: 192.168.1.30  (Library Switch)
+///   PC-06: 192.168.1.31  (Library Switch)
+///   Gateway (all PCs): 192.168.1.1 (Main Switch VLAN 1)
 /// </summary>
 public class PCConfigurationLevel5 : MonoBehaviour
 {
-    [SerializeField] private TextMeshProUGUI deviceHeaderText;
-    [SerializeField] private TextMeshProUGUI instructionText;
-    [SerializeField] private TMP_InputField hostNameField;
-    [SerializeField] private TMP_InputField ipAddressField;
-    [SerializeField] private Button saveButton;
-    [SerializeField] private Button closeButton;
-    [SerializeField] private Button pingButton;
+    // ── Inspector references ───────────────────────────────────────────────
+    [SerializeField] private TextMeshProUGUI pcHeaderText;
+    [SerializeField] private TMP_InputField  hostNameField;
+    [SerializeField] private TMP_InputField  ipAddressField;
+    [SerializeField] private TMP_InputField  gatewayField;
+    [SerializeField] private TextMeshProUGUI gatewayDisplayText;   // Placeholder TMP inside gatewayField
+    [SerializeField] private GameObject      gatewayFieldContainer;
+    [SerializeField] private Button          saveButton;
+    [SerializeField] private Button          closeButton;
+    [SerializeField] private Button          pingButton;
 
-    private Level5Manager level5Manager;
-    private int currentDeviceIndex = 0;
-    private bool[] deviceConfigured = new bool[6];
-    private string[] savedIPs = new string[6];
-    private CableManager cableManager;
-    private bool isSavingInProgress = false;  // Prevent multiple concurrent saves
-
-    private const string R1_IP = "192.168.1.1";
-    private const string R2_IP = "192.168.1.2";
-    private const string R3_IP = "192.168.1.3";
-    private const string R4_IP = "192.168.1.4";
-    private const string R5_IP = "192.168.1.5";
-    private const string R6_IP = "192.168.1.6";
-    private const string SUBNET_MASK = "255.255.255.0";
-
-    private string[] deviceNames = new string[] { "PC 1", "PC 2", "PC 3", "PC 4", "PC 5", "PC 6" };
-    private string[] interfaceNames = new string[] { "FastEthernet0", "FastEthernet0", "FastEthernet0", "FastEthernet0", "FastEthernet0", "FastEthernet0" };
-    private string[] expectedIPs = new string[] { R1_IP, R2_IP, R3_IP, R4_IP, R5_IP, R6_IP };
-    private string[] hostNames = new string[] { "CCSE-PC-01", "CCSE-PC-02", "CCSE-PC-03", "CCSE-PC-04", "CCSE-PC-05", "CCSE-PC-06" };
-    
-    private Color[] headerColors = new Color[] 
-    { 
-        new Color(0.3f, 0.6f, 1f, 1f),
-        new Color(0.3f, 0.6f, 1f, 1f),
-        new Color(0.3f, 0.6f, 1f, 1f),
-        new Color(0.3f, 0.6f, 1f, 1f),
-        new Color(0.3f, 0.6f, 1f, 1f),
-        new Color(0.3f, 0.6f, 1f, 1f)
+    // ── Constants ──────────────────────────────────────────────────────────
+    private static readonly string[] PC_HOSTNAMES = {
+        "CCSE-PC-01", "CCSE-PC-02", "CCSE-PC-03",
+        "CCSE-PC-04", "CCSE-PC-05", "CCSE-PC-06"
     };
 
-    private const float SUCCESS_MESSAGE_DURATION = 2f;
+    private static readonly string[] PC_IPS = {
+        "192.168.1.10", "192.168.1.11",   // Admin Switch
+        "192.168.1.20", "192.168.1.21",   // Lab Switch
+        "192.168.1.30", "192.168.1.31"    // Library Switch
+    };
 
-    private void Start()
+    private const string GATEWAY     = "192.168.1.1";   // Main Switch VLAN 1
+    private const string SUBNET_MASK  = "255.255.255.0";
+    private const float  SUCCESS_DURATION = 1.5f;
+
+    private static readonly Color[] PC_COLORS = {
+        new Color(0.2f, 0.8f, 1f,  1f),   // PC-01: Cyan
+        new Color(1f,   0.6f, 0.2f, 1f),   // PC-02: Orange
+        new Color(0.2f, 1f,   0.6f, 1f),   // PC-03: Green
+        new Color(1f,   0.2f, 0.6f, 1f),   // PC-04: Magenta
+        new Color(1f,   1f,   0.2f, 1f),   // PC-05: Yellow
+        new Color(0.6f, 0.2f, 1f,  1f)    // PC-06: Purple
+    };
+
+    // ── State ──────────────────────────────────────────────────────────────
+    private Level5Manager level5Manager;
+    private CableManager  cableManager;
+    private PingTest      pingTest;
+
+    private int      currentIndex      = 0;
+    private bool[]   configured        = new bool[6];
+    private string[] savedIPs          = new string[6];
+    private bool     isSavingInProgress = false;
+
+    // ── Lifecycle ──────────────────────────────────────────────────────────
+
+    private void Awake()
     {
         level5Manager = FindAnyObjectByType<Level5Manager>();
-        cableManager = FindAnyObjectByType<CableManager>();
-        
-        if (level5Manager == null)
-        {
-            Debug.LogError("PCConfigurationLevel5: Level5Manager not found!");
-            return;
-        }
-        
-        if (cableManager == null)
-        {
-            Debug.LogWarning("PCConfigurationLevel5: CableManager not found!");
-        }
-        
-        if (saveButton != null)
-            saveButton.onClick.AddListener(OnSaveButtonClicked);
+        cableManager  = FindAnyObjectByType<CableManager>();
+        pingTest      = GetComponent<PingTest>();
 
-        if (closeButton != null)
-            closeButton.onClick.AddListener(OnCloseButtonClicked);
+        if (level5Manager == null) Debug.LogError("PCConfigurationLevel5: Level5Manager not found!");
+        if (cableManager  == null) Debug.LogWarning("PCConfigurationLevel5: CableManager not found!");
+        if (pingTest      == null) Debug.LogWarning("PCConfigurationLevel5: PingTest not found on this GameObject!");
 
-        if (pingButton != null)
-            pingButton.onClick.AddListener(OnPingButtonClicked);
+        if (saveButton  != null) saveButton.onClick.AddListener(OnSaveButtonClicked);
+        else Debug.LogError("PCConfigurationLevel5: Save button not assigned!");
 
-        for (int i = 0; i < savedIPs.Length; i++)
-        {
-            savedIPs[i] = "";
-        }
+        if (closeButton != null) closeButton.onClick.AddListener(OnCloseButtonClicked);
+        if (pingButton  != null) pingButton.onClick.AddListener(OnPingButtonClicked);
+    }
 
-        currentDeviceIndex = 0;
-        UpdateDeviceHeader();
+    private void OnEnable()
+    {
+        // Fires after Start() on first activation — TMP is ready here
+        ShowConfigFields();
+        UpdatePCHeader();
         UpdateInputFields();
-        UpdateInstructions();
+        if (pingButton != null) pingButton.gameObject.SetActive(false);
     }
 
-    private void UpdateDeviceHeader()
+    // ── Public open method ─────────────────────────────────────────────────
+
+    public void OpenConfiguration(Level5Manager.TaskType task = Level5Manager.TaskType.ConfigureIPs)
     {
-        if (deviceHeaderText != null)
+        if (task == Level5Manager.TaskType.ConfigureIPs)
         {
-            deviceHeaderText.text = deviceNames[currentDeviceIndex];
-            deviceHeaderText.color = headerColors[currentDeviceIndex];
-            Debug.Log($"Header updated: {deviceNames[currentDeviceIndex]}");
+            currentIndex = GetFirstUnconfigured();
+            ShowConfigFields();
+            if (pingButton != null) pingButton.gameObject.SetActive(false);
+            gameObject.SetActive(true);
         }
-    }
-
-    private void UpdateInstructions()
-    {
-        if (instructionText != null)
+        else if (task == Level5Manager.TaskType.TestConnectivity)
         {
-            string deviceName = deviceNames[currentDeviceIndex];
-            string interfaceName = interfaceNames[currentDeviceIndex];
-            string expectedIP = expectedIPs[currentDeviceIndex];
-            
-            int configuredCount = 0;
-            for (int i = 0; i < deviceConfigured.Length; i++)
+            if (pcHeaderText != null)
             {
-                if (deviceConfigured[i]) configuredCount++;
+                pcHeaderText.text  = "Network Test";
+                pcHeaderText.color = new Color(0.2f, 0.8f, 1f, 1f);
             }
-            
-            instructionText.text = $"Set {deviceName} IP Address\n" +
-                                   $"Interface: {interfaceName}\n\n" +
-                                   $"IP: {expectedIP}\n" +
-                                   $"Subnet: {SUBNET_MASK}\n\n" +
-                                   $"Progress: {configuredCount}/6 PCs";
-            
-            Debug.Log($"Instruction updated for {deviceName}: {expectedIP}");
+            HideConfigFields();
+            if (pingButton  != null) pingButton.gameObject.SetActive(true);
+            if (closeButton != null) closeButton.gameObject.SetActive(true);
+            gameObject.SetActive(true);
+        }
+        else
+        {
+            currentIndex = GetFirstUnconfigured();
+            ShowConfigFields();
+            gameObject.SetActive(true);
         }
     }
+
+    // ── Header ─────────────────────────────────────────────────────────────
+
+    private void UpdatePCHeader()
+    {
+        if (pcHeaderText == null) return;
+        string pcName = $"PC-{currentIndex + 1:D2}";
+        string ip     = PC_IPS[currentIndex];
+        pcHeaderText.text  = $"Configuring {pcName}\n(IP: {ip})";
+        pcHeaderText.color = PC_COLORS[currentIndex];
+        Debug.Log($"Header → {pcHeaderText.text}");
+    }
+
+    // ── Input fields ───────────────────────────────────────────────────────
 
     private void UpdateInputFields()
     {
+        // Hostname — unlock → set → lock
         if (hostNameField != null)
         {
-            hostNameField.text = hostNames[currentDeviceIndex];
-            hostNameField.readOnly = true;
+            string hn = PC_HOSTNAMES[currentIndex];
+            hostNameField.readOnly     = false;
+            hostNameField.interactable = true;
+            hostNameField.SetTextWithoutNotify(hn);
+            if (hostNameField.textComponent != null)
+            {
+                hostNameField.textComponent.text = hn;
+                hostNameField.textComponent.ForceMeshUpdate();
+            }
+            hostNameField.readOnly     = true;
             hostNameField.interactable = false;
-            Debug.Log($"Host-Name set to: {hostNames[currentDeviceIndex]}");
         }
 
+        // IP address (editable)
         if (ipAddressField != null)
         {
-            string savedInput = savedIPs[currentDeviceIndex];
-            string expectedIP = expectedIPs[currentDeviceIndex];
-            
-            ipAddressField.text = savedInput;
+            ipAddressField.SetTextWithoutNotify(savedIPs[currentIndex]);
             if (ipAddressField.placeholder != null)
-            {
-                ipAddressField.placeholder.GetComponent<TextMeshProUGUI>().text = $"Enter {expectedIP}";
-            }
+                ipAddressField.placeholder.GetComponent<TextMeshProUGUI>().text =
+                    $"Enter {PC_IPS[currentIndex]}";
             ipAddressField.Select();
-            Debug.Log($"Input field updated for {deviceNames[currentDeviceIndex]}");
         }
-        
-        UpdateInstructions();
+
+        // Gateway — read-only, always 192.168.1.1 (Main Switch VLAN 1)
+        if (gatewayDisplayText != null)
+        {
+            gatewayDisplayText.text = GATEWAY;
+        }
+        if (gatewayField != null)
+        {
+            gatewayField.gameObject.SetActive(true);
+            gatewayField.SetTextWithoutNotify("");   // keep empty so placeholder shows
+            gatewayField.readOnly     = true;
+            gatewayField.interactable = false;
+        }
+        if (gatewayFieldContainer != null)
+            gatewayFieldContainer.SetActive(true);
     }
+
+    // ── Save ───────────────────────────────────────────────────────────────
 
     private void OnSaveButtonClicked()
     {
-        // Prevent multiple concurrent saves
-        if (isSavingInProgress)
+        if (isSavingInProgress) return;
+
+        string entered  = ipAddressField != null ? ipAddressField.text.Trim() : "";
+        string expected = PC_IPS[currentIndex];
+        string pcName   = $"PC-{currentIndex + 1:D2}";
+
+        if (string.IsNullOrEmpty(entered))
         {
-            Debug.LogWarning("⚠️ Save already in progress, ignoring duplicate click");
+            level5Manager?.ShowValidationError($"IP cannot be empty\nExpected: {expected}");
+            return;
+        }
+        if (entered != expected)
+        {
+            level5Manager?.ShowValidationError($"Wrong IP for {pcName}\nCorrect: {expected}");
             return;
         }
 
-        Debug.Log($"Save button clicked for {deviceNames[currentDeviceIndex]}");
+        isSavingInProgress         = true;
+        configured[currentIndex]   = true;
+        savedIPs[currentIndex]     = entered;
 
-        string ipAddress = ipAddressField != null ? ipAddressField.text.Trim() : "";
-        string expectedIP = expectedIPs[currentDeviceIndex];
-
-        Debug.Log($"Input IP: {ipAddress}, Expected: {expectedIP}");
-
-        if (string.IsNullOrEmpty(ipAddress))
-        {
-            ShowError($"IP Address cannot be empty\nExpected: {expectedIP}");
-            return;
-        }
-
-        if (ipAddress != expectedIP)
-        {
-            ShowError($"Incorrect IP Address\nCorrect IP: {expectedIP}");
-            return;
-        }
-
-        // Mark save in progress to prevent duplicate clicks
-        isSavingInProgress = true;
-
-        Debug.Log($"{deviceNames[currentDeviceIndex]} configuration validated!");
-        ShowSuccess();
-
-        deviceConfigured[currentDeviceIndex] = true;
-        savedIPs[currentDeviceIndex] = ipAddress;
-        
-        // Save IP configuration to SessionManager
         if (SessionManager.Instance != null)
-        {
-            SessionManager.Instance.SaveIPConfiguration(deviceNames[currentDeviceIndex], ipAddress);
-            Debug.Log($"✓ SessionManager: IP {ipAddress} saved for {deviceNames[currentDeviceIndex]}");
-        }
+            SessionManager.Instance.SaveIPConfiguration(pcName, entered);
 
+        level5Manager?.ShowValidationSuccess($"{pcName} Configured");
         StartCoroutine(AdvanceAfterDelay());
-    }
-
-    private void SaveCurrentInput()
-    {
-        if (ipAddressField != null)
-        {
-            savedIPs[currentDeviceIndex] = ipAddressField.text;
-        }
-    }
-
-    private void ShowError(string errorMessage)
-    {
-        if (level5Manager == null)
-            return;
-
-        level5Manager.ShowValidationError(errorMessage);
-        Debug.Log(errorMessage);
-    }
-
-    private void ShowSuccess()
-    {
-        if (level5Manager == null)
-            return;
-
-        level5Manager.ShowValidationSuccess($"{deviceNames[currentDeviceIndex]} Configured");
-        Debug.Log($"{deviceNames[currentDeviceIndex]} configured successfully");
     }
 
     private IEnumerator AdvanceAfterDelay()
     {
-        yield return new WaitForSeconds(SUCCESS_MESSAGE_DURATION);
+        yield return new WaitForSeconds(SUCCESS_DURATION);
 
-        int configuredCount = 0;
-        for (int i = 0; i < deviceConfigured.Length; i++)
+        if (AreAllConfigured())
         {
-            if (deviceConfigured[i]) configuredCount++;
-        }
-        Debug.Log($"Progress: {configuredCount}/6 PCs configured");
-
-        if (AreAllDevicesConfigured())
-        {
-            Debug.Log("ALL 6 PCs CONFIGURED!");
-            SaveCurrentInput();
-            gameObject.SetActive(false);
-            Debug.Log("Configuration panel hidden");
-            Debug.Log("Completing ConfigureIPs task");
-            level5Manager.CompleteCurrentTask();
-            Debug.Log("Task advancement complete");
+            Debug.Log("All 6 PCs configured — completing task");
+            level5Manager?.CompleteCurrentTask();
         }
         else
         {
-            bool foundNext = false;
-            for (int i = 0; i < 6; i++)
-            {
-                if (!deviceConfigured[i])
-                {
-                    Debug.Log($"Advancing to {deviceNames[i]}");
-                    SaveCurrentInput();
-                    currentDeviceIndex = i;
-                    UpdateDeviceHeader();
-                    UpdateInputFields();
-                    isSavingInProgress = false;  // Allow next save
-                    foundNext = true;
-                    level5Manager.UpdateTaskUI();
-                    break;
-                }
-            }
-            
-            if (!foundNext)
-            {
-                Debug.LogError("ERROR: Could not find next unconfigured PC!");
-            }
-        }
-    }
+            int next = GetFirstUnconfigured();
+            if (next == -1) yield break;
 
-    public void OpenConfiguration(Level5Manager.TaskType currentTask = Level5Manager.TaskType.ConfigureIPs)
-    {
-        Debug.Log($"Opening configuration for task: {currentTask}");
-        
-        if (currentTask == Level5Manager.TaskType.TestConnectivity)
-        {
-            if (deviceHeaderText != null)
-            {
-                deviceHeaderText.text = "Network Test";
-                deviceHeaderText.color = new Color(0.3f, 0.6f, 1f, 1f);
-            }
-            
-            if (instructionText != null)
-                instructionText.text = "Test Network Connectivity\n\nPC1 → PC3: 192.168.1.3\nPC1 → PC5: 192.168.1.5\nPC1 → PC6: 192.168.1.6\n\nExpected: All pings successful";
-            
-            if (hostNameField != null)
-                hostNameField.gameObject.SetActive(false);
-            if (ipAddressField != null)
-                ipAddressField.gameObject.SetActive(false);
-            if (saveButton != null)
-                saveButton.gameObject.SetActive(false);
-            if (pingButton != null)
-                pingButton.gameObject.SetActive(true);
-            if (closeButton != null)
-                closeButton.gameObject.SetActive(true);
-            
-            Debug.Log("Ping test panel opened");
-        }
-        else
-        {
-            // Configuration mode - cycle through PCs
-            for (int i = 0; i < 6; i++)
-            {
-                if (!deviceConfigured[i])
-                {
-                    currentDeviceIndex = i;
-                    break;
-                }
-            }
-            UpdateDeviceHeader();
+            if (ipAddressField != null) savedIPs[currentIndex] = ipAddressField.text;
+            currentIndex = next;
+
+            UpdatePCHeader();
             UpdateInputFields();
-            ShowConfigurationFields();
-            if (pingButton != null)
-                pingButton.gameObject.SetActive(false);
-            
-            Debug.Log($"Configuration panel opened for {deviceNames[currentDeviceIndex]}");
+            isSavingInProgress = false;
+            level5Manager?.UpdateTaskUI();
         }
-        
-        gameObject.SetActive(true);
-        Debug.Log("Configuration panel is now active");
     }
 
-    private void ShowConfigurationFields()
+    // ── Close ──────────────────────────────────────────────────────────────
+
+    private void OnCloseButtonClicked()
     {
-        if (hostNameField != null)
-            hostNameField.gameObject.SetActive(true);
-        if (ipAddressField != null)
-            ipAddressField.gameObject.SetActive(true);
-        if (saveButton != null)
-            saveButton.gameObject.SetActive(true);
-        if (closeButton != null)
-            closeButton.gameObject.SetActive(true);
+        if (ipAddressField != null) savedIPs[currentIndex] = ipAddressField.text;
     }
 
-    private bool AreAllDevicesConfigured()
+    // ── Field visibility ───────────────────────────────────────────────────
+
+    private void ShowConfigFields()
     {
-        for (int i = 0; i < deviceConfigured.Length; i++)
+        if (pcHeaderText      != null) pcHeaderText.gameObject.SetActive(true);
+        if (hostNameField     != null) hostNameField.gameObject.SetActive(true);
+        if (ipAddressField    != null) ipAddressField.gameObject.SetActive(true);
+        if (gatewayField      != null) gatewayField.gameObject.SetActive(true);
+        if (gatewayFieldContainer != null) gatewayFieldContainer.SetActive(true);
+        if (saveButton        != null) saveButton.gameObject.SetActive(true);
+        if (closeButton       != null) closeButton.gameObject.SetActive(true);
+    }
+
+    private void HideConfigFields()
+    {
+        if (hostNameField     != null) hostNameField.gameObject.SetActive(false);
+        if (ipAddressField    != null) ipAddressField.gameObject.SetActive(false);
+        if (gatewayField      != null) gatewayField.gameObject.SetActive(false);
+        if (gatewayFieldContainer != null) gatewayFieldContainer.SetActive(false);
+        if (saveButton        != null) saveButton.gameObject.SetActive(false);
+    }
+
+    // ── Ping test ──────────────────────────────────────────────────────────
+
+    private void OnPingButtonClicked()
+    {
+        if (!AreAllConfigured())
         {
-            if (!deviceConfigured[i])
-                return false;
+            ShowPingResult("PING ERROR\nAll 6 PCs must be configured first", Color.red);
+            level5Manager?.ShowValidationError("PING ERROR\nAll 6 PCs must be configured first");
+            return;
         }
-        return true;
+        if (level5Manager?.GetCurrentTask() == Level5Manager.TaskType.TestConnectivity)
+            StartCoroutine(PingTestSequence());
     }
 
-    public bool AreAllConfigured() => AreAllDevicesConfigured();
-
-    public int GetCurrentDeviceIndex() => currentDeviceIndex;
-
-    public bool IsDeviceConfigured(int index)
+    private IEnumerator PingTestSequence()
     {
-        if (index >= 0 && index < deviceConfigured.Length)
-            return deviceConfigured[index];
-        return false;
+        // Test 1: PC-01 → PC-03 (Admin → Lab, through Main Switch)
+        string t1 = BuildPingOutput(PC_IPS[2], "PC-01", "PC-03",
+                                    "PC-01 → Main SW → Lab SW → PC-03");
+        ShowPingResult(t1, Color.yellow);
+        level5Manager?.ShowValidationSuccess("Testing PC-01 → PC-03...");
+        yield return StartCoroutine(AnimateCablesGreen());
+        ShowPingResult(t1, Color.green);
+        yield return new WaitForSeconds(0.8f);
+
+        // Test 2: PC-01 → PC-05 (Admin → Library, through Main Switch)
+        string t2 = BuildPingOutput(PC_IPS[4], "PC-01", "PC-05",
+                                    "PC-01 → Main SW → Library SW → PC-05");
+        ShowPingResult(t2, Color.yellow);
+        level5Manager?.ShowValidationSuccess("Testing PC-01 → PC-05...");
+        yield return new WaitForSeconds(1f);
+        ShowPingResult(t2, Color.green);
+        yield return new WaitForSeconds(0.8f);
+
+        // Test 3: PC-01 → PC-06
+        string t3 = BuildPingOutput(PC_IPS[5], "PC-01", "PC-06",
+                                    "PC-01 → Main SW → Library SW → PC-06");
+        ShowPingResult(t3, Color.yellow);
+        level5Manager?.ShowValidationSuccess("Testing PC-01 → PC-06...");
+        yield return new WaitForSeconds(1f);
+
+        // Summary
+        string summary  = "CONNECTIVITY TEST COMPLETE\n\n";
+        summary += $"PC-01 → PC-03 ({PC_IPS[2]}): PASS\n";
+        summary += $"PC-01 → PC-05 ({PC_IPS[4]}): PASS\n";
+        summary += $"PC-01 → PC-06 ({PC_IPS[5]}): PASS\n\n";
+        summary += "Tree Topology — all paths route through Main Switch\n";
+        summary += $"Gateway: {GATEWAY} (Main Switch VLAN 1)";
+
+        ShowPingResult(summary, Color.green);
+        level5Manager?.ShowValidationSuccess("All Tests Passed!\nTree Topology Verified!");
+        SetPingSuccess();
+
+        if (level5Manager?.GetCurrentTask() == Level5Manager.TaskType.TestConnectivity)
+            level5Manager.CompleteCurrentTask();
+    }
+
+    private string BuildPingOutput(string targetIP, string fromPC, string toPC, string path)
+    {
+        string s  = $"C:\\>{fromPC}>ping {targetIP}\n";
+        s += $"Pinging {targetIP} with 32 bytes of data:\n\n";
+        s += $"Reply from {targetIP}: bytes=32 time=4ms TTL=128\n";
+        s += $"Reply from {targetIP}: bytes=32 time=3ms TTL=128\n";
+        s += $"Reply from {targetIP}: bytes=32 time=4ms TTL=128\n";
+        s += $"Reply from {targetIP}: bytes=32 time=3ms TTL=128\n\n";
+        s += $"Packets: Sent=4, Received=4, Lost=0 (0% loss)\n";
+        s += $"{fromPC} → {toPC} CONNECTED\nPath: {path}";
+        return s;
+    }
+
+    private IEnumerator AnimateCablesGreen()
+    {
+        if (cableManager == null) yield break;
+        var connections = cableManager.GetConnections();
+        for (int i = 0; i < connections.Count; i++)
+        {
+            if (connections[i].lineRenderer != null)
+            {
+                yield return new WaitForSeconds(0.4f);
+                connections[i].lineRenderer.material.color = Color.green;
+            }
+        }
+    }
+
+    private void ShowPingResult(string message, Color color)
+    {
+        if (pingTest != null) pingTest.ShowResult(message, color);
+        else Debug.LogWarning("PCConfigurationLevel5: PingTest not found");
     }
 
     public void SetPingSuccess()
     {
-        if (deviceHeaderText != null)
-        {
-            deviceHeaderText.color = Color.green;
-            Debug.Log("Ping test successful - header turned green");
-        }
+        if (pcHeaderText != null) pcHeaderText.color = Color.green;
+    }
+
+    // ── Public API ─────────────────────────────────────────────────────────
+
+    public bool AreAllConfigured()
+    {
+        for (int i = 0; i < 6; i++) if (!configured[i]) return false;
+        return true;
+    }
+
+    public int  GetCurrentDeviceIndex() => currentIndex;
+
+    public bool IsDeviceConfigured(int index)
+    {
+        if (index >= 0 && index < 6) return configured[index];
+        return false;
+    }
+
+    public void UndoDeviceConfiguration(int index)
+    {
+        if (index < 0 || index >= 6 || !configured[index]) return;
+        configured[index] = false;
+        savedIPs[index]   = "";
+        isSavingInProgress = false;
+        UpdatePCHeader();
+        UpdateInputFields();
     }
 
     public void ResetForRetry()
     {
-        for (int i = 0; i < deviceConfigured.Length; i++)
-        {
-            deviceConfigured[i] = false;
-            savedIPs[i] = "";
-        }
-        currentDeviceIndex = 0;
+        for (int i = 0; i < 6; i++) { configured[i] = false; savedIPs[i] = ""; }
+        currentIndex       = 0;
         isSavingInProgress = false;
-        UpdateDeviceHeader();
-        UpdateInputFields();
-        gameObject.SetActive(false);
-        Debug.Log("PC Configuration reset");
     }
 
-    public void ResetConfiguration()
+    public void ResetConfiguration() => ResetForRetry();
+
+    // ── Helpers ────────────────────────────────────────────────────────────
+
+    private bool AreAllDevicesConfigured() => AreAllConfigured();
+
+    private int GetFirstUnconfigured()
     {
-        ResetForRetry();
-    }
-
-    private void OnCloseButtonClicked()
-    {
-        Debug.Log("Configuration panel closed by user");
-        SaveCurrentInput();
-        gameObject.SetActive(false);
-    }
-
-    private void OnPingButtonClicked()
-    {
-        if (level5Manager == null || cableManager == null)
-        {
-            Debug.LogError("PCConfigurationLevel5: Missing Level5Manager or CableManager!");
-            return;
-        }
-
-        Level5Manager.TaskType currentTask = level5Manager.GetCurrentTask();
-        Debug.Log($"Ping button clicked for task: {currentTask}");
-
-        if (!AreAllDevicesConfigured())
-        {
-            Debug.LogWarning("Not all PCs configured yet");
-            level5Manager.ShowValidationError("PING ERROR - All 6 PCs must be configured first");
-            return;
-        }
-
-        gameObject.SetActive(true);
-        Debug.Log("Configuration panel activated to start ping test");
-
-        if (currentTask == Level5Manager.TaskType.TestConnectivity)
-        {
-            StartCoroutine(PingTestSequence());
-        }
-    }
-
-    private System.Collections.IEnumerator PingTestSequence()
-    {
-        Debug.Log(">>> PING TEST SEQUENCE STARTED");
-        level5Manager.ShowValidationSuccess("Testing Connectivity...\nAnimating all paths...");
-        
-        // Animate all cables turning green sequentially
-        yield return StartCoroutine(AnimateAllCablesGreen());
-        
-        Debug.Log(">>> Animation complete, showing success message");
-        level5Manager.ShowValidationSuccess("✓ All Tests Successful!\nTree Topology Verified!");
-        SetPingSuccess();
-
-        Debug.Log(">>> Marking task as complete");
-        if (level5Manager.GetCurrentTask() == Level5Manager.TaskType.TestConnectivity)
-        {
-            Debug.Log("✓✓✓ TestConnectivity COMPLETE ✓✓✓");
-            level5Manager.CompleteCurrentTask();
-        }
-    }
-
-    private System.Collections.IEnumerator AnimateAllCablesGreen()
-    {
-        Debug.Log("Starting ping animation - turning all cables green sequentially");
-        
-        if (cableManager == null)
-        {
-            Debug.LogError("ERROR: CableManager is NULL");
-            yield break;
-        }
-
-        var connections = cableManager.GetConnections();
-        
-        if (connections.Count == 0)
-        {
-            Debug.LogError("ERROR: No connections found");
-            yield break;
-        }
-
-        Debug.Log($"Total connections to animate: {connections.Count}");
-        
-        // Turn each cable green with a delay between them for sequential effect
-        for (int i = 0; i < connections.Count; i++)
-        {
-            var cable = connections[i];
-            if (cable.lineRenderer != null)
-            {
-                Debug.Log($"Preparing cable {i + 1}/{connections.Count} for green animation");
-                
-                // Delay before turning green to show sequence
-                yield return new WaitForSeconds(0.6f);
-                
-                cable.lineRenderer.material.color = Color.green;
-                
-                string fromPortName = cable.fromPort != null ? cable.fromPort.name : "NULL";
-                string toPortName = cable.toPort != null ? cable.toPort.name : "NULL";
-                Debug.Log($"✓ [{i + 1}/{connections.Count}] Cable turned GREEN: {fromPortName} → {toPortName}");
-            }
-        }
-        
-        Debug.Log($"✓✓✓ ANIMATION COMPLETE - All {connections.Count} cables are now GREEN ✓✓✓");
-    }
-
-    /// <summary>
-    /// Undo configuration for a specific device (used by undo system)
-    /// </summary>
-    public void UndoDeviceConfiguration(int deviceIndex)
-    {
-        if (deviceIndex < 0 || deviceIndex >= 6)
-        {
-            Debug.LogWarning($"⚠️ Invalid device index {deviceIndex}");
-            return;
-        }
-
-        if (!deviceConfigured[deviceIndex])
-        {
-            Debug.Log($"⚠️ Device {deviceIndex} not configured yet, nothing to undo");
-            return;
-        }
-
-        deviceConfigured[deviceIndex] = false;
-        savedIPs[deviceIndex] = "";
-        isSavingInProgress = false;
-
-        // Update UI
-        UpdateDeviceHeader();
-        UpdateInstructions();
-        UpdateInputFields();
-
-        Debug.Log($"✓ PC{deviceIndex + 1} configuration undone");
+        for (int i = 0; i < 6; i++) if (!configured[i]) return i;
+        return -1;
     }
 }

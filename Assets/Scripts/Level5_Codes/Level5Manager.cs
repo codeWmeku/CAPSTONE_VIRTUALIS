@@ -62,7 +62,6 @@ public class Level5Manager : MonoBehaviour
         PlacePC4 = 8,
         PlacePC5 = 9,
         PlacePC6 = 10,
-        // Cable connections: 9 connections total for tree topology
         ConnectMainToAdmin = 11,
         ConnectMainToLab = 12,
         ConnectMainToLibrary = 13,
@@ -72,8 +71,9 @@ public class Level5Manager : MonoBehaviour
         ConnectPC4 = 17,
         ConnectPC5 = 18,
         ConnectPC6 = 19,
-        ConfigureIPs = 20,
-        TestConnectivity = 21
+        ConfigureSwitches = 20,   // Configure VLAN 1 on all 4 switches
+        ConfigureIPs = 21,        // Configure IPs on all 6 PCs
+        TestConnectivity = 22
     }
 
     [SerializeField] private TextMeshProUGUI taskText;
@@ -95,6 +95,7 @@ public class Level5Manager : MonoBehaviour
     [SerializeField] private GameObject switchPrefab;
     [SerializeField] private GameObject pcPrefab;
     [SerializeField] private PCConfigurationLevel5 pcConfigurationPanel;
+    [SerializeField] private SwitchConfigurationLevel5 switchConfigurationPanel;
     [SerializeField] private GameObject cableBgPanel;
     [SerializeField] private GameObject stCableIndicator;
     [SerializeField] private GameObject coCableIndicator;
@@ -103,7 +104,7 @@ public class Level5Manager : MonoBehaviour
     private CableManager cableManager;
     private CollisionChecker collisionChecker;
     private TaskType currentTask = TaskType.PlaceMainSwitch;
-    private bool[] completedTasks = new bool[21];
+    private bool[] completedTasks = new bool[22];
     
     private enum DeviceMode
     {
@@ -240,7 +241,27 @@ public class Level5Manager : MonoBehaviour
     private void InitializeLevel()
     {
         Debug.Log("Level 5 initialized - Tree Topology");
-        
+
+        // Resolve switch config panel
+        if (switchConfigurationPanel == null)
+        {
+            switchConfigurationPanel = FindAnyObjectByType<SwitchConfigurationLevel5>(FindObjectsInactive.Include);
+            if (switchConfigurationPanel != null)
+                Debug.Log("✓ SwitchConfigurationLevel5 auto-found at init");
+            else
+                Debug.LogError("❌ SwitchConfigurationLevel5 NOT FOUND in scene!");
+        }
+
+        // Resolve PC config panel — find even if inactive
+        if (pcConfigurationPanel == null)
+        {
+            pcConfigurationPanel = FindAnyObjectByType<PCConfigurationLevel5>(FindObjectsInactive.Include);
+            if (pcConfigurationPanel != null)
+                Debug.Log("✓ PCConfigurationLevel5 auto-found at init");
+            else
+                Debug.LogError("❌ PCConfigurationLevel5 NOT FOUND in scene!");
+        }
+
         // Turn off both cable indicators at startup
         if (stCableIndicator != null)
             stCableIndicator.SetActive(false);
@@ -476,13 +497,13 @@ public class Level5Manager : MonoBehaviour
 
     private void OnConfigureButtonClicked()
     {
-        bool isConfigurable = (currentTask == TaskType.ConfigureIPs || 
+        bool isConfigurable = (currentTask == TaskType.ConfigureSwitches ||
+                               currentTask == TaskType.ConfigureIPs ||
                                currentTask == TaskType.TestConnectivity);
 
         if (!isConfigurable)
         {
             ShowValidationError("CONFIGURATION\nNot available for this task");
-            Debug.Log($"Configuration called but current task is {currentTask}");
             return;
         }
 
@@ -493,15 +514,33 @@ public class Level5Manager : MonoBehaviour
             return;
         }
 
+        // ── Switch configuration (Task 20) ─────────────────────────────
+        if (currentTask == TaskType.ConfigureSwitches)
+        {
+            if (switchConfigurationPanel == null)
+                switchConfigurationPanel = FindAnyObjectByType<SwitchConfigurationLevel5>(FindObjectsInactive.Include);
+
+            if (switchConfigurationPanel != null)
+            {
+                Debug.Log("Opening Switch Configuration panel");
+                switchConfigurationPanel.OpenConfiguration();
+            }
+            else
+                Debug.LogError("SwitchConfigurationLevel5 panel not found!");
+            return;
+        }
+
+        // ── PC configuration (Task 21) and ping (Task 22) ──────────────
+        if (pcConfigurationPanel == null)
+            pcConfigurationPanel = FindAnyObjectByType<PCConfigurationLevel5>(FindObjectsInactive.Include);
+
         if (pcConfigurationPanel != null)
         {
             Debug.Log("Opening PC Configuration panel for task: " + currentTask);
             pcConfigurationPanel.OpenConfiguration(currentTask);
         }
         else
-        {
-            Debug.LogError("PC Configuration panel not found!");
-        }
+            Debug.LogError("PCConfigurationLevel5 panel not found!");
     }
 
     private void OnPingButtonClicked()
@@ -509,8 +548,11 @@ public class Level5Manager : MonoBehaviour
         Debug.Log($"Ping button clicked for task: {currentTask}");
 
         if (pcConfigurationPanel == null)
+            pcConfigurationPanel = FindAnyObjectByType<PCConfigurationLevel5>(FindObjectsInactive.Include);
+
+        if (pcConfigurationPanel == null)
         {
-            Debug.LogError("PC Configuration panel not assigned!");
+            Debug.LogError("PC Configuration panel not found!");
             ShowValidationError("PING ERROR\nConfiguration panel not found");
             return;
         }
@@ -518,7 +560,6 @@ public class Level5Manager : MonoBehaviour
         if (!AreAllDevicesConfigured())
         {
             ShowValidationError("PING ERROR\nAll 6 PCs must be configured first");
-            Debug.Log("Not all PCs configured");
             return;
         }
 
@@ -804,7 +845,7 @@ public class Level5Manager : MonoBehaviour
         currentMode = DeviceMode.None;
         isPlacementModeActive = false;
         
-        completedTasks = new bool[21];
+        completedTasks = new bool[22];
         
         if (mainSwitch != null) Destroy(mainSwitch);
         if (adminSwitch != null) Destroy(adminSwitch);
@@ -841,6 +882,11 @@ public class Level5Manager : MonoBehaviour
         if (pcConfigurationPanel != null)
         {
             pcConfigurationPanel.ResetForRetry();
+        }
+
+        if (switchConfigurationPanel != null)
+        {
+            switchConfigurationPanel.ResetForRetry();
         }
 
         if (evaluationButton != null)
@@ -884,7 +930,7 @@ public class Level5Manager : MonoBehaviour
                 return;
             }
 
-            mainSwitch = Instantiate(switchPrefab, pose.position, pose.rotation);
+            mainSwitch = PlacementUtils.InstantiateOnSurface(switchPrefab, pose.position, pose.rotation);
             collisionChecker.RegisterDevice(mainSwitch);
             EnsureSwitchPorts(mainSwitch);
             
@@ -912,7 +958,7 @@ public class Level5Manager : MonoBehaviour
                 return;
             }
 
-            adminSwitch = Instantiate(switchPrefab, pose.position, pose.rotation);
+            adminSwitch = PlacementUtils.InstantiateOnSurface(switchPrefab, pose.position, pose.rotation);
             collisionChecker.RegisterDevice(adminSwitch);
             EnsureSwitchPorts(adminSwitch);
             
@@ -940,7 +986,7 @@ public class Level5Manager : MonoBehaviour
                 return;
             }
 
-            labSwitch = Instantiate(switchPrefab, pose.position, pose.rotation);
+            labSwitch = PlacementUtils.InstantiateOnSurface(switchPrefab, pose.position, pose.rotation);
             collisionChecker.RegisterDevice(labSwitch);
             EnsureSwitchPorts(labSwitch);
             
@@ -968,7 +1014,7 @@ public class Level5Manager : MonoBehaviour
                 return;
             }
 
-            librarySwitch = Instantiate(switchPrefab, pose.position, pose.rotation);
+            librarySwitch = PlacementUtils.InstantiateOnSurface(switchPrefab, pose.position, pose.rotation);
             collisionChecker.RegisterDevice(librarySwitch);
             EnsureSwitchPorts(librarySwitch);
             
@@ -1003,7 +1049,7 @@ public class Level5Manager : MonoBehaviour
                 return;
             }
 
-            pcDevice = Instantiate(pcPrefab, pose.position, pose.rotation);
+            pcDevice = PlacementUtils.InstantiateOnSurface(pcPrefab, pose.position, pose.rotation);
             collisionChecker.RegisterDevice(pcDevice);
             EnsurePCPorts(pcDevice);
             
@@ -1273,13 +1319,47 @@ public class Level5Manager : MonoBehaviour
                                    "Drag from PC6 NIC Fa0/1\n" +
                                    "to Library Switch Fa0/2",
             
-            TaskType.ConfigureIPs => GetConfigurationInstruction(),
-            
-            TaskType.TestConnectivity => "Test Network Connectivity\n\n" +
-                                         "Open the configuration panel\n" +
-                                         "Click the PING button\n\n" +
-                                         "Test: PC1 → PC3, PC1 → PC5, PC1 → PC6\n" +
-                                         "Expected: All pings successful via Main Switch tree topology",
+            TaskType.ConfigureSwitches =>
+                                   "📋 WORK ORDER #L5-20\n" +
+                                   "Switch Config — VLAN 1 Management IPs\n\n" +
+                                   "Assign a management IP to each\n" +
+                                   "switch's VLAN 1 interface so the\n" +
+                                   "network can be remotely managed.\n\n" +
+                                   "▶ Tap CONFIGURE\n" +
+                                   "  CLI Steps per switch:\n" +
+                                   "  config t\n" +
+                                   "  interface vlan 1\n" +
+                                   "  ip address <IP> 255.255.255.0\n" +
+                                   "  Tap SAVE\n\n" +
+                                   "  Main SW:    192.168.1.1\n" +
+                                   "  Admin SW:   192.168.1.2\n" +
+                                   "  Lab SW:     192.168.1.3\n" +
+                                   "  Library SW: 192.168.1.4",
+
+            TaskType.ConfigureIPs =>
+                                   "📋 WORK ORDER #L5-21\n" +
+                                   "PC Config — Assign Station IPs\n\n" +
+                                   "Assign static IPs and gateway\n" +
+                                   "to each workstation.\n\n" +
+                                   "▶ Tap CONFIGURE\n" +
+                                   "  PC-01: 192.168.1.10  GW: 192.168.1.1\n" +
+                                   "  PC-02: 192.168.1.11  GW: 192.168.1.1\n" +
+                                   "  PC-03: 192.168.1.20  GW: 192.168.1.1\n" +
+                                   "  PC-04: 192.168.1.21  GW: 192.168.1.1\n" +
+                                   "  PC-05: 192.168.1.30  GW: 192.168.1.1\n" +
+                                   "  PC-06: 192.168.1.31  GW: 192.168.1.1\n" +
+                                   "  Tap SAVE after each.",
+
+            TaskType.TestConnectivity =>
+                                   "📋 WORK ORDER #L5-22\n" +
+                                   "Sign-Off Test — Tree Connectivity\n\n" +
+                                   "Verify all devices can communicate\n" +
+                                   "through the tree topology.\n\n" +
+                                   "▶ Tap PING\n" +
+                                   "  PC-01 → PC-03 (192.168.1.20)\n" +
+                                   "  PC-01 → PC-05 (192.168.1.30)\n" +
+                                   "  PC-01 → PC-06 (192.168.1.31)\n" +
+                                   "  All traffic routes via Main Switch.",
             
             _ => "✓ LEVEL 5 COMPLETE\n\n" +
                  "Successfully built and tested a\nTree Topology network!"
@@ -1348,7 +1428,8 @@ public class Level5Manager : MonoBehaviour
             "Connect PC 4",
             "Connect PC 5",
             "Connect PC 6",
-            "Configure IP Addresses",
+            "Configure Switches (VLAN 1)",
+            "Configure PC IPs",
             "Test Connectivity"
         };
 
@@ -1388,7 +1469,7 @@ public class Level5Manager : MonoBehaviour
         
         // Calculate scroll position based on current task with centered viewport
         int currentTaskLine = (int)currentTask - 1;
-        float progress = (float)currentTaskLine / 20f; // 21 tasks = 20f
+        float progress = (float)currentTaskLine / 21f; // 22 tasks = 21f
         float halfViewport = (302f / 800f) * 0.5f;
         float targetScrollPosition = Mathf.Max(0f, progress - halfViewport);
         targetScrollPosition = Mathf.Clamp01(targetScrollPosition);
@@ -1432,11 +1513,12 @@ public class Level5Manager : MonoBehaviour
     {
         HideAllPorts();
 
-        // Show configure button only during ConfigureIPs and TestConnectivity
+        // Show configure button for switch config, PC config, and test tasks
         if (configureButton != null)
         {
-            bool showConfigureButton = (currentTask == TaskType.ConfigureIPs || 
-                                       currentTask == TaskType.TestConnectivity);
+            bool showConfigureButton = (currentTask == TaskType.ConfigureSwitches ||
+                                        currentTask == TaskType.ConfigureIPs ||
+                                        currentTask == TaskType.TestConnectivity);
             configureButton.gameObject.SetActive(showConfigureButton);
         }
 
@@ -1610,7 +1692,7 @@ public class Level5Manager : MonoBehaviour
 
     public void AdvanceTask()
     {
-        if ((int)currentTask < 22)
+        if ((int)currentTask < 23)
         {
             currentTask = (TaskType)((int)currentTask + 1);
             Debug.Log($"Advanced to Task {(int)currentTask}");

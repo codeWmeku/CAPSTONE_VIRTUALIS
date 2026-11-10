@@ -52,6 +52,7 @@ public class Level1Manager : MonoBehaviour
     [SerializeField] private PCConfiguration pcConfigurationPanel;  // PC Configuration panel with gateway, subnet mask
     [SerializeField] private TextMeshProUGUI progressText;
     [SerializeField] private TextMeshProUGUI checklistText;
+    [SerializeField] private ScrollRect checklistScrollRect;
 
     // Visual indicators for cable selection
     [SerializeField] private GameObject cableBgPanel;     // The Cable_Bg panel that contains buttons
@@ -924,7 +925,7 @@ public class Level1Manager : MonoBehaviour
                 return;
             }
 
-            wifiDevice = Instantiate(wifiPrefab, pose.position, pose.rotation);
+            wifiDevice = PlacementUtils.InstantiateOnSurface(wifiPrefab, pose.position, pose.rotation);
             
             // Add rotation capability
             if (wifiDevice.GetComponent<RotationIndicator>() == null)
@@ -966,7 +967,7 @@ public class Level1Manager : MonoBehaviour
                 return;
             }
 
-            routerDevice = Instantiate(routerPrefab, pose.position, pose.rotation);
+            routerDevice = PlacementUtils.InstantiateOnSurface(routerPrefab, pose.position, pose.rotation);
             
             // Add rotation capability
             if (routerDevice.GetComponent<RotationIndicator>() == null)
@@ -1008,7 +1009,7 @@ public class Level1Manager : MonoBehaviour
                 return;
             }
 
-            pcDevice = Instantiate(pcPrefab, pose.position, pose.rotation);
+            pcDevice = PlacementUtils.InstantiateOnSurface(pcPrefab, pose.position, pose.rotation);
             
             // Add rotation capability
             if (pcDevice.GetComponent<RotationIndicator>() == null)
@@ -1103,7 +1104,7 @@ public class Level1Manager : MonoBehaviour
 
         taskText.text = errorMessage;
         taskText.color = Color.red;
-        errorDisplayEndTime = Time.time + 3f; // Show for 3 seconds
+        errorDisplayEndTime = Time.time + 1.5f; // Show for 1.5 seconds
 
         // Track error in LevelScorer
         if (LevelScorer.Instance != null)
@@ -1122,59 +1123,118 @@ public class Level1Manager : MonoBehaviour
 
         taskText.text = successMessage;
         taskText.color = Color.green;
-        errorDisplayEndTime = Time.time + 2f; // Show for 2 seconds before auto-advancing
+        errorDisplayEndTime = Time.time + 1f; // Show for 1 second before auto-advancing
     }
 
     private void UpdateTaskUI()
     {
         string taskInstruction = currentTask switch
         {
-            TaskType.PlaceWiFi => "Click WiFi button, then tap to place\nWireless Access Point (AP)\n\n" +
-                                  "WiFi broadcasts wireless signal enabling\ndevices to connect without cables.",
-            
-            TaskType.PlaceRouter => "Click Router button, then tap to place\nNetwork Router\n\n" +
-                                    "Router manages traffic between WiFi and\nwired networks using routing tables.",
-            
-            TaskType.PlacePC => "Click PC button, then tap to place\nPersonal Computer\n\n" +
-                                "PC connects to network via Network Interface Card (NIC) Fa0/1\nto send and receive data.",
-            
-            TaskType.ConnectWiFiToRouter => "Click Straight-Through Cable button\nDrag from WiFi port to Router Fa0/0\n\n" +
-                                            "ST cable connects AP to Router FastEthernet input\nfor wireless signal handoff to network.",
-            
-            TaskType.ConnectRouterToPC => "Click Straight-Through Cable button\nDrag from Router Fa0/1 to PC NIC Fa0/1\n\n" +
-                                          "ST cable connects Router output to PC Network Interface\nCompleting the network path.",
-            
-            TaskType.ConfigureRouter => "Configure Router Gateway Interface Fa0/1\n\n" +
-                                       "Steps:\n" +
-                                       "1. Type: config t\n" +
-                                       "2. Type: interface fa0/1\n" +
-                                       "3. Type: ip address 192.168.1.1 255.255.255.0\n\n" +
-                                       "This sets the gateway that PCs will use to connect.",
-            
-            TaskType.ConfigurePC => "Configure PC Network Interface\n\n" +
-                                    "• Host-Name: Device identifier (e.g., CCSE-01)\n" +
-                                    "• IP Address: 192.168.1.2 (unique on network)\n" +
-                                    "• Gateway: AUTO (filled after router config)\n" +
-                                    "• Subnet Mask: 255.255.255.0 (network boundary)\n\n" +
-                                    "Gateway must equal Router Fa0/1: 192.168.1.1",
-            
-            TaskType.TestConnection => "Ping the Gateway (192.168.1.1\n\n" +
-                                       "Steps:\n" +
-                                       "1. Enter target IP: 192.168.1.2\n" +
-                                       "2. Click Ping Button\n\n" +
-                                       "Verifies end-to-end connectivity from PC through\nrouter to the gateway interface.",
-            
+            TaskType.PlaceWiFi =>
+                "📋 WORK ORDER #L1-01\n" +
+                "Hillview Office — Ground Floor\n\n" +
+                "The receptionist just called — nobody\n" +
+                "on the ground floor has Wi-Fi.\n\n" +
+                "Your first job: mount the Wireless\n" +
+                "Access Point near the front desk.\n\n" +
+                "▶ Tap WIFI, then tap the floor\n" +
+                "  to position the access point.",
+
+            TaskType.PlaceRouter =>
+                "📋 WORK ORDER #L1-02\n" +
+                "Hillview Office — Server Closet\n\n" +
+                "Good — the AP is up. Now it needs\n" +
+                "something to route traffic through.\n\n" +
+                "Grab the edge router from the rack\n" +
+                "and place it in the server closet.\n\n" +
+                "▶ Tap ROUTER, then tap the floor\n" +
+                "  to position the router.",
+
+            TaskType.PlacePC =>
+                "📋 WORK ORDER #L1-03\n" +
+                "Hillview Office — Reception Desk\n\n" +
+                "The router is racked. Now set up\n" +
+                "the reception desktop PC — this\n" +
+                "will be the first wired endpoint\n" +
+                "on the network.\n\n" +
+                "▶ Tap PC, then tap the floor\n" +
+                "  to position the computer.",
+
+            TaskType.ConnectWiFiToRouter =>
+                "📋 WORK ORDER #L1-04\n" +
+                "Cabling: AP → Router\n\n" +
+                "The AP needs a wired uplink to\n" +
+                "the router. Use a Straight-Through\n" +
+                "cable — same device type on both\n" +
+                "ends (AP out → Router Fa0/0).\n\n" +
+                "▶ Tap ST CABLE\n" +
+                "  Drag from the AP port\n" +
+                "  to the Router Fa0/0 port.",
+
+            TaskType.ConnectRouterToPC =>
+                "📋 WORK ORDER #L1-05\n" +
+                "Cabling: Router → Reception PC\n\n" +
+                "Run a patch cable from the router\n" +
+                "down to the reception desk.\n" +
+                "Straight-Through again — router\n" +
+                "to PC is always ST.\n\n" +
+                "▶ Tap ST CABLE\n" +
+                "  Drag from Router Fa0/1\n" +
+                "  to PC NIC Fa0/1.",
+
+            TaskType.ConfigureRouter =>
+                "📋 WORK ORDER #L1-06\n" +
+                "Router Config — Gateway IP\n\n" +
+                "Physical cabling done. Now log in\n" +
+                "to the router CLI and assign the\n" +
+                "gateway IP on interface Fa0/1.\n\n" +
+                "This address (192.168.1.1) is what\n" +
+                "every device on the floor will use\n" +
+                "as its default gateway.\n\n" +
+                "▶ Tap CONFIGURE\n" +
+                "  Enter IP: 192.168.1.1\n" +
+                "  Tap SAVE.",
+
+            TaskType.ConfigurePC =>
+                "📋 WORK ORDER #L1-07\n" +
+                "PC Config — Reception Desk\n\n" +
+                "Router is live. Now give the\n" +
+                "reception PC its network identity:\n" +
+                "a static IP on the same subnet\n" +
+                "as the router gateway.\n\n" +
+                "▶ Tap CONFIGURE\n" +
+                "  IP Address: 192.168.1.2\n" +
+                "  Gateway: 192.168.1.1\n" +
+                "  Subnet: 255.255.255.0\n" +
+                "  Tap SAVE.",
+
+            TaskType.TestConnection =>
+                "📋 WORK ORDER #L1-08\n" +
+                "Sign-Off Test — Ping the Gateway\n\n" +
+                "Before you close this ticket, the\n" +
+                "client needs proof the PC can reach\n" +
+                "the router. Run a ping from the\n" +
+                "reception PC to the gateway.\n\n" +
+                "A successful reply = network live.\n\n" +
+                "▶ Tap PING\n" +
+                "  Target: 192.168.1.1\n" +
+                "  Wait for green reply.",
+
             _ => "Unknown Task"
         };
 
-        // Show completion message ONLY when TestConnection task is actually completed
-        // Do NOT show it while TestConnection task is in progress
         if (currentTask > TaskType.TestConnection)
         {
-            // Only show completion if we've advanced PAST TestConnection (meaning it's done)
-            taskInstruction = "✓ LEVEL 1 COMPLETE\n\n" +
-                             "Successfully configured network with static IP.\n" +
-                             "Click Evaluation to review your performance!";
+            taskInstruction =
+                "✅ TICKET CLOSED — Level 1 Done!\n\n" +
+                "Hillview ground floor is online.\n" +
+                "The reception PC has internet\n" +
+                "access through the AP and router.\n\n" +
+                "What you just built:\n" +
+                "  AP → Router → PC\n" +
+                "  Single subnet: 192.168.1.0/24\n" +
+                "  Gateway: 192.168.1.1\n\n" +
+                "▶ Tap EVALUATION to finish.";
             Debug.Log("🎉 All tasks completed - showing completion message");
         }
 
@@ -1275,6 +1335,48 @@ public class Level1Manager : MonoBehaviour
         }
 
         checklistText.text = checklist.TrimEnd(); // Remove trailing newline
+        AutoScrollChecklist();
+    }
+
+    private void AutoScrollChecklist()
+    {
+        if (checklistScrollRect == null)
+            return;
+
+        // Disable elastic scrolling to prevent bounce-back
+        checklistScrollRect.elasticity = 0f;
+
+        StartCoroutine(SmoothScrollToCurrentTask());
+    }
+
+    private System.Collections.IEnumerator SmoothScrollToCurrentTask()
+    {
+        yield return new WaitForEndOfFrame(); // Wait one frame for layout to update
+
+        // Calculate scroll position based on current task with centered viewport
+        int currentTaskLine = (int)currentTask - 1;
+        float progress = (float)currentTaskLine / 7f; // 8 tasks = 7f
+        float halfViewport = (302f / 800f) * 0.5f;
+        float targetScrollPosition = Mathf.Max(0f, progress - halfViewport);
+        targetScrollPosition = Mathf.Clamp01(targetScrollPosition);
+
+        // Smooth scroll over 0.3 seconds
+        float scrollTime = 0.3f;
+        float elapsedTime = 0f;
+        float startPosition = checklistScrollRect.verticalNormalizedPosition;
+        float endPosition = 1f - targetScrollPosition; // Invert for vertical scrolling
+
+        while (elapsedTime < scrollTime)
+        {
+            elapsedTime += Time.deltaTime;
+            float t = elapsedTime / scrollTime;
+            t = Mathf.SmoothStep(0f, 1f, t); // Ease out animation
+            checklistScrollRect.verticalNormalizedPosition = Mathf.Lerp(startPosition, endPosition, t);
+            yield return null;
+        }
+
+        // Ensure final position is set precisely
+        checklistScrollRect.verticalNormalizedPosition = endPosition;
     }
 
     private void CheckConnectionTasks()
@@ -1473,7 +1575,7 @@ public class Level1Manager : MonoBehaviour
 
         taskText.text = errorMessage;
         taskText.color = Color.red; // Red color for errors
-        errorDisplayEndTime = Time.time + 3f; // Display for 3 seconds
+        errorDisplayEndTime = Time.time + 1.5f; // Display for 1.5 seconds
         
         // Log error to LevelScorer (-1 point)
         if (LevelScorer.Instance != null)

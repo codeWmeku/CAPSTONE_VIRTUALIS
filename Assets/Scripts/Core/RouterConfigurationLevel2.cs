@@ -49,7 +49,7 @@ public class RouterConfigurationLevel2 : MonoBehaviour
     // Networking constants
     private const string GATEWAY_IP = "192.168.1.1";
     private const string SUBNET_MASK = "255.255.255.0";
-    private const float SUCCESS_MESSAGE_DURATION = 2f;
+    private const float SUCCESS_MESSAGE_DURATION = 0.8f;
     
     private bool isSavingInProgress = false;
     private bool isRouterConfigured = false;

@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+﻿﻿﻿﻿using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using UnityEngine.EventSystems;
@@ -22,11 +22,12 @@ public class Level4Manager : MonoBehaviour
         ConnectR1R2 = 10,
         ConnectR1R3 = 11,
         ConnectR2R3 = 12,
-        ConfigureIPs = 13,
-        TestPC1toPC2 = 14,
-        TestPC1toPC3 = 15,
-        SimulateFailure = 16,
-        TestAfterFailure = 17
+        ConfigureRouters = 13,
+        ConfigureIPs = 14,
+        TestPC1toPC2 = 15,
+        TestPC1toPC3 = 16,
+        SimulateFailure = 17,
+        TestAfterFailure = 18
     }
 
     [SerializeField] private TextMeshProUGUI taskText;
@@ -48,6 +49,7 @@ public class Level4Manager : MonoBehaviour
     [SerializeField] private GameObject routerPrefab;
     [SerializeField] private GameObject pcPrefab;
     [SerializeField] private PCConfigurationLevel4 pcConfigurationPanel;
+    [SerializeField] private RouterConfigurationLevel4 routerConfigurationPanel;
     [SerializeField] private GameObject cableBgPanel;
     [SerializeField] private GameObject stCableIndicator;
     [SerializeField] private GameObject coCableIndicator;
@@ -56,7 +58,7 @@ public class Level4Manager : MonoBehaviour
     private CableManager cableManager;
     private CollisionChecker collisionChecker;
     private TaskType currentTask = TaskType.PlaceRouter1;
-    private bool[] completedTasks = new bool[17];
+    private bool[] completedTasks = new bool[18];
     
     private enum DeviceMode
     {
@@ -190,13 +192,13 @@ public class Level4Manager : MonoBehaviour
     private void InitializeLevel()
     {
         Debug.Log("Level 4 initialized - Mesh Topology");
-        
+
         // Turn off both cable indicators at startup
         if (stCableIndicator != null)
             stCableIndicator.SetActive(false);
         if (coCableIndicator != null)
             coCableIndicator.SetActive(false);
-        
+
         UpdateTaskUI();
         UpdateProgressUI();
         UpdatePortVisibility();
@@ -386,28 +388,46 @@ public class Level4Manager : MonoBehaviour
 
     private void OnConfigureButtonClicked()
     {
-        bool isConfigurable = (currentTask == TaskType.ConfigureIPs || 
-                               currentTask == TaskType.TestPC1toPC2 ||
-                               currentTask == TaskType.TestPC1toPC3 ||
-                               currentTask == TaskType.TestAfterFailure);
-
-        if (!isConfigurable)
+        // Route to the appropriate panel based on current task
+        // Router config panel for tasks 1-13, PC config panel for tasks 14+
+        if (currentTask <= TaskType.ConfigureRouters)
         {
-            ShowValidationError("CONFIGURATION\nNot available for this task");
-            Debug.Log($"Configuration called but current task is {currentTask}");
+            // Fallback: auto-find if Inspector reference is missing
+            if (routerConfigurationPanel == null)
+            {
+                routerConfigurationPanel = FindAnyObjectByType<RouterConfigurationLevel4>(FindObjectsInactive.Include);
+                Debug.Log(routerConfigurationPanel != null
+                    ? "✓ RouterConfigurationLevel4 auto-found"
+                    : "❌ RouterConfigurationLevel4 not found in scene!");
+            }
+
+            if (routerConfigurationPanel != null)
+            {
+                Debug.Log("Opening Router Configuration panel");
+                routerConfigurationPanel.gameObject.SetActive(true);
+                routerConfigurationPanel.OpenConfiguration();
+            }
+            else
+            {
+                Debug.LogError("Router Configuration panel not found!");
+            }
             return;
         }
 
-        if (router1Device == null || router2Device == null || router3Device == null ||
-            pc1Device == null || pc2Device == null || pc3Device == null)
+        // PC Configuration panel for ConfigureIPs and beyond
+        // Fallback: auto-find if Inspector reference is missing
+        if (pcConfigurationPanel == null)
         {
-            ShowValidationError("CONFIGURATION ERROR\nAll devices must be placed first");
-            return;
+            pcConfigurationPanel = FindAnyObjectByType<PCConfigurationLevel4>(FindObjectsInactive.Include);
+            Debug.Log(pcConfigurationPanel != null
+                ? "✓ PCConfigurationLevel4 auto-found"
+                : "❌ PCConfigurationLevel4 not found in scene!");
         }
 
         if (pcConfigurationPanel != null)
         {
             Debug.Log("Opening PC Configuration panel for task: " + currentTask);
+            pcConfigurationPanel.gameObject.SetActive(true);
             pcConfigurationPanel.OpenConfiguration(currentTask);
         }
         else
@@ -420,6 +440,10 @@ public class Level4Manager : MonoBehaviour
     {
         Debug.Log($"Ping button clicked for task: {currentTask}");
 
+        // Fallback: auto-find if Inspector reference is missing
+        if (pcConfigurationPanel == null)
+            pcConfigurationPanel = FindAnyObjectByType<PCConfigurationLevel4>(FindObjectsInactive.Include);
+
         if (pcConfigurationPanel == null)
         {
             Debug.LogError("PC Configuration panel not assigned!");
@@ -429,12 +453,15 @@ public class Level4Manager : MonoBehaviour
 
         if (!AreAllDevicesConfigured())
         {
-            ShowValidationError("PING ERROR\nAll 6 devices must be configured first");
+            ShowValidationError("PING ERROR\nAll devices must be configured first");
             Debug.Log("Not all devices configured");
             return;
         }
 
+        // Open the panel for ping test display, then trigger the ping execution
+        pcConfigurationPanel.gameObject.SetActive(true);
         pcConfigurationPanel.OpenConfiguration(currentTask);
+        pcConfigurationPanel.OnPingButtonClicked();
         Debug.Log("Ping test executing");
     }
 
@@ -472,42 +499,96 @@ public class Level4Manager : MonoBehaviour
 
         isUndoInProgress = true;
 
-        // SPECIAL CASE: If we're ON ConfigureIPs task, handle device configuration undo only
+        // SPECIAL CASE: If we're ON ConfigureRouters task, handle router configuration undo only
+        if (currentTask == TaskType.ConfigureRouters)
+        {
+            Debug.Log("🔧 ON ConfigureRouters task - handling router configuration undo");
+
+            // Try the dedicated router config panel first
+            if (routerConfigurationPanel != null)
+            {
+                // Undo from Router 3 → 2 → 1 (reverse order)
+                for (int i = 2; i >= 0; i--)
+                {
+                    if (routerConfigurationPanel.IsRouterConfigured(i))
+                    {
+                        Debug.Log($"↶ Undoing Router {i + 1}");
+
+                        routerConfigurationPanel.ResetRouterConfig(i);
+
+                        if (LevelScorer.Instance != null)
+                        {
+                            LevelScorer.Instance.AddError("↶ Undo used");
+                            Debug.Log("📊 Score: -1 point for undo");
+                        }
+
+                        isUndoInProgress = false;
+                        return;
+                    }
+                }
+
+                ShowValidationError("❌ UNDO ERROR\nNo router configuration to undo");
+                Debug.Log("⚠️ Cannot undo - no router configured yet");
+                isUndoInProgress = false;
+                return;
+            }
+
+            // Fallback to PCConfigurationLevel4 panel if router panel is not assigned
+            if (pcConfigurationPanel != null)
+            {
+                for (int i = 3; i >= 1; i--)
+                {
+                    if (pcConfigurationPanel.IsDeviceConfigured(i))
+                    {
+                        Debug.Log($"↶ Undoing Router {i} (via PCConfig fallback)");
+                        pcConfigurationPanel.ResetDeviceConfig(i);
+
+                        if (LevelScorer.Instance != null)
+                        {
+                            LevelScorer.Instance.AddError("↶ Undo used");
+                        }
+
+                        isUndoInProgress = false;
+                        return;
+                    }
+                }
+
+                ShowValidationError("❌ UNDO ERROR\nNo router configuration to undo");
+                isUndoInProgress = false;
+                return;
+            }
+
+            ShowValidationError("❌ UNDO ERROR\nNo configuration panel found");
+            isUndoInProgress = false;
+            return;
+        }
+
+        // SPECIAL CASE: If we're ON ConfigureIPs task, handle PC configuration undo only
         if (currentTask == TaskType.ConfigureIPs && pcConfigurationPanel != null)
         {
-            Debug.Log("🔧 ON ConfigureIPs task - handling device configuration undo");
-            
-            // Check which devices are configured and undo the last one
-            int[] configuredIndices = new int[3];
-            for (int i = 0; i < 3; i++)
+            Debug.Log("🔧 ON ConfigureIPs task - handling PC configuration undo");
+
+            // Undo from PC 3 → 2 → 1 (reverse order), using new PC indices 1-3
+            for (int i = 3; i >= 1; i--)
             {
-                configuredIndices[i] = pcConfigurationPanel.IsDeviceConfigured(i) ? 1 : 0;
-            }
-            
-            // Undo from device 3 → 2 → 1 (reverse order)
-            for (int i = 2; i >= 0; i--)
-            {
-                if (configuredIndices[i] == 1)
+                if (pcConfigurationPanel.IsDeviceConfigured(i))
                 {
-                    Debug.Log($"↶ Undoing Device {i + 1} (Device {i + 1} is saved)");
-                    
-                    // Clear this device's configuration
+                    Debug.Log($"↶ Undoing PC-{i:D2}");
+
                     pcConfigurationPanel.ResetDeviceConfig(i);
-                    
+
                     if (LevelScorer.Instance != null)
                     {
                         LevelScorer.Instance.AddError("↶ Undo used");
-                        Debug.Log("📊 Score: -1 point for undo");
                     }
-                    
+
                     isUndoInProgress = false;
                     return;
                 }
             }
             
-            // No devices are configured - cannot undo ConfigureIPs task
-            ShowValidationError("❌ UNDO ERROR\nNo device configuration to undo");
-            Debug.Log("⚠️ Cannot undo - no device configured yet");
+            ShowValidationError("❌ UNDO ERROR\nNo PC configuration to undo");
+            Debug.Log("⚠️ Cannot undo - no PC configured yet");
             isUndoInProgress = false;
             return;
         }
@@ -677,7 +758,7 @@ public class Level4Manager : MonoBehaviour
         currentMode = DeviceMode.None;
         isPlacementModeActive = false;
         
-        completedTasks = new bool[17];
+        completedTasks = new bool[18];
         
         if (router1Device != null) Destroy(router1Device);
         if (router2Device != null) Destroy(router2Device);
@@ -700,11 +781,6 @@ public class Level4Manager : MonoBehaviour
         if (cableManager != null)
         {
             cableManager.ClearAllConnections();
-        }
-
-        if (pcConfigurationPanel != null)
-        {
-            pcConfigurationPanel.ResetForRetry();
         }
 
         if (evaluationButton != null)
@@ -748,7 +824,7 @@ public class Level4Manager : MonoBehaviour
                 return;
             }
 
-            router1Device = Instantiate(routerPrefab, pose.position, pose.rotation);
+            router1Device = PlacementUtils.InstantiateOnSurface(routerPrefab, pose.position, pose.rotation);
             collisionChecker.RegisterDevice(router1Device);
             EnsureRouterPorts(router1Device);
             
@@ -776,7 +852,7 @@ public class Level4Manager : MonoBehaviour
                 return;
             }
 
-            router2Device = Instantiate(routerPrefab, pose.position, pose.rotation);
+            router2Device = PlacementUtils.InstantiateOnSurface(routerPrefab, pose.position, pose.rotation);
             collisionChecker.RegisterDevice(router2Device);
             EnsureRouterPorts(router2Device);
             
@@ -804,7 +880,7 @@ public class Level4Manager : MonoBehaviour
                 return;
             }
 
-            router3Device = Instantiate(routerPrefab, pose.position, pose.rotation);
+            router3Device = PlacementUtils.InstantiateOnSurface(routerPrefab, pose.position, pose.rotation);
             collisionChecker.RegisterDevice(router3Device);
             EnsureRouterPorts(router3Device);
             
@@ -832,7 +908,7 @@ public class Level4Manager : MonoBehaviour
                 return;
             }
 
-            pc1Device = Instantiate(pcPrefab, pose.position, pose.rotation);
+            pc1Device = PlacementUtils.InstantiateOnSurface(pcPrefab, pose.position, pose.rotation);
             collisionChecker.RegisterDevice(pc1Device);
             EnsurePCPorts(pc1Device);
             
@@ -860,7 +936,7 @@ public class Level4Manager : MonoBehaviour
                 return;
             }
 
-            pc2Device = Instantiate(pcPrefab, pose.position, pose.rotation);
+            pc2Device = PlacementUtils.InstantiateOnSurface(pcPrefab, pose.position, pose.rotation);
             collisionChecker.RegisterDevice(pc2Device);
             EnsurePCPorts(pc2Device);
             
@@ -888,7 +964,7 @@ public class Level4Manager : MonoBehaviour
                 return;
             }
 
-            pc3Device = Instantiate(pcPrefab, pose.position, pose.rotation);
+            pc3Device = PlacementUtils.InstantiateOnSurface(pcPrefab, pose.position, pose.rotation);
             collisionChecker.RegisterDevice(pc3Device);
             EnsurePCPorts(pc3Device);
             
@@ -1018,131 +1094,207 @@ public class Level4Manager : MonoBehaviour
 
         string instruction = currentTask switch
         {
-            TaskType.PlaceRouter1 => "Place Router 1\n\n" +
-                                     "Click the ROUTER button\n" +
-                                     "Tap on the ground to place Router 1",
+            TaskType.PlaceRouter1 => "📋 WORK ORDER #L4-01\n" +
+                                      "St. Helena Medical Center — Router 1\n\n" +
+                                      "The hospital needs a fault-tolerant\n" +
+                                      "mesh backbone so critical patient\n" +
+                                      "data never drops if a link fails.\n" +
+                                      "Start by placing the first router —\n" +
+                                      "the core of the East Wing.\n\n" +
+                                      "▶ Tap ROUTER, then tap the floor\n" +
+                                      "  to position Router 1.",
             
-            TaskType.PlaceRouter2 => "Place Router 2\n\n" +
-                                     "Click the ROUTER button\n" +
-                                     "Tap on the ground to place Router 2",
+            TaskType.PlaceRouter2 => "📋 WORK ORDER #L4-02\n" +
+                                      "St. Helena Medical Center — Router 2\n\n" +
+                                      "Router 1 is up. Place the second\n" +
+                                      "router for the Central Wing.\n" +
+                                      "This forms the first leg of the\n" +
+                                      "mesh triangle between routers.\n\n" +
+                                      "▶ Tap ROUTER, then tap the floor\n" +
+                                      "  to position Router 2.",
             
-            TaskType.PlaceRouter3 => "Place Router 3\n\n" +
-                                     "Click the ROUTER button\n" +
-                                     "Tap on the ground to place Router 3",
+            TaskType.PlaceRouter3 => "📋 WORK ORDER #L4-03\n" +
+                                      "St. Helena Medical Center — Router 3\n\n" +
+                                      "Last router — the West Wing node.\n" +
+                                      "Once placed, the three routers\n" +
+                                      "form a full mesh where each one\n" +
+                                      "connects to the other two,\n" +
+                                      "ensuring no single point of failure.\n\n" +
+                                      "▶ Tap ROUTER, then tap the floor\n" +
+                                      "  to position Router 3.",
             
-            TaskType.PlacePC1 => "Place PC 1\n\n" +
-                                 "Click the PC button\n" +
-                                 "Tap on the ground to place PC 1",
+            TaskType.PlacePC1 => "📋 WORK ORDER #L4-04\n" +
+                                  "St. Helena Medical Center — PC 1\n\n" +
+                                  "Routers are in place. Now add the\n" +
+                                  "first workstation — a terminal in\n" +
+                                  "the East Wing nurse station.\n" +
+                                  "It will use IP 192.168.1.10 and\n" +
+                                  "route through Router 1.\n\n" +
+                                  "▶ Tap PC, then tap the floor\n" +
+                                  "  to position PC 1.",
             
-            TaskType.PlacePC2 => "Place PC 2\n\n" +
-                                 "Click the PC button\n" +
-                                 "Tap on the ground to place PC 2",
+            TaskType.PlacePC2 => "📋 WORK ORDER #L4-05\n" +
+                                  "St. Helena Medical Center — PC 2\n\n" +
+                                  "East Wing is ready. Set up the\n" +
+                                  "Central Wing nurse station terminal.\n" +
+                                  "It will use IP 192.168.2.10 and\n" +
+                                  "route through Router 2.\n\n" +
+                                  "▶ Tap PC, then tap the floor\n" +
+                                  "  to position PC 2.",
             
-            TaskType.PlacePC3 => "Place PC 3\n\n" +
-                                 "Click the PC button\n" +
-                                 "Tap on the ground to place PC 3",
+            TaskType.PlacePC3 => "📋 WORK ORDER #L4-06\n" +
+                                  "St. Helena Medical Center — PC 3\n\n" +
+                                  "Final workstation — West Wing\n" +
+                                  "nurse station terminal.\n" +
+                                  "It will use IP 192.168.3.10 and\n" +
+                                  "route through Router 3.\n\n" +
+                                  "▶ Tap PC, then tap the floor\n" +
+                                  "  to position PC 3.",
             
-            TaskType.ConnectPC1 => "Connect PC 1 to Router 1\n\n" +
-                                   "Select Straight-Through cable\n" +
-                                   "Drag from PC1 NIC Fa0/1\n" +
-                                   "to Router1 Fa0/0",
+            TaskType.ConnectPC1 => "📋 WORK ORDER #L4-07\n" +
+                                    "Cabling: PC 1 → Router 1\n\n" +
+                                    "All devices placed. Start wiring\n" +
+                                    "the East Wing. PC-to-router links\n" +
+                                    "use Straight-Through cable.\n\n" +
+                                    "▶ Tap ST CABLE\n" +
+                                    "  Drag from PC1 NIC Fa0/1\n" +
+                                    "  to Router1 Fa0/0.",
             
-            TaskType.ConnectPC2 => "Connect PC 2 to Router 2\n\n" +
-                                   "Select Straight-Through cable\n" +
-                                   "Drag from PC2 NIC Fa0/1\n" +
-                                   "to Router2 Fa0/0",
+            TaskType.ConnectPC2 => "📋 WORK ORDER #L4-08\n" +
+                                    "Cabling: PC 2 → Router 2\n\n" +
+                                    "East Wing is wired. Cable the\n" +
+                                    "Central Wing link next.\n" +
+                                    "Same cable type — Straight-Through.\n\n" +
+                                    "▶ Tap ST CABLE\n" +
+                                    "  Drag from PC2 NIC Fa0/1\n" +
+                                    "  to Router2 Fa0/0.",
             
-            TaskType.ConnectPC3 => "Connect PC 3 to Router 3\n\n" +
-                                   "Select Straight-Through cable\n" +
-                                   "Drag from PC3 NIC Fa0/1\n" +
-                                   "to Router3 Fa0/0",
+            TaskType.ConnectPC3 => "📋 WORK ORDER #L4-09\n" +
+                                    "Cabling: PC 3 → Router 3\n\n" +
+                                    "Central Wing done. Wire the last\n" +
+                                    "PC-to-router link for the West Wing.\n" +
+                                    "Once done all PCs have physical\n" +
+                                    "links to their routers.\n\n" +
+                                    "▶ Tap ST CABLE\n" +
+                                    "  Drag from PC3 NIC Fa0/1\n" +
+                                    "  to Router3 Fa0/0.",
             
-            TaskType.ConnectR1R2 => "Connect Router 1 to Router 2\n\n" +
-                                    "Select Crossover cable\n" +
-                                    "Drag from Router1 G0/1\n" +
-                                    "to Router2 G0/1",
+            TaskType.ConnectR1R2 => "📋 WORK ORDER #L4-10\n" +
+                                    "Mesh Link: Router 1 → Router 2\n\n" +
+                                    "Now build the mesh backbone.\n" +
+                                    "Router-to-router links use\n" +
+                                    "Crossover cable. Start with the\n" +
+                                    "East-to-Central inter-router link.\n\n" +
+                                    "▶ Tap CO CABLE\n" +
+                                    "  Drag from Router1 G0/1\n" +
+                                    "  to Router2 G0/1.",
             
-            TaskType.ConnectR1R3 => "Connect Router 1 to Router 3\n\n" +
-                                    "Select Crossover cable\n" +
-                                    "Drag from Router1 G0/2\n" +
-                                    "to Router3 G0/1",
+            TaskType.ConnectR1R3 => "📋 WORK ORDER #L4-11\n" +
+                                    "Mesh Link: Router 1 → Router 3\n\n" +
+                                    "First mesh leg is in. Connect\n" +
+                                    "the East-to-West inter-router link.\n" +
+                                    "This gives R1 two paths to reach\n" +
+                                    "any point in the mesh.\n\n" +
+                                    "▶ Tap CO CABLE\n" +
+                                    "  Drag from Router1 G0/2\n" +
+                                    "  to Router3 G0/1.",
             
-            TaskType.ConnectR2R3 => "Connect Router 2 to Router 3\n\n" +
-                                    "Select Crossover cable\n" +
-                                    "Drag from Router2 G0/2\n" +
-                                    "to Router3 G0/2",
+            TaskType.ConnectR2R3 => "📋 WORK ORDER #L4-12\n" +
+                                    "Mesh Link: Router 2 → Router 3\n\n" +
+                                    "Final mesh link! Connect\n" +
+                                    "Central-to-West. Now all three\n" +
+                                    "routers form a full triangle —\n" +
+                                    "traffic can reroute if any\n" +
+                                    "single link goes down.\n\n" +
+                                    "▶ Tap CO CABLE\n" +
+                                    "  Drag from Router2 G0/2\n" +
+                                    "  to Router3 G0/2.",
             
-            TaskType.ConfigureIPs => GetConfigurationInstruction(),
+            TaskType.ConfigureRouters => "📋 WORK ORDER #L4-13\n" +
+                                          "Router Config — Assign Gateway IPs\n\n" +
+                                          "All cables are in. Log in to\n" +
+                                          "each router via CLI and assign\n" +
+                                          "a gateway IP on interface G0/0.\n" +
+                                          "These IPs serve as default\n" +
+                                          "gateways for the PCs on each subnet.\n\n" +
+                                          "▶ Tap CONFIGURE\n" +
+                                          "  CLI Steps per router:\n" +
+                                          "  1. config t\n" +
+                                          "  2. interface g0/0\n" +
+                                          "  3. ip address 192.168.X.1 255.255.255.0\n" +
+                                          "  4. Click SAVE\n\n" +
+                                          "  Router 1: 192.168.1.1\n" +
+                                          "  Router 2: 192.168.2.1\n" +
+                                          "  Router 3: 192.168.3.1",
             
-            TaskType.TestPC1toPC2 => "Test PC1 to PC2 Connection\n\n" +
-                                     "Open the configuration panel\n" +
-                                     "Click the PING button\n\n" +
-                                     "Expected Path:\n" +
-                                     "PC1 → Router1 → Router2 → PC2\n" +
-                                     "Target IP: 192.168.2.10",
+            TaskType.ConfigureIPs => "📋 WORK ORDER #L4-14\n" +
+                                      "PC Config — Assign Station IPs\n\n" +
+                                      "Router gateways are live. Now\n" +
+                                      "assign static IPs and default\n" +
+                                      "gateways to each workstation so\n" +
+                                      "they can route through the mesh.\n\n" +
+                                      "▶ Tap CONFIGURE\n" +
+                                      "  PC1: 192.168.1.10  GW: 192.168.1.1\n" +
+                                      "  PC2: 192.168.2.10  GW: 192.168.2.1\n" +
+                                      "  PC3: 192.168.3.10  GW: 192.168.3.1\n" +
+                                      "  Tap SAVE after each.",
             
-            TaskType.TestPC1toPC3 => "Test PC1 to PC3 Connection\n\n" +
-                                     "Open the configuration panel\n" +
-                                     "Click the PING button\n\n" +
-                                     "Expected Path:\n" +
-                                     "PC1 → Router1 → Router3 → PC3\n" +
-                                     "Target IP: 192.168.3.10",
+            TaskType.TestPC1toPC2 => "📋 WORK ORDER #L4-15\n" +
+                                      "Sign-Off Test — PC1 → PC2\n\n" +
+                                      "Everything is wired and configured.\n" +
+                                      "Verify cross-subnet routing by\n" +
+                                      "pinging from PC1 to PC2 through\n" +
+                                      "the mesh path: PC1 → R1 → R2 → PC2.\n\n" +
+                                      "▶ Tap PING\n" +
+                                      "  Target: 192.168.2.10\n" +
+                                      "  Cables turn green = pass.",
             
-            TaskType.SimulateFailure => "Simulate Network Failure\n\n" +
-                                        "Router1 to Router2 connection\n" +
-                                        "is being disabled...\n\n" +
-                                        "Wait for system to complete...",
+            TaskType.TestPC1toPC3 => "📋 WORK ORDER #L4-16\n" +
+                                      "Sign-Off Test — PC1 → PC3\n\n" +
+                                      "First ping passed. Now test the\n" +
+                                      "East-to-West path: PC1 → R1 → R3\n" +
+                                      "→ PC3. This confirms the other\n" +
+                                      "mesh leg routes correctly.\n\n" +
+                                      "▶ Tap PING\n" +
+                                      "  Target: 192.168.3.10\n" +
+                                      "  Cables turn green = pass.",
             
-            TaskType.TestAfterFailure => "Test Failover Path\n\n" +
-                                         "Open the configuration panel\n" +
-                                         "Click the PING button\n\n" +
-                                         "New Path (Failover):\n" +
-                                         "PC1 → Router1 → Router3 → Router2 → PC2\n" +
-                                         "Target IP: 192.168.2.10",
+            TaskType.SimulateFailure => "📋 WORK ORDER #L4-17\n" +
+                                         "Fault Injection — R1 ↔ R2 Link Down\n\n" +
+                                         "Both pings pass. Now the real test.\n" +
+                                         "We're disabling the R1-R2 link to\n" +
+                                         "simulate a cable cut. If the mesh\n" +
+                                         "is built correctly, traffic will\n" +
+                                         "reroute through R3 automatically.\n\n" +
+                                         "▶ Wait for system to simulate\n" +
+                                         "  the link failure...",
             
-            _ => "✓ LEVEL 4 COMPLETE\n\n" +
-                 "Successfully built and tested a\nMesh Topology network with failover redundancy!"
+            TaskType.TestAfterFailure => "📋 WORK ORDER #L4-18\n" +
+                                          "Failover Test — PC1 → PC2 (Rerouted)\n\n" +
+                                          "R1-R2 is down. Ping PC1 to PC2\n" +
+                                          "again. This time traffic must take\n" +
+                                          "the failover path: PC1 → R1 → R3 →\n" +
+                                          "R2 → PC2, proving mesh redundancy.\n\n" +
+                                          "▶ Tap PING\n" +
+                                          "  Target: 192.168.2.10\n" +
+                                          "  Cables turn green = pass.",
+            
+            _ => "✅ TICKET CLOSED — Level 4 Done!\n\n" +
+                 "St. Helena Medical Center now has\n" +
+                 "a fully redundant mesh backbone.\n" +
+                 "Patient data will keep flowing even\n" +
+                 "if a link goes down.\n\n" +
+                 "What you just built:\n" +
+                 "  Mesh topology — 3 routers, 3 PCs\n" +
+                 "  Subnets: 192.168.1/2/3.0/24\n" +
+                 "  Failover verified via R3\n\n" +
+                 "▶ Tap EVALUATION to finish."
         };
 
         taskText.text = instruction;
         taskText.color = originalTaskTextColor;
         originalTaskInstruction = instruction;
         UpdateChecklistUI();
-    }
-
-    private string GetConfigurationInstruction()
-    {
-        if (pcConfigurationPanel == null)
-            return "Click Configure button\nSet IP addresses for all devices";
-
-        int deviceIndex = pcConfigurationPanel.GetCurrentDeviceIndex();
-        
-        string[] deviceLabels = new string[] 
-        { 
-            "Router 1", "Router 2", "Router 3", 
-            "PC 1", "PC 2", "PC 3" 
-        };
-        
-        string[] ipAddresses = new string[] 
-        { 
-            "192.168.1.1", "192.168.2.1", "192.168.3.1",
-            "192.168.1.10", "192.168.2.10", "192.168.3.10"
-        };
-        
-        int configuredCount = 0;
-        for (int i = 0; i < 6; i++)
-        {
-            if (pcConfigurationPanel.IsDeviceConfigured(i))
-                configuredCount++;
-        }
-
-        string deviceLabel = (deviceIndex < deviceLabels.Length) ? deviceLabels[deviceIndex] : "Device";
-        string ipAddress = (deviceIndex < ipAddresses.Length) ? ipAddresses[deviceIndex] : "192.168.x.x";
-        
-        // Use gateway from PCConfigurationLevel4 instead of hardcoding
-        string gateway = pcConfigurationPanel.GetGatewayDisplay(deviceIndex);
-
-        return $"Click Configure button\n\nSet {deviceLabel}:\nIP: {ipAddress}\n{gateway}\n\nProgress: {configuredCount}/6 devices";
     }
 
     private void UpdateChecklistUI()
@@ -1164,7 +1316,8 @@ public class Level4Manager : MonoBehaviour
             "Connect R1 to R2",
             "Connect R1 to R3",
             "Connect R2 to R3",
-            "Configure IPs",
+            "Configure Routers",
+            "Configure PCs",
             "Test PC1 to PC2",
             "Test PC1 to PC3",
             "Simulate Failure",
@@ -1208,7 +1361,7 @@ public class Level4Manager : MonoBehaviour
         
         // Calculate scroll position based on current task with centered viewport
         int currentTaskLine = (int)currentTask - 1;
-        float progress = (float)currentTaskLine / 16f; // 17 tasks = 16f
+        float progress = (float)currentTaskLine / 17f; // 18 tasks = 17f
         float halfViewport = (302f / 800f) * 0.5f;
         float targetScrollPosition = Mathf.Max(0f, progress - halfViewport);
         targetScrollPosition = Mathf.Clamp01(targetScrollPosition);
@@ -1254,11 +1407,8 @@ public class Level4Manager : MonoBehaviour
 
         if (configureButton != null)
         {
-            bool showConfigureButton = (currentTask == TaskType.ConfigureIPs || 
-                                       currentTask == TaskType.TestPC1toPC2 ||
-                                       currentTask == TaskType.TestPC1toPC3 ||
-                                       currentTask == TaskType.TestAfterFailure);
-            configureButton.gameObject.SetActive(showConfigureButton);
+            // Always show configure button so user can open panels at any time
+            configureButton.gameObject.SetActive(true);
         }
 
         if (evaluationButton != null)
@@ -1269,6 +1419,7 @@ public class Level4Manager : MonoBehaviour
 
         if (pingButton != null)
         {
+            // Ping button only for ping test tasks
             bool showPingButton = (currentTask == TaskType.TestPC1toPC2 || 
                                   currentTask == TaskType.TestPC1toPC3 || 
                                   currentTask == TaskType.TestAfterFailure);
@@ -1368,14 +1519,17 @@ public class Level4Manager : MonoBehaviour
 
     public void AdvanceTask()
     {
-        if ((int)currentTask < 18)
+        if ((int)currentTask < 19)
         {
             currentTask = (TaskType)((int)currentTask + 1);
             Debug.Log($"Advanced to Task {(int)currentTask}");
             UpdateTaskUI();
             UpdateProgressUI();
             UpdatePortVisibility();
-            
+
+            // AUTO-OPEN: Task 13 (ConfigureRouters) — handled by the Configure button only
+            // AUTO-OPEN: Task 14 (ConfigureIPs) — handled by the Configure button only
+
             // Save current task and progress to SessionManager
             if (SessionManager.Instance != null)
             {

@@ -21,6 +21,7 @@ public class PingTest : MonoBehaviour
     private Level1Manager level1Manager;
     private Level2Manager level2Manager;
     private Level3Manager level3Manager;
+    private Level4Manager level4Manager;
     private CableManager cableManager;
     private Coroutine typingCoroutine; // Track current typing animation
 
@@ -29,6 +30,7 @@ public class PingTest : MonoBehaviour
         level1Manager = FindAnyObjectByType<Level1Manager>();
         level2Manager = FindAnyObjectByType<Level2Manager>();
         level3Manager = FindAnyObjectByType<Level3Manager>();
+        level4Manager = FindAnyObjectByType<Level4Manager>();
         cableManager = FindAnyObjectByType<CableManager>();
 
         if (pingButton != null)
@@ -52,11 +54,26 @@ public class PingTest : MonoBehaviour
         }
 
         // Determine which level is ACTIVE (enabled)
+        bool level4Active = level4Manager != null && level4Manager.enabled;
         bool level3Active = level3Manager != null && level3Manager.enabled;
         bool level2Active = level2Manager != null && level2Manager.enabled;
         bool level1Active = level1Manager != null && level1Manager.enabled;
 
-        if (level3Active)
+        if (level4Active)
+        {
+            // Level 4 — delegate entirely to PCConfigurationLevel4's ping logic
+            PCConfigurationLevel4 pcConfig = FindAnyObjectByType<PCConfigurationLevel4>();
+            if (pcConfig != null)
+            {
+                pcConfig.OnPingButtonClicked();
+            }
+            else
+            {
+                Debug.LogError("❌ PingTest: PCConfigurationLevel4 not found!");
+                ShowPingResult("❌ ERROR\nPC Configuration panel not found", Color.red);
+            }
+        }
+        else if (level3Active)
         {
             // Level 3 - Sequential ping tests (PC1→PC3, then PC2→PC4)
             StartCoroutine(PingLevel3PCs());
@@ -164,22 +181,22 @@ public class PingTest : MonoBehaviour
     /// </summary>
     private void ShowPingResult(string resultMessage, Color resultColor)
     {
+        ShowResult(resultMessage, resultColor);
+    }
+
+    public void ShowResult(string resultMessage, Color resultColor)
+    {
         if (pingResultText != null)
         {
-            // Stop any existing typing animation
             if (typingCoroutine != null)
-            {
                 StopCoroutine(typingCoroutine);
-            }
 
-            // Start new typing animation
             typingCoroutine = StartCoroutine(TypePingResult(resultMessage, resultColor));
             Debug.Log($"📊 Ping Result: {resultMessage}");
         }
         else
         {
             Debug.LogWarning("⚠️ Ping Result Text field not assigned in inspector!");
-            Debug.LogWarning("❌ MISSING FIELD: Assign the Ping Result display TextMeshProUGUI field in PingTest inspector!");
         }
     }
 
@@ -221,31 +238,67 @@ public class PingTest : MonoBehaviour
         // First ping: PC1 to PC3
         Debug.Log("Test 1: PC1 to PC3");
         level3Manager.ShowValidationSuccess("Pinging PC1 to PC3...");
-        ShowPingResult("🔍 Pinging PC1 → PC3...", Color.yellow);
+        
+        // Generate realistic terminal output for PC1 → PC3
+        string pc1ToPC3Output = "C:\\Users\\Admin>ping 192.168.1.4\n";
+        pc1ToPC3Output += "Pinging 192.168.1.4 with 32 bytes of data:\n\n";
+        pc1ToPC3Output += "Reply from 192.168.1.4: bytes=32 time=4ms TTL=64\n";
+        pc1ToPC3Output += "Reply from 192.168.1.4: bytes=32 time=3ms TTL=64\n";
+        pc1ToPC3Output += "Reply from 192.168.1.4: bytes=32 time=4ms TTL=64\n";
+        pc1ToPC3Output += "Reply from 192.168.1.4: bytes=32 time=4ms TTL=64\n\n";
+        pc1ToPC3Output += "Ping statistics for 192.168.1.4:\n";
+        pc1ToPC3Output += "    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),\n";
+        pc1ToPC3Output += "Approximate round trip times in milli-seconds:\n";
+        pc1ToPC3Output += "    Minimum = 3ms, Maximum = 4ms, Average = 3ms\n";
+        
+        ShowPingResult(pc1ToPC3Output, Color.yellow);
         yield return new WaitForSeconds(testDuration);
 
         // Turn PC1-PC3 cables green
         TurnPC1PC3CablesGreen();
         level3Manager.ShowValidationSuccess("PC1 to PC3 Connected!");
-        ShowPingResult("✓ PC1 → PC3 Connected", Color.green);
+        ShowPingResult("✓ PC1 → PC3 Connection Successful\n\n" + pc1ToPC3Output, Color.green);
         yield return new WaitForSeconds(1f);
 
         // Second ping: PC2 → PC4
         Debug.Log("Test 2: PC2 to PC4");
         level3Manager.ShowValidationSuccess("Pinging PC2 to PC4...");
-        ShowPingResult("🔍 Pinging PC2 → PC4...", Color.yellow);
+        
+        // Generate realistic terminal output for PC2 → PC4
+        string pc2ToPC4Output = "C:\\Users\\Admin>ping 192.168.1.5\n";
+        pc2ToPC4Output += "Pinging 192.168.1.5 with 32 bytes of data:\n\n";
+        pc2ToPC4Output += "Reply from 192.168.1.5: bytes=32 time=4ms TTL=64\n";
+        pc2ToPC4Output += "Reply from 192.168.1.5: bytes=32 time=3ms TTL=64\n";
+        pc2ToPC4Output += "Reply from 192.168.1.5: bytes=32 time=4ms TTL=64\n";
+        pc2ToPC4Output += "Reply from 192.168.1.5: bytes=32 time=3ms TTL=64\n\n";
+        pc2ToPC4Output += "Ping statistics for 192.168.1.5:\n";
+        pc2ToPC4Output += "    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),\n";
+        pc2ToPC4Output += "Approximate round trip times in milli-seconds:\n";
+        pc2ToPC4Output += "    Minimum = 3ms, Maximum = 4ms, Average = 3ms\n";
+        
+        ShowPingResult(pc2ToPC4Output, Color.yellow);
         yield return new WaitForSeconds(testDuration);
 
         // Turn PC2-PC4 cables green
         TurnPC2PC4CablesGreen();
         level3Manager.ShowValidationSuccess("PC2 to PC4 Connected!");
-        ShowPingResult("✓ PC2 → PC4 Connected", Color.green);
+        ShowPingResult("✓ PC2 → PC4 Connection Successful\n\n" + pc2ToPC4Output, Color.green);
         yield return new WaitForSeconds(1f);
 
-        // All tests passed
+        // All tests passed - show final summary
+        string finalSummary = "========================================\n";
+        finalSummary += "✓ PING TEST COMPLETE\n";
+        finalSummary += "========================================\n\n";
+        finalSummary += "Test 1: PC1 (192.168.1.2) → PC3 (192.168.1.4)\n";
+        finalSummary += "Status: ✓ SUCCESS (4/4 packets received)\n\n";
+        finalSummary += "Test 2: PC2 (192.168.1.3) → PC4 (192.168.1.5)\n";
+        finalSummary += "Status: ✓ SUCCESS (4/4 packets received)\n\n";
+        finalSummary += "Star Topology Network: VERIFIED\n";
+        finalSummary += "All devices connected through switch\n";
+        
         Debug.Log("All ping tests passed!");
         level3Manager.ShowValidationSuccess("All Connections Verified!\nStar Topology Complete!");
-        ShowPingResult("✓ ALL TESTS PASSED\nStar Topology Verified", Color.green);
+        ShowPingResult(finalSummary, Color.green);
         yield return new WaitForSeconds(1f);
 
         // Mark level as complete

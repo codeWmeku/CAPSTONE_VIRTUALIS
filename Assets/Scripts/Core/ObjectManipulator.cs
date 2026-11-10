@@ -316,15 +316,19 @@ public class ObjectManipulator : MonoBehaviour
         if (obj.name.Contains("Cable") || obj.GetComponent<LineRenderer>() != null)
             return false;
 
-        // Check if object or parent has expected device tags
-        if (obj.CompareTag("Device") || obj.CompareTag("WiFi") || obj.CompareTag("Router") || obj.CompareTag("PC"))
+        // Check if object or parent has expected device tags.
+        // Uses SafeCompareTag to avoid "Tag not defined" exceptions when tags
+        // haven't been added to the project's Tag Manager yet.
+        if (SafeCompareTag(obj, "Device") || SafeCompareTag(obj, "WiFi") ||
+            SafeCompareTag(obj, "Router") || SafeCompareTag(obj, "PC"))
             return true;
 
         // Check parent for tags
         if (obj.transform.parent != null)
         {
             Transform parent = obj.transform.parent;
-            if (parent.CompareTag("Device") || parent.CompareTag("WiFi") || parent.CompareTag("Router") || parent.CompareTag("PC"))
+            if (SafeCompareTag(parent.gameObject, "Device") || SafeCompareTag(parent.gameObject, "WiFi") ||
+                SafeCompareTag(parent.gameObject, "Router") || SafeCompareTag(parent.gameObject, "PC"))
                 return true;
         }
 
@@ -337,7 +341,8 @@ public class ObjectManipulator : MonoBehaviour
     private GameObject GetRootDevice(GameObject obj)
     {
         // If object has Device tag or is a known device type, it's the root
-        if (obj.CompareTag("Device") || obj.CompareTag("WiFi") || obj.CompareTag("Router") || obj.CompareTag("PC"))
+        if (SafeCompareTag(obj, "Device") || SafeCompareTag(obj, "WiFi") ||
+            SafeCompareTag(obj, "Router") || SafeCompareTag(obj, "PC"))
             return obj;
 
         // Otherwise traverse up to find the root
@@ -349,6 +354,17 @@ public class ObjectManipulator : MonoBehaviour
         }
 
         return obj;
+    }
+
+    /// <summary>
+    /// Tag-safe CompareTag: returns false instead of throwing when the tag
+    /// has not been defined in the project's Tag Manager.
+    /// </summary>
+    private static bool SafeCompareTag(GameObject obj, string tag)
+    {
+        if (obj == null) return false;
+        try   { return obj.CompareTag(tag); }
+        catch { return false; }
     }
 
     /// <summary>

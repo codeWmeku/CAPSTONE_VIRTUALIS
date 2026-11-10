@@ -169,16 +169,19 @@ public class ModulesPanel : MonoBehaviour
         foreach (var go in toDestroy)
             Destroy(go);
 
-        // ── resize Content so GridLayoutGroup shows all rows ──────────────
-        // GridLayoutGroup cellSize.y + spacing.y for each row, no trailing spacing
+        // ── resize Content so all rows and headers are visible ────────────
         var grid = contentTF.GetComponent<GridLayoutGroup>();
         if (grid != null)
         {
             float cellH    = grid.cellSize.y;
             float spacingH = grid.spacing.y;
-            float totalH   = modules.Count * cellH
-                           + Mathf.Max(0, modules.Count - 1) * spacingH
-                           + grid.padding.top + grid.padding.bottom;
+            // GridLayoutGroup treats ALL children (rows + section headers) as
+            // equal cells — it ignores LayoutElement.minHeight on headers,
+            // so every child gets cellSize.y height.
+            int totalChildren = modules.Count + 2; // 2 section header rows
+            float totalH = totalChildren * cellH
+                         + Mathf.Max(0, totalChildren - 1) * spacingH
+                         + grid.padding.top + grid.padding.bottom;
 
             var contentRT = contentTF.GetComponent<RectTransform>();
             contentRT.sizeDelta = new Vector2(contentRT.sizeDelta.x, totalH);

@@ -3,105 +3,70 @@ using UnityEngine.InputSystem;
 using System.Collections.Generic;
 
 /// <summary>
-/// Handles cable dragging and connection between ports
-/// Supports ST_Cable (blue) and CO_Cable (gray)
+/// Handles cable dragging and connection between ports.
+/// Supports ST_Cable (blue, straight-through) and CO_Cable (gray, crossover).
+///
+/// During drag  : a LineRenderer preview is drawn from the start port to the finger/mouse.
+/// On connection: the ethernetcable_v2 prefab is spawned, scaled to span port→port,
+///                with Connector_Start / Connector_End positioned at the ports.
+///                A glowing green sphere (RunningLight) travels along the cable.
+///                LightningFlicker on the prefab's Lightning child animates the bolts.
+///                A MailPacket icon rides above the cable.
+///
+/// Drag fix     : depth is updated every frame using a weighted blend of the start-port
+///                depth and the current AR-plane / physics depth so the drag endpoint
+///                follows the finger reliably across the full screen.
 /// </summary>
 public class CableManager : MonoBehaviour
 {
-    [SerializeField] private Material stCableMaterial; // Blue material for ST_Cable
-    [SerializeField] private Material coCableMaterial; // Gray material for CO_Cable
+    // ── Inspector ─────────────────────────────────────────────────────────────
+
+    [SerializeField] private Material stCableMaterial;   // Blue  – ST_Cable
+    [SerializeField] private Material coCableMaterial;   // Gray  – CO_Cable
 
     [Header("Ethernet Cable Prefab")]
-    [Tooltip("Assign your imported FBX with the straight cable body and two RJ45 connectors.")]
+    [Tooltip("Assign the ethernetcable_v2 prefab (has CableBody, Connector_Start, Connector_End, Lightning children)")]
     [SerializeField] private GameObject ethernetCablePrefab;
 
-    [Tooltip("Name of the child object that is the cable BODY (not the connectors). Used to stretch only the body.")]
-    [SerializeField] private string cableBodyChildName = "CableBody";
+    [Tooltip("World-space cable diameter in metres. 0.018 m looks good on AR mobile.")]
+    [SerializeField] private float cableScale = 0.018f;
 
-    [Tooltip("Name of the child object for the RJ45 connector at the START end.")]
-    [SerializeField] private string connectorStartChildName = "Connector_Start";
+    // ── Private state ─────────────────────────────────────────────────────────
 
-    [Tooltip("Name of the child object for the RJ45 connector at the END end.")]
-    [SerializeField] private string connectorEndChildName = "Connector_End";
+    private Port         dragStartPort;
+    private LineRenderer previewLine;         // visible only during drag
+    private float        _dragPortDepth;      // initial depth; updated each frame
 
-    [Tooltip("Target cable thickness in world-space meters. 0.12 = 12cm (similar to a LineRenderer default). Increase if too thin.")]
-    [SerializeField] private float cableScale = 0.12f;
-
-    private Port dragStartPort; // Port where drag started
-    private LineRenderer currentLineRenderer; // Active line being dragged
-    private GameObject dragPreviewCable; // 3D cable preview shown while dragging
-    private float _dragPortDepth; // Straight-line distance from camera to start port (fallback)
-    private float _dragPortY;     // World Y of the start port (horizontal plane for drag tracking)
-    private Camera mainCamera;
-    private Plane dragPlane; // Plane for raycasting during drag (legacy, kept for compatibility)
-
+    private Camera                mainCamera;
     private List<CableConnection> connections = new List<CableConnection>();
-    
-    private bool isDraggingEnabled = false; // Only allow dragging when enabled
-    private bool isSTCableSelected = true; // Track which cable type is selected (true = ST, false = CO)
-    
-    // Reference to Level1Manager to determine cable type based on task
-    private Level1Manager level1Manager;
+    private bool isDraggingEnabled = false;
+    private bool isSTCableSelected = true;
 
-    /// <summary>
-    /// Enable cable dragging (called when ST_Cable button is clicked)
-    /// </summary>
-    public void EnableDragging()
-    {
-        isDraggingEnabled = true;
-        Debug.Log("✅ Cable dragging ENABLED");
-    }
-
-    /// <summary>
-    /// Set the current cable type being used
-    /// </summary>
-    public void SetCableType(bool isSTCable)
-    {
-        isSTCableSelected = isSTCable;
-        string cableTypeName = isSTCable ? "ST_Cable (Blue)" : "CO_Cable (Gray)";
-        Debug.Log($"Cable type set to: {cableTypeName}");
-    }
-
-    /// <summary>
-    /// Disable cable dragging
-    /// </summary>
-    public void DisableDragging()
-    {
-        isDraggingEnabled = false;
-        Debug.Log("Cable dragging disabled");
-    }
+    // ── Connection record ─────────────────────────────────────────────────────
 
     public struct CableConnection
     {
-        public Port fromPort;
-        public Port toPort;
-        public LineRenderer lineRenderer;
-        public GameObject prefabCableRoot; // Root GameObject holding all prefab segments
-        public LightningFlicker lightningFlicker; // Lightning effect on the prefab cable (may be null)
-        public bool isSTCable; // true = ST_Cable (blue), false = CO_Cable (gray)
+        public Port             fromPort;
+        public Port             toPort;
+        public LineRenderer     lineRenderer;   // hidden after connection (kept for ping colour API)
+        public GameObject       prefabCableRoot;
+        public LightningFlicker lightningFlicker;
+        public GameObject       mailPacketRoot;
+        public bool             isSTCable;
     }
+
+    // ── Lifecycle ─────────────────────────────────────────────────────────────
 
     private void Start()
     {
         mainCamera = Camera.main;
         if (mainCamera == null)
-            Debug.LogError("Main Camera not found!");
+            Debug.LogError("[CableManager] Main Camera not found!");
 
-        // dragPlane is set per-drag at the start port's depth (see TryStartDrag)
-        dragPlane = new Plane(Vector3.up, Vector3.zero); // placeholder, overwritten on drag start
-        
-        // Find Level1Manager to determine cable types based on task
-        level1Manager = FindAnyObjectByType<Level1Manager>();
-        if (level1Manager == null)
-            Debug.LogWarning("Level1Manager not found - cable type determination may not work!");
-
-        // Load cable materials from resources if not assigned in Inspector
         if (stCableMaterial == null)
             stCableMaterial = Resources.Load<Material>("materials/ST_Cable");
         if (coCableMaterial == null)
             coCableMaterial = Resources.Load<Material>("materials/CO_Cable");
-
-        Debug.Log($"Cable materials loaded - ST: {stCableMaterial != null}, CO: {coCableMaterial != null}");
     }
 
     private void Update()
@@ -110,1368 +75,812 @@ public class CableManager : MonoBehaviour
         HandleTouchDrag();
     }
 
+    // ── Public control ────────────────────────────────────────────────────────
+
+    public void EnableDragging()  { isDraggingEnabled = true;  Debug.Log("[CableManager] Dragging ENABLED"); }
+    public void DisableDragging() { isDraggingEnabled = false; Debug.Log("[CableManager] Dragging DISABLED"); }
+
+    /// <param name="isSTCable">true = ST_Cable (blue), false = CO_Cable (gray)</param>
+    public void SetCableType(bool isSTCable)
+    {
+        isSTCableSelected = isSTCable;
+        Debug.Log($"[CableManager] Cable type → {(isSTCable ? "ST_Cable (blue)" : "CO_Cable (gray)")}");
+    }
+
+    public List<CableConnection> GetConnections() => connections;
+
+    // ── Input handling ────────────────────────────────────────────────────────
+
     private void HandleMouseDrag()
     {
-        if (Mouse.current == null || !isDraggingEnabled)
-            return;
+        if (Mouse.current == null || !isDraggingEnabled) return;
 
-        // Mouse button pressed - start drag
         if (Mouse.current.leftButton.wasPressedThisFrame)
-        {
-            Vector2 screenPos = Mouse.current.position.ReadValue();
-            TryStartDrag(screenPos);
-        }
+            TryStartDrag(Mouse.current.position.ReadValue());
 
-        // Mouse dragging - update line
         if (Mouse.current.leftButton.isPressed && dragStartPort != null)
-        {
-            Vector2 screenPos = Mouse.current.position.ReadValue();
-            UpdateDragLine(screenPos);
-        }
+            UpdateDragLine(Mouse.current.position.ReadValue());
 
-        // Mouse released - try end drag
         if (Mouse.current.leftButton.wasReleasedThisFrame && dragStartPort != null)
-        {
-            Vector2 screenPos = Mouse.current.position.ReadValue();
-            TryEndDrag(screenPos);
-        }
+            TryEndDrag(Mouse.current.position.ReadValue());
     }
 
     private void HandleTouchDrag()
     {
-        if (Touchscreen.current == null || !isDraggingEnabled)
-            return;
+        if (Touchscreen.current == null || !isDraggingEnabled) return;
 
         var touch = Touchscreen.current.primaryTouch;
 
-        // Touch started
         if (touch.press.wasPressedThisFrame)
-        {
-            Vector2 screenPos = touch.position.ReadValue();
-            TryStartDrag(screenPos);
-        }
+            TryStartDrag(touch.position.ReadValue());
 
-        // Touch dragging
         if (touch.press.isPressed && dragStartPort != null)
-        {
-            Vector2 screenPos = touch.position.ReadValue();
-            UpdateDragLine(screenPos);
-        }
+            UpdateDragLine(touch.position.ReadValue());
 
-        // Touch ended
         if (touch.press.wasReleasedThisFrame && dragStartPort != null)
-        {
-            Vector2 screenPos = touch.position.ReadValue();
-            TryEndDrag(screenPos);
-        }
+            TryEndDrag(touch.position.ReadValue());
     }
 
-    private void TryStartDrag(Vector2 screenPosition)
+    // ── Drag operations ───────────────────────────────────────────────────────
+
+    private void TryStartDrag(Vector2 screenPos)
     {
-        Ray ray = mainCamera.ScreenPointToRay(screenPosition);
-        RaycastHit hit;
+        Ray ray = mainCamera.ScreenPointToRay(screenPos);
+        // Use RaycastAll so we can find Port triggers even if the device mesh
+        // collider is hit first. Pick the closest hit that has a Port component.
+        RaycastHit[] hits = Physics.RaycastAll(ray, 1000f,
+                                               Physics.DefaultRaycastLayers,
+                                               QueryTriggerInteraction.Collide);
 
-        if (Physics.Raycast(ray, out hit, 1000f))
+        Port    port       = null;
+        float   portDist   = float.MaxValue;
+
+        foreach (RaycastHit hit in hits)
         {
-            Port port = hit.collider.GetComponent<Port>();
-            if (port != null)
+            Port p = hit.collider.GetComponent<Port>();
+            if (p != null && hit.distance < portDist)
             {
-                dragStartPort  = port;
-                _dragPortDepth = hit.distance; // real distance to port collider
-                _dragPortY     = port.transform.position.y;
-
-                Debug.Log($"Drag started from port: {port.GetPortName()} (GameObject: {port.gameObject.name})");
-
-                // Always use a visible LineRenderer for drag feedback — no FBX during drag.
-                // Match the color and width of the placed FBX cable exactly.
-
-                // Build a material with the same blue used by the placed cable
-                Shader urpLit = Shader.Find("Universal Render Pipeline/Lit")
-                             ?? Shader.Find("Standard")
-                             ?? Shader.Find("Sprites/Default");
-                Material dragMat = new Material(urpLit);
-                Color cableColor = isSTCableSelected
-                    ? new Color(0.1f, 0.35f, 0.85f, 1f)   // same blue as placed ST cable
-                    : new Color(0.55f, 0.55f, 0.55f, 1f); // same gray as placed CO cable
-                if (dragMat.HasProperty("_BaseColor"))    dragMat.SetColor("_BaseColor", cableColor);
-                if (dragMat.HasProperty("_Color"))        dragMat.SetColor("_Color", cableColor);
-                if (dragMat.HasProperty("_Metallic"))     dragMat.SetFloat("_Metallic", 0f);
-                if (dragMat.HasProperty("_Smoothness"))   dragMat.SetFloat("_Smoothness", 0.5f);
-                dragMat.EnableKeyword("_EMISSION");
-                if (dragMat.HasProperty("_EmissionColor"))
-                    dragMat.SetColor("_EmissionColor", cableColor * 0.4f);
-
-                GameObject lineObj = new GameObject("DragLine");
-                currentLineRenderer = lineObj.AddComponent<LineRenderer>();
-                currentLineRenderer.material          = dragMat;
-                currentLineRenderer.positionCount     = 2;
-                currentLineRenderer.useWorldSpace     = true;
-                // Width matches cableScale (world-space diameter of the placed cable)
-                // Use a safe minimum so it's always visible even if cableScale is 0
-                float lineWidth = cableScale > 0.001f ? cableScale : 0.02f;
-                currentLineRenderer.startWidth        = lineWidth;
-                currentLineRenderer.endWidth          = lineWidth;
-                currentLineRenderer.alignment         = LineAlignment.View;
-                currentLineRenderer.numCapVertices    = 8;
-                currentLineRenderer.numCornerVertices = 8;
-                currentLineRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                currentLineRenderer.enabled           = true;
-                currentLineRenderer.SetPosition(0, port.transform.position);
-                currentLineRenderer.SetPosition(1, port.transform.position);
-
-                // No FBX during drag — dragPreviewCable stays null
-                dragPreviewCable = null;
-
-                Debug.Log($"📊 Drag started — depth={_dragPortDepth:F2}m");
-            }
-            else
-            {
-                Debug.Log($"Hit object '{hit.collider.gameObject.name}' but it's not a Port");
-            }
-        }
-        else
-        {
-            Debug.Log($"No collider hit at screen position {screenPosition}");
-        }
-    }
-
-    // Projects a screen position to world space at the same camera distance as the start port.
-    // This works in any camera orientation (overhead, AR, perspective) without plane math.
-    private Vector3 ScreenToWorldOnPlane(Vector2 screenPos, float worldY)
-    {
-        Ray ray = mainCamera.ScreenPointToRay(new Vector3(screenPos.x, screenPos.y, 0));
-        // Use the stored port depth — project this screen point to the same distance
-        return ray.GetPoint(_dragPortDepth);
-    }
-    private void UpdateDragLine(Vector2 screenPosition)
-    {
-        if (currentLineRenderer == null || dragStartPort == null) return;
-
-        // Project the current screen position to the same depth as the start port.
-        Ray ray = mainCamera.ScreenPointToRay(new Vector3(screenPosition.x, screenPosition.y, 0));
-        Vector3 tipWorld = ray.GetPoint(_dragPortDepth);
-
-        currentLineRenderer.SetPosition(0, dragStartPort.transform.position);
-        currentLineRenderer.SetPosition(1, tipWorld);
-    }
-
-    private void TryEndDrag(Vector2 screenPosition)
-    {
-        if (dragStartPort == null)
-            return;
-
-        // Destroy the drag preview cable — the final cable will replace it
-        if (dragPreviewCable != null)
-        {
-            Destroy(dragPreviewCable);
-            dragPreviewCable = null;
-        }
-
-        Ray ray = mainCamera.ScreenPointToRay(screenPosition);
-        RaycastHit[] hits;
-        Port endPort = null;
-
-        Debug.Log($"TryEndDrag at {screenPosition} - Start port: {dragStartPort.GetPortName()}");
-
-        // Get all hits along the ray, sorted by distance
-        hits = Physics.RaycastAll(ray, 1000f);
-
-        if (hits.Length > 0)
-        {
-            Debug.Log($"Found {hits.Length} hit(s)");
-            
-            // Find the first port that is NOT the start port
-            foreach (RaycastHit hit in hits)
-            {
-                Port potentialPort = hit.collider.GetComponent<Port>();
-                if (potentialPort != null)
-                {
-                    Debug.Log($"Hit port: {potentialPort.GetPortName()} (name: {potentialPort.gameObject.name}), is start port: {potentialPort == dragStartPort}");
-                    
-                    if (potentialPort != dragStartPort)
-                    {
-                        endPort = potentialPort;
-                        Debug.Log($"Found valid end port: {endPort.GetPortName()}");
-                        break;
-                    }
-                }
-            }
-        }
-        else
-        {
-            Debug.Log($"No hits detected");
-        }
-
-        if (endPort != null && endPort != dragStartPort)
-        {
-            Debug.Log($"Valid end port found: {endPort.GetPortName()}");
-            Debug.Log($"   Start: {dragStartPort.GetPortName()} / End: {endPort.GetPortName()}");
-            // Validate connection and create cable
-            if (TryCreateConnection(dragStartPort, endPort))
-            {
-                Debug.Log($"Cable connected: {dragStartPort.GetPortName()} → {endPort.GetPortName()}");
-                // Keep the line
-                currentLineRenderer.name = $"Cable_{dragStartPort.GetPortName()}_to_{endPort.GetPortName()}";
-            }
-            else
-            {
-                Debug.Log($"Invalid connection: {dragStartPort.GetPortName()} to {endPort.GetPortName()}");
-                string errorMsg = GetConnectionErrorMessage(dragStartPort, endPort);
-                
-                // Try to find Level5Manager first (for Level 5)
-                Level5Manager level5Mgr = FindAnyObjectByType<Level5Manager>();
-                if (level5Mgr != null)
-                {
-                    level5Mgr.ShowValidationError(errorMsg);
-                    Destroy(currentLineRenderer.gameObject);
-                }
-                // Try to find Level4Manager (for Level 4)
-                else
-                {
-                    Level4Manager level4Mgr = FindAnyObjectByType<Level4Manager>();
-                    if (level4Mgr != null)
-                    {
-                        level4Mgr.ShowValidationError(errorMsg);
-                    }
-                    Destroy(currentLineRenderer.gameObject);
-                }
-            }
-        }
-        else
-        {
-            // Invalid end or no target - destroy line
-            Debug.Log($"No valid end port - destroying line");
-            Destroy(currentLineRenderer.gameObject);
-        }
-
-        dragStartPort = null;
-        currentLineRenderer = null;
-    }
-
-    private bool TryCreateConnection(Port fromPort, Port toPort)
-    {
-        // Normalize port names by trimming whitespace
-        string fromName = fromPort.name.Trim();
-        string toName = toPort.name.Trim();
-
-        // Check if this is a Level 1 connection task that requires ST_Cable
-        bool isLevel1Task4or5 = (fromName == "WiFi_Port_Out" && toName == "Router_Port_In") ||
-                               (fromName == "Router_Port_Out" && (toName == "PC_Port_In1" || toName == "PC_Port_In2"));
-
-        // Check if this is a Level 2 connection task that requires ST_Cable
-        bool isLevel2Task4or5 = (fromName == "Router_Port_Out" && toName == "PC_Port_In1") ||
-                               (fromName == "Router_Port_In" && toName == "PC_Port_In2");
-
-        // Check if this is a Level 3 connection task that requires ST_Cable
-        bool isLevel3Task5or6or7 = (fromName == "Router_Port_Out" && (toName == "LanPort1" || toName == "LanPort2" || 
-                                                                       toName == "LanPort3" || toName == "LanPort4")) ||
-                                  ((fromName == "LanPort1" || fromName == "LanPort2" || 
-                                    fromName == "LanPort3" || fromName == "LanPort4") && 
-                                   (toName == "PC_Port_In1" || toName == "PC_Port_In2"));
-
-        // Check if this is a Level 4 PC-to-Router connection (requires ST_Cable)
-        bool isLevel4PCToRouter = ((fromName.Contains("FastEthernet") || fromName == "PC_Port_In1" || fromName == "PC_Port_In2") &&
-                                   (toName.Contains("G0/") || toName.Contains("GigabitEthernet") || toName == "Router_Port_Out" || toName == "Router_Port_In")) ||
-                                  ((fromName.Contains("G0/") || fromName.Contains("GigabitEthernet") || fromName == "Router_Port_Out" || fromName == "Router_Port_In") &&
-                                   (toName.Contains("FastEthernet") || toName == "PC_Port_In1" || toName == "PC_Port_In2"));
-
-        // Check if this is a Level 4 Router-to-Router connection (requires CO_Cable)
-        bool isLevel4RouterToRouter = ((fromName.Contains("G0/") || fromName.Contains("GigabitEthernet") || fromName == "Router_Port_Out" || fromName == "Router_Port_In") &&
-                                       (toName.Contains("G0/") || toName.Contains("GigabitEthernet") || toName == "Router_Port_Out" || toName == "Router_Port_In")) &&
-                                      !(fromName == toName); // Not same port
-
-        // ST_Cable tasks: reject CO_Cable
-        bool isSTTaskRequiringST = isLevel1Task4or5 || isLevel2Task4or5 || isLevel3Task5or6or7 || isLevel4PCToRouter;
-
-        if (isSTTaskRequiringST && !isSTCableSelected)
-        {
-            Debug.Log("❌ WRONG CABLE TYPE: Connection requires ST_Cable (Straight-Through), not CO_Cable");
-            
-            // Try to find Level5Manager first (for Level 5)
-            Level5Manager level5Mgr = FindAnyObjectByType<Level5Manager>();
-            if (level5Mgr != null)
-            {
-                level5Mgr.ShowValidationError("❌ WRONG CABLE TYPE\nUse ST_Cable for connections\nSwitch to ST and try again");
-                return false;
-            }
-            
-            // Try to find Level4Manager (for Level 4)
-            Level4Manager level4Mgr = FindAnyObjectByType<Level4Manager>();
-            if (level4Mgr != null)
-            {
-                level4Mgr.ShowValidationError("❌ WRONG CABLE TYPE\nUse ST_Cable for PC connections\nSwitch to ST and try again");
-                return false;
-            }
-            
-            // Try to find Level3Manager (for Level 3)
-            Level3Manager level3Mgr = FindAnyObjectByType<Level3Manager>();
-            if (level3Mgr != null)
-            {
-                level3Mgr.ShowValidationError("❌ WRONG CABLE TYPE\nUse ST_Cable only\nSwitch to ST and try again");
-                return false;
-            }
-            
-            // Try to find Level2Manager (for Level 2)
-            Level2Manager level2Mgr = FindAnyObjectByType<Level2Manager>();
-            if (level2Mgr != null)
-            {
-                level2Mgr.ShowValidationError("❌ WRONG CABLE TYPE\nUse ST_Cable only\nSwitch to ST and try again");
-                return false;
-            }
-            
-            // Fall back to Level1Manager (for Level 1)
-            Level1Manager level1Mgr = FindAnyObjectByType<Level1Manager>();
-            if (level1Mgr != null)
-            {
-                level1Mgr.ShowConnectionError("❌ WRONG CABLE TYPE\nTasks 4 & 5 require ST_Cable\nSwitch to ST and try again");
-            }
-            return false;
-        }
-
-        // CO_Cable tasks: reject ST_Cable
-        if (isLevel4RouterToRouter && isSTCableSelected)
-        {
-            Debug.Log("❌ WRONG CABLE TYPE: Router-to-Router connections require CO_Cable (Cross-Over), not ST_Cable");
-            
-            // Try to find Level5Manager first (for Level 5)
-            Level5Manager level5Mgr = FindAnyObjectByType<Level5Manager>();
-            if (level5Mgr != null)
-            {
-                level5Mgr.ShowValidationError("❌ WRONG CABLE TYPE\nUse CO_Cable for router connections\nSwitch to CO and try again");
-                return false;
-            }
-            
-            Level4Manager level4Mgr = FindAnyObjectByType<Level4Manager>();
-            if (level4Mgr != null)
-            {
-                level4Mgr.ShowValidationError("❌ WRONG CABLE TYPE\nUse CO_Cable for Router connections\nSwitch to CO and try again");
-                return false;
-            }
-            return false;
-        }
-
-        // TASK 4: WiFi_Port_Out → Router_Port_In ONLY (ST_Cable - blue)
-        if (fromName == "WiFi_Port_Out" && toName == "Router_Port_In")
-        {
-            Debug.Log("✅ Valid connection: WiFi_Port_Out → Router_Port_In");
-            CreateCable(fromPort, toPort, isSTCableSelected); // Use selected cable type
-            return true;
-        }
-
-        // TASK 5: Router_Port_Out → PC_Port_In1 or PC_Port_In2 (ST_Cable - blue)
-        if (fromName == "Router_Port_Out" && (toName == "PC_Port_In1" || toName == "PC_Port_In2"))
-        {
-            Debug.Log($"✅ Valid connection: Router_Port_Out → {toName}");
-            CreateCable(fromPort, toPort, isSTCableSelected); // Use selected cable type
-            return true;
-        }
-
-        // LEVEL 2 TASK 4: Router_Port_Out → PC_Port_In1 (PC1 connection)
-        if (fromName == "Router_Port_Out" && toName == "PC_Port_In1")
-        {
-            Debug.Log("✅ Valid connection: Router_Port_Out → PC_Port_In1 (Level 2 - PC1)");
-            CreateCable(fromPort, toPort, isSTCableSelected); // Use selected cable type
-            return true;
-        }
-
-        // LEVEL 2 TASK 5: Router_Port_In → PC_Port_In2 (PC2 connection)
-        if (fromName == "Router_Port_In" && toName == "PC_Port_In2")
-        {
-            Debug.Log("✅ Valid connection: Router_Port_In → PC_Port_In2 (Level 2 - PC2)");
-            CreateCable(fromPort, toPort, isSTCableSelected); // Use selected cable type
-            return true;
-        }
-
-        // LEVEL 3 TASK 5: Router_Port_Out → LanPort1/2/3/4 (Router to Switch - any port)
-        if (fromName == "Router_Port_Out" && (toName == "LanPort1" || toName == "LanPort2" || 
-                                               toName == "LanPort3" || toName == "LanPort4"))
-        {
-            Debug.Log($"✅ Valid connection: Router_Port_Out → {toName} (Level 3 - Router to Switch)");
-            CreateCable(fromPort, toPort, isSTCableSelected); // Use selected cable type
-            return true;
-        }
-
-        // LEVEL 3 TASK 6-9: LanPort1/2/3/4 → PC_Port_In1 (Switch to any PC)
-        if ((fromName == "LanPort1" || fromName == "LanPort2" || 
-             fromName == "LanPort3" || fromName == "LanPort4") && 
-            (toName == "PC_Port_In1" || toName == "PC_Port_In2"))
-        {
-            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 3 - Switch to PC)");
-            CreateCable(fromPort, toPort, isSTCableSelected); // Use selected cable type
-            return true;
-        }
-
-        // LEVEL 4 TASK 7-9: PC (FastEthernet) → Router (G0/0, Router_Port_Out, etc.) with ST_Cable
-        if ((fromName.Contains("FastEthernet") || fromName == "PC_Port_In1" || fromName == "PC_Port_In2") &&
-            (toName.Contains("G0/") || toName.Contains("GigabitEthernet") || toName == "Router_Port_Out" || toName == "Router_Port_In"))
-        {
-            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 4 - PC to Router with ST_Cable)");
-            CreateCable(fromPort, toPort, isSTCableSelected);
-            return true;
-        }
-
-        // LEVEL 4 TASK 7-9: Router (G0/0, Router_Port_Out, etc.) → PC (FastEthernet) with ST_Cable (reverse direction)
-        if ((fromName.Contains("G0/") || fromName.Contains("GigabitEthernet") || fromName == "Router_Port_Out" || fromName == "Router_Port_In") &&
-            (toName.Contains("FastEthernet") || toName == "PC_Port_In1" || toName == "PC_Port_In2"))
-        {
-            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 4 - Router to PC with ST_Cable)");
-            CreateCable(fromPort, toPort, isSTCableSelected);
-            return true;
-        }
-
-        // LEVEL 4 TASK 10-12: Router (G0/x, Router_Port_Out, Router_Port_In) → Router (same) with CO_Cable (mesh network)
-        if ((fromName.Contains("G0/") || fromName.Contains("GigabitEthernet") || fromName == "Router_Port_Out" || fromName == "Router_Port_In") &&
-            (toName.Contains("G0/") || toName.Contains("GigabitEthernet") || toName == "Router_Port_Out" || toName == "Router_Port_In"))
-        {
-            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 4 - Router to Router with CO_Cable)");
-            CreateCable(fromPort, toPort, isSTCableSelected);
-            return true;
-        }
-
-        // LEVEL 4 FALLBACK: Router_Port_Out/In → Router_Port_Out/In for router-to-router mesh (if using old port names)
-        bool fromIsRouterPort = (fromName == "Router_Port_Out" || fromName == "Router_Port_In");
-        bool toIsRouterPort = (toName == "Router_Port_Out" || toName == "Router_Port_In");
-        
-        if (fromIsRouterPort && toIsRouterPort && !isSTCableSelected)
-        {
-            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 4 - Router to Router mesh with CO_Cable)");
-            CreateCable(fromPort, toPort, isSTCableSelected);
-            return true;
-        }
-
-        // LEVEL 4 PC-to-Router fallback: Accept PC_Port_In + Router_Port combinations for old port names
-        bool isOldPCPort = (fromName == "PC_Port_In1" || fromName == "PC_Port_In2" || fromName == "FastEthernet0");
-        bool isOldRouterPort = (toName == "Router_Port_Out" || toName == "Router_Port_In");
-        
-        if ((isOldPCPort && isOldRouterPort) || (isOldRouterPort && isOldPCPort) && isSTCableSelected)
-        {
-            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 4 - PC to Router with ST_Cable)");
-            CreateCable(fromPort, toPort, isSTCableSelected);
-            return true;
-        }
-
-        // ═════════════════════════════════════════════════════════════════════════════════
-        // LEVEL 5 TREE TOPOLOGY: Switch-to-Switch and PC-to-Switch connections
-        // ═════════════════════════════════════════════════════════════════════════════════
-
-        // LEVEL 5 TASK 11-13: Switch (LanPort1/2/3) → Switch (LanPort1/2/3) with CO_Cable (tree hierarchy - same device type)
-        // Switch-to-Switch REQUIRES Crossover Cable (same device types)
-        if ((fromName == "LanPort1" || fromName == "LanPort2" || fromName == "LanPort3" || fromName == "LanPort4") &&
-            (toName == "LanPort1" || toName == "LanPort2" || toName == "LanPort3" || toName == "LanPort4") &&
-            !isSTCableSelected) // CO_Cable required (crossover)
-        {
-            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 5 - Switch to Switch with CO_Cable)");
-            CreateCable(fromPort, toPort, isSTCableSelected);
-            return true;
-        }
-        
-        // Reject wrong cable type for Switch-to-Switch
-        if ((fromName == "LanPort1" || fromName == "LanPort2" || fromName == "LanPort3" || fromName == "LanPort4") &&
-            (toName == "LanPort1" || toName == "LanPort2" || toName == "LanPort3" || toName == "LanPort4") &&
-            isSTCableSelected) // Wrong cable - must be CO_Cable
-        {
-            Debug.Log("❌ WRONG CABLE TYPE: Switch-to-Switch connections require CO_Cable (Crossover), not ST_Cable");
-            
-            Level5Manager level5Mgr = FindAnyObjectByType<Level5Manager>();
-            if (level5Mgr != null)
-            {
-                level5Mgr.ShowValidationError("❌ WRONG CABLE TYPE\nSwitch-to-Switch requires CO_Cable\nSwitch to CO and try again");
-                return false;
+                port     = p;
+                portDist = hit.distance;
             }
         }
 
-        // LEVEL 5 TASK 14-19: PC (PC_Port_In1) → Switch (LanPort1/2/3/4) with ST_Cable
-        if ((fromName == "PC_Port_In1" || fromName == "PC_Port_In2") &&
-            (toName == "LanPort1" || toName == "LanPort2" || toName == "LanPort3" || toName == "LanPort4") &&
-            isSTCableSelected)
-        {
-            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 5 - PC to Switch with ST_Cable)");
-            CreateCable(fromPort, toPort, isSTCableSelected);
-            return true;
-        }
+        if (port == null) return;
 
-        // LEVEL 5 REVERSE: Switch (LanPort) → PC (PC_Port_In1) with ST_Cable (reverse direction)
-        if ((fromName == "LanPort1" || fromName == "LanPort2" || fromName == "LanPort3" || fromName == "LanPort4") &&
-            (toName == "PC_Port_In1" || toName == "PC_Port_In2") &&
-            isSTCableSelected)
-        {
-            Debug.Log($"✅ Valid connection: {fromName} → {toName} (Level 5 - Switch to PC with ST_Cable)");
-            CreateCable(fromPort, toPort, isSTCableSelected);
-            return true;
-        }
+        dragStartPort  = port;
+        _dragPortDepth  = portDist;
 
-        // Invalid connection
-        Debug.LogWarning($"Invalid connection attempted: {fromName} → {toName}");
-        return false;
-    }
+        // ── Build preview LineRenderer ─────────────────────────────────────
+        Color cableColor = isSTCableSelected
+            ? new Color(0.1f, 0.35f, 0.85f, 1f)
+            : new Color(0.55f, 0.55f, 0.55f, 1f);
 
-    /// <summary>
-    /// Get validation error message for invalid connection attempt
-    /// </summary>
-    public string GetConnectionErrorMessage(Port fromPort, Port toPort)
-    {
-        if (fromPort == null || toPort == null)
-            return "INVALID CONNECTION - Cannot connect invalid ports";
-
-        string fromName = fromPort.name.Trim();
-        string toName = toPort.name.Trim();
-
-        // Check if trying to connect same port to itself
-        if (fromPort == toPort)
-            return "INVALID CONNECTION - Cannot connect port to itself";
-
-        // Check for output to output or input to input
-        if ((fromName.Contains("_Out") && toName.Contains("_Out")) || 
-            (fromName.Contains("_In") && toName.Contains("_In")))
-            return "INVALID CONNECTION - Connect output port to input port";
-
-        // Wrong direction (trying to connect input to output)
-        if (fromName.Contains("_In") && toName.Contains("_Out"))
-            return "INVALID CONNECTION - Connect FROM output TO input port";
-
-        // Generic invalid connection
-        return $"INVALID CONNECTION - {fromName} cannot connect to {toName}";
-    }
-
-    private bool DetermineCableType(Port fromPort, Port toPort)
-    {
-        // Not used - cable type is determined directly in TryCreateConnection
-        return true;
-    }
-
-    private void CreateCable(Port fromPort, Port toPort, bool isSTCable)
-    {
-        // Use realistic materials
-        string cableType = isSTCable ? "ST_Cable" : "CO_Cable";
-        
-        // Use the assigned material (with fallback to creating one if not assigned)
-        Material lineMat;
-        
-        if (isSTCable && stCableMaterial != null)
-        {
-            lineMat = new Material(stCableMaterial); // Use ST_Cable material
-            Debug.Log($"🔌 Creating {cableType} - Using ST_Cable Material");
-        }
-        else if (!isSTCable && coCableMaterial != null)
-        {
-            lineMat = new Material(coCableMaterial); // Use CO_Cable material
-            Debug.Log($"🔌 Creating {cableType} - Using CO_Cable Material");
-        }
-        else
-        {
-            // Fallback: Create a fresh material with URP Lit shader
-            Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
-            lineMat = new Material(litShader != null ? litShader : Shader.Find("Sprites/Default"));
-            
-            // Set color based on cable type
-            if (isSTCable)
-            {
-                lineMat.SetColor("_BaseColor", new Color(0.1f, 0.3f, 0.8f, 1f));
-                Debug.Log($"🔌 Creating {cableType} - BLUE ETHERNET CABLE (fallback)");
-            }
-            else
-            {
-                lineMat.SetColor("_BaseColor", new Color(0.7f, 0.7f, 0.7f, 1f));
-                Debug.Log($"🔌 Creating {cableType} - GRAY ETHERNET CABLE (fallback)");
-            }
-
-            // Set realistic properties
-            lineMat.SetFloat("_Smoothness", 0.8f);
-            lineMat.SetFloat("_Metallic", 0.05f);
-        }
-        
-        currentLineRenderer.material = lineMat;
-        currentLineRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        
-        // Visible ethernet cable - thin balanced width for visibility
-        currentLineRenderer.startWidth = 0.03f; // Thinner but still visible
-        currentLineRenderer.endWidth = 0.03f;   // MUST be same for uniform appearance
-        currentLineRenderer.alignment = LineAlignment.View;  // Always face camera
-        currentLineRenderer.numCapVertices = 5;
-        currentLineRenderer.numCornerVertices = 5;
-        currentLineRenderer.useWorldSpace = true;
-        
-        // Set line positions to connect the two ports
-        currentLineRenderer.SetPosition(0, fromPort.transform.position);
-        currentLineRenderer.SetPosition(1, toPort.transform.position);
-
-        GameObject prefabRoot = null;
-        LightningFlicker flicker = null;
-        if (ethernetCablePrefab != null)
-        {
-            // Hide the LineRenderer — the prefab cable is the visual now
-            currentLineRenderer.enabled = false;
-            prefabRoot = BuildPrefabCable(
-                fromPort.transform.position,
-                toPort.transform.position,
-                lineMat
-            );
-            if (prefabRoot != null)
-                flicker = prefabRoot.GetComponentInChildren<LightningFlicker>(true);
-            Debug.Log($"🔌 PrefabCable built: {(prefabRoot != null ? "SUCCESS" : "FAILED - returned null")}");
-        }
-        else
-        {
-            Debug.LogWarning("⚠️ ethernetCablePrefab is NOT assigned on CableManager — showing LineRenderer fallback");
-        }
-
-        // Store connection — struct must be fully initialized before adding to list
-        CableConnection connection = new CableConnection
-        {
-            fromPort = fromPort,
-            toPort = toPort,
-            lineRenderer = currentLineRenderer,
-            prefabCableRoot = prefabRoot,
-            lightningFlicker = flicker,
-            isSTCable = isSTCable
-        };
-
-        connections.Add(connection);
-
-        // Mark ports as connected
-        fromPort.SetConnected(true);
-        toPort.SetConnected(true);
-    }
-
-    /// <summary>
-    /// Get all active connections
-    /// </summary>
-    public List<CableConnection> GetConnections() => connections;
-
-    // ───────────────────────────────────────────────────────────────────────────
-    // ETHERNET CABLE PREFAB BUILDER
-    // ───────────────────────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Instantiates the ethernet cable prefab between two world points.
-    /// - Rotates the whole prefab so it faces from → to.
-    /// - Applies cableScale uniformly for thickness/size.
-    /// - Stretches the cable body child (if found by name) along the length axis.
-    ///   Falls back to stretching the whole prefab if the child name doesn't match.
-    /// - Moves connector children to sit at the port positions (if found by name).
-    /// </summary>
-    private GameObject BuildPrefabCable(Vector3 from, Vector3 to, Material mat)
-    {
-        if (ethernetCablePrefab == null)
-        {
-            Debug.LogError("❌ ethernetCablePrefab is not assigned on CableManager!");
-            return null;
-        }
-
-        Vector3 direction = to - from;
-        float distance    = direction.magnitude;
-        if (distance < 0.005f) return null;
-
-        // ── Step 1: Spawn at origin with identity so bounds are in rest pose ──
-        GameObject cable = Instantiate(ethernetCablePrefab, Vector3.zero, Quaternion.identity);
-        cable.name = "PrefabCable";
-
-        // ── Step 2: Measure the whole prefab bounds in rest pose ──────────────
-        Renderer[] allRenderers = cable.GetComponentsInChildren<Renderer>(true);
-        // Exclude lightning bolt renderers from measurement
-        Transform lightningRoot = FindTransformByName(cable.transform, "Lightning");
-        Bounds total = new Bounds(Vector3.zero, Vector3.zero);
-        bool boundsInitialized = false;
-        foreach (Renderer r in allRenderers)
-        {
-            if (lightningRoot != null && r.transform.IsChildOf(lightningRoot)) continue;
-            if (!boundsInitialized) { total = r.bounds; boundsInitialized = true; }
-            else total.Encapsulate(r.bounds);
-        }
-
-        if (!boundsInitialized || total.size == Vector3.zero)
-        {
-            Debug.LogError("❌ No usable renderers found on prefab.");
-            Destroy(cable);
-            return null;
-        }
-
-        Vector3 size = total.size;
-        float nativeLen = Mathf.Max(size.x, size.y, size.z);
-
-        if (nativeLen < 0.0001f)
-        {
-            Debug.LogError("❌ Prefab bounds near-zero. Check FBX Scale Factor = 1.");
-            Destroy(cable);
-            return null;
-        }
-
-        // Which axis is the cable's length in rest pose?
-        int lenAxis; // 0=X 1=Y 2=Z
-        if (size.x >= size.y && size.x >= size.z)       lenAxis = 0;
-        else if (size.y >= size.x && size.y >= size.z)  lenAxis = 1;
-        else                                              lenAxis = 2;
-
-        // Cross-section (average of short axes) — used to compute thickness scale
-        float crossA, crossB;
-        if (lenAxis == 0)      { crossA = size.y; crossB = size.z; }
-        else if (lenAxis == 1) { crossA = size.x; crossB = size.z; }
-        else                   { crossA = size.x; crossB = size.y; }
-        float nativeCross = Mathf.Max((crossA + crossB) * 0.5f, 0.002f); // at least 2mm
-
-        Debug.Log($"📐 PrefabBounds={size}  nativeLen={nativeLen:F4}m  axis={lenAxis}  nativeCross={nativeCross:F4}m");
-
-        // ── Step 3: Compute scale ──────────────────────────────────────────────
-        // Stretch axis   → fills port-to-port distance
-        // Thickness axes → cableScale metres wide (like a LineRenderer width)
-        // If cableScale is 0 or not set, auto-size to natural cable proportions
-        float effectiveCableScale = cableScale > 0.001f ? cableScale : nativeCross * (distance / nativeLen);
-        // Also clamp: cable should not be thicker than 30% of the distance
-        effectiveCableScale = Mathf.Clamp(effectiveCableScale, 0.001f, distance * 0.3f);
-
-        float stretchLS = distance / nativeLen;
-        float thickLS   = effectiveCableScale / nativeCross;
-
-        // Clamp thickLS so it never exceeds stretchLS (avoids giant blob when cable is short)
-        thickLS = Mathf.Min(thickLS, stretchLS);
-
-        Vector3 newScale;
-        if (lenAxis == 0)      newScale = new Vector3(stretchLS, thickLS, thickLS);
-        else if (lenAxis == 1) newScale = new Vector3(thickLS, stretchLS, thickLS);
-        else                   newScale = new Vector3(thickLS, thickLS, stretchLS);
-
-        cable.transform.localScale = newScale;
-
-        Debug.Log($"✅ Scale: effectiveThickness={effectiveCableScale:F4}m  stretch={stretchLS:F2}x  thick={thickLS:F2}x  finalScale={newScale}");
-
-        // ── Step 4: Position at the LineRenderer start (from port), rotate so the
-        //            length axis points toward the end port (to port).
-        //            Because the pivot is now at the start, the stretched cable body
-        //            will run exactly from the start port to the end port.
-        cable.transform.position = from;
-        // The longest axis of the prefab (in rest pose) must align with the direction
-        Vector3 nativeAxisWorld = lenAxis == 0 ? Vector3.right
-                                : lenAxis == 1 ? Vector3.up
-                                :                Vector3.forward;
-        cable.transform.rotation = Quaternion.FromToRotation(nativeAxisWorld, direction.normalized);
-
-        // ── Step 5: Apply material to all non-lightning renderers ─────────────
         Shader urpLit = Shader.Find("Universal Render Pipeline/Lit")
                      ?? Shader.Find("Standard")
                      ?? Shader.Find("Sprites/Default");
-        Material cableMat = new Material(urpLit);
+        Material dragMat = new Material(urpLit);
+        if (dragMat.HasProperty("_BaseColor")) dragMat.SetColor("_BaseColor", cableColor);
+        if (dragMat.HasProperty("_Color"))     dragMat.SetColor("_Color",     cableColor);
+        dragMat.EnableKeyword("_EMISSION");
+        if (dragMat.HasProperty("_EmissionColor"))
+            dragMat.SetColor("_EmissionColor", cableColor * 0.5f);
 
-        Color cableColor = new Color(0.1f, 0.35f, 0.85f, 1f);
-        if (mat != null)
-        {
-            if (mat.HasProperty("_BaseColor"))     cableColor = mat.GetColor("_BaseColor");
-            else if (mat.HasProperty("_Color"))    cableColor = mat.GetColor("_Color");
-        }
-        if (cableMat.HasProperty("_BaseColor"))    cableMat.SetColor("_BaseColor", cableColor);
-        if (cableMat.HasProperty("_Color"))        cableMat.SetColor("_Color", cableColor);
-        if (cableMat.HasProperty("_Metallic"))     cableMat.SetFloat("_Metallic", 0f);
-        if (cableMat.HasProperty("_Smoothness"))   cableMat.SetFloat("_Smoothness", 0.5f);
-        cableMat.EnableKeyword("_EMISSION");
-        if (cableMat.HasProperty("_EmissionColor"))
-            cableMat.SetColor("_EmissionColor", cableColor * 0.4f);
+        GameObject lineObj = new GameObject("DragPreview");
+        previewLine = lineObj.AddComponent<LineRenderer>();
+        previewLine.material            = dragMat;
+        previewLine.positionCount       = 2;
+        previewLine.useWorldSpace       = true;
+        previewLine.alignment           = LineAlignment.View;
+        previewLine.numCapVertices      = 8;
+        previewLine.numCornerVertices   = 8;
+        previewLine.shadowCastingMode   = UnityEngine.Rendering.ShadowCastingMode.Off;
+        // Preview slightly thicker than final cable so it is easy to see while dragging
+        float previewW = cableScale * 1.4f;
+        previewLine.startWidth = previewW;
+        previewLine.endWidth   = previewW;
+        previewLine.SetPosition(0, port.transform.position);
+        previewLine.SetPosition(1, port.transform.position);
 
-        // Refresh lightningRoot after scale/rotate (transform is the same object)
-        foreach (Renderer r in cable.GetComponentsInChildren<Renderer>(true))
-        {
-            if (lightningRoot != null && r.transform.IsChildOf(lightningRoot)) continue;
-            Material[] mats = new Material[r.sharedMaterials.Length];
-            for (int i = 0; i < mats.Length; i++) mats[i] = cableMat;
-            r.materials = mats;
-        }
-
-        // ── Step 6: Notify LightningFlicker ───────────────────────────────────
-        LightningFlicker flicker = cable.GetComponentInChildren<LightningFlicker>(true);
-        if (flicker != null)
-        {
-            flicker.SetAnchors(from, to);
-            Debug.Log("⚡ LightningFlicker anchors set.");
-        }
-
-        return cable;
+        Debug.Log($"[CableManager] Drag started from '{port.GetPortName()}' depth={_dragPortDepth:F2}m");
     }
 
-    /// <summary>Recursively find a child transform by name.</summary>
-    private static Transform FindTransformByName(Transform root, string name)
+    private void UpdateDragLine(Vector2 screenPos)
     {
-        if (root.name == name) return root;
+        if (previewLine == null || dragStartPort == null) return;
+
+        // ── Adaptive depth: blend port depth with live physics hit depth ──
+        // This ensures the drag tip follows the finger all the way across the
+        // screen even when the AR scene is flat or the camera tilts slightly.
+        Ray ray = mainCamera.ScreenPointToRay(screenPos);
+
+        float liveDepth = _dragPortDepth; // fallback
+        // Check if a physics surface exists at the current pointer; if so, use it
+        if (Physics.Raycast(ray, out RaycastHit hit, 1000f,
+                            Physics.DefaultRaycastLayers,
+                            QueryTriggerInteraction.Ignore))
+        {
+            // Blend: mostly the new depth (0.7) + port depth (0.3) for stability
+            liveDepth = Mathf.Lerp(_dragPortDepth, hit.distance, 0.7f);
+        }
+
+        // Always use at least port depth so the line doesn't snap behind camera
+        liveDepth = Mathf.Max(liveDepth, _dragPortDepth * 0.5f);
+
+        Vector3 tip = ray.GetPoint(liveDepth);
+
+        previewLine.SetPosition(0, dragStartPort.transform.position);
+        previewLine.SetPosition(1, tip);
+    }
+
+    private void TryEndDrag(Vector2 screenPos)
+    {
+        if (dragStartPort == null) return;
+
+        // Destroy preview line regardless of outcome
+        if (previewLine != null)
+        {
+            Destroy(previewLine.gameObject);
+            previewLine = null;
+        }
+
+        Ray ray = mainCamera.ScreenPointToRay(screenPos);
+        RaycastHit[] hits = Physics.RaycastAll(ray, 1000f,
+                                               Physics.DefaultRaycastLayers,
+                                               QueryTriggerInteraction.Collide);
+
+        Port endPort = null;
+        foreach (RaycastHit hit in hits)
+        {
+            Port p = hit.collider.GetComponent<Port>();
+            if (p != null && p != dragStartPort)
+            {
+                endPort = p;
+                break;
+            }
+        }
+
+        if (endPort != null)
+        {
+            if (!TryCreateConnection(dragStartPort, endPort))
+            {
+                string msg = GetConnectionErrorMessage(dragStartPort, endPort);
+                ShowLevelError(msg);
+            }
+        }
+        else
+        {
+            Debug.Log("[CableManager] No valid end port — drag cancelled");
+        }
+
+        dragStartPort = null;
+    }
+
+    // ── Connection creation ───────────────────────────────────────────────────
+
+    /// <summary>
+    /// Creates the visible cable between two ports.
+    ///
+    /// Visual strategy (FBX-proof):
+    ///   • The cable BODY is a LineRenderer with a tubular texture — always visible,
+    ///     zero dependency on FBX internal structure.
+    ///   • Two small connector caps are built from primitive capsules at each end
+    ///     (RJ45 head shape), tinted to match the cable colour.
+    ///   • If the ethernetcable_v2 prefab is assigned AND its Lightning child spawns
+    ///     correctly, LightningFlicker bolts are shown along the cable.
+    ///   • The running green sphere (RunningLight) travels along the cable.
+    ///   • A MailPacket icon glides above the cable.
+    ///
+    /// The LineRenderer is also the ping colour target
+    /// (PCConfigurationLevel5.AnimateAllCablesGreen tints cable.lineRenderer.material).
+    /// </summary>
+    private void CreateCable(Port fromPort, Port toPort, bool isSTCable)
+    {
+        Vector3 from = fromPort.transform.position;
+        Vector3 to   = toPort.transform.position;
+
+        // ── Cable colour ──────────────────────────────────────────────────
+        Color cableColor;
+        Material srcMat = isSTCable ? stCableMaterial : coCableMaterial;
+        if (srcMat != null)
+        {
+            cableColor = srcMat.HasProperty("_BaseColor") ? srcMat.GetColor("_BaseColor")
+                       : srcMat.HasProperty("_Color")     ? srcMat.GetColor("_Color")
+                       : (isSTCable ? new Color(0.1f, 0.35f, 0.85f, 1f)
+                                    : new Color(0.55f, 0.55f, 0.55f, 1f));
+        }
+        else
+        {
+            cableColor = isSTCable ? new Color(0.1f, 0.35f, 0.85f, 1f)
+                                   : new Color(0.55f, 0.55f, 0.55f, 1f);
+        }
+
+        // ── Root container ────────────────────────────────────────────────
+        string     cableName = $"Cable_{fromPort.GetPortName()}_to_{toPort.GetPortName()}";
+        GameObject cableRoot = new GameObject(cableName);
+        cableRoot.transform.position   = Vector3.zero;
+        cableRoot.transform.rotation   = Quaternion.identity;
+        cableRoot.transform.localScale = Vector3.one;
+
+        // ── LineRenderer — the visible cable tube ─────────────────────────
+        Shader urpLit = Shader.Find("Universal Render Pipeline/Lit")
+                     ?? Shader.Find("Standard")
+                     ?? Shader.Find("Sprites/Default");
+        Material lineMat = new Material(urpLit);
+        if (lineMat.HasProperty("_BaseColor"))  lineMat.SetColor("_BaseColor",  cableColor);
+        if (lineMat.HasProperty("_Color"))      lineMat.SetColor("_Color",      cableColor);
+        if (lineMat.HasProperty("_Metallic"))   lineMat.SetFloat("_Metallic",   0.05f);
+        if (lineMat.HasProperty("_Smoothness")) lineMat.SetFloat("_Smoothness", 0.6f);
+        lineMat.EnableKeyword("_EMISSION");
+        if (lineMat.HasProperty("_EmissionColor"))
+            lineMat.SetColor("_EmissionColor", cableColor * 0.25f);
+
+        LineRenderer lr = cableRoot.AddComponent<LineRenderer>();
+        lr.material          = lineMat;
+        lr.positionCount     = 2;
+        lr.useWorldSpace     = true;
+        lr.alignment         = LineAlignment.View;
+        lr.numCapVertices    = 8;
+        lr.numCornerVertices = 8;
+        lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        lr.startWidth        = cableScale;
+        lr.endWidth          = cableScale;
+        lr.SetPosition(0, from);
+        lr.SetPosition(1, to);
+        lr.enabled           = true;
+
+        // ── RJ45 connector caps at each port ──────────────────────────────
+        BuildConnectorCap(from, to,  cableColor, cableRoot.transform, "ConnectorCap_Start");
+        BuildConnectorCap(to,  from, cableColor, cableRoot.transform, "ConnectorCap_End");
+
+        // ── Lightning effect from prefab (best-effort) ────────────────────
+        GameObject       prefabRoot = null;
+        LightningFlicker flicker    = null;
+
+        if (ethernetCablePrefab != null)
+        {
+            prefabRoot = TrySpawnLightningEffect(from, to, cableRoot.transform);
+            if (prefabRoot != null)
+                flicker = prefabRoot.GetComponentInChildren<LightningFlicker>(true);
+        }
+
+        // ── Running green sphere ──────────────────────────────────────────
+        AddRunningSphere(cableRoot, from, to);
+
+        // ── Mail packet icon ──────────────────────────────────────────────
+        GameObject mailContainer = new GameObject("MailEnvelope");
+        mailContainer.transform.SetParent(cableRoot.transform, false);
+        mailContainer.transform.position = from;
+        MailPacket packet = mailContainer.AddComponent<MailPacket>();
+        packet.SetColor(cableColor);
+        packet.SetEndpoints(from, to);
+
+        connections.Add(new CableConnection
+        {
+            fromPort         = fromPort,
+            toPort           = toPort,
+            lineRenderer     = lr,
+            prefabCableRoot  = prefabRoot,
+            lightningFlicker = flicker,
+            mailPacketRoot   = mailContainer,
+            isSTCable        = isSTCable
+        });
+
+        fromPort.SetConnected(true);
+        toPort.SetConnected(true);
+
+        Debug.Log($"[CableManager] ✓ Cable: {fromPort.GetPortName()} → {toPort.GetPortName()} ({(isSTCable ? "ST" : "CO")})");
+    }
+
+    // ── Connector cap builder ─────────────────────────────────────────────────
+
+    /// <summary>
+    /// Builds a small capsule-shaped RJ45 connector head at 'tipPos',
+    /// oriented pointing away from 'bodyPos'.
+    /// </summary>
+    private void BuildConnectorCap(Vector3 tipPos, Vector3 bodyPos,
+                                   Color color, Transform parent, string name)
+    {
+        // A capsule standing along its Y axis — we'll rotate it to face the cable
+        GameObject cap = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        cap.name = name;
+        cap.transform.SetParent(parent, false);
+        Destroy(cap.GetComponent<Collider>());
+
+        // Capsule is 1m tall × 0.5m wide by default; scale to connector size
+        float len = cableScale * 3.5f;   // length along cable
+        float rad = cableScale * 1.2f;   // width (slightly wider than cable)
+        cap.transform.localScale = new Vector3(rad, len * 0.5f, rad);
+
+        // Position at the port
+        cap.transform.position = tipPos;
+
+        // Rotate: capsule Y-axis → cable direction (away from body)
+        Vector3 dir = (tipPos - bodyPos).normalized;
+        if (dir == Vector3.zero) dir = Vector3.forward;
+        cap.transform.rotation = Quaternion.FromToRotation(Vector3.up, dir);
+
+        // Material
+        Shader sh = Shader.Find("Universal Render Pipeline/Lit")
+                 ?? Shader.Find("Standard")
+                 ?? Shader.Find("Sprites/Default");
+        Material mat = new Material(sh);
+        // Connectors are slightly darker / more plastic than the cable
+        Color capColor = color * 0.8f;
+        capColor.a = 1f;
+        if (mat.HasProperty("_BaseColor"))  mat.SetColor("_BaseColor",  capColor);
+        if (mat.HasProperty("_Color"))      mat.SetColor("_Color",      capColor);
+        if (mat.HasProperty("_Metallic"))   mat.SetFloat("_Metallic",   0.0f);
+        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.4f);
+        cap.GetComponent<Renderer>().material = mat;
+    }
+
+    // ── Lightning-only prefab spawner ─────────────────────────────────────────
+
+    /// <summary>
+    /// Attempts to find and activate only the Lightning child of the prefab,
+    /// positioned along the cable. The body/connectors of the FBX are hidden
+    /// because their FBX-space transforms can't be reliably normalised at runtime.
+    /// LightningFlicker is wired up if found.
+    /// Returns the instantiated root GO, or null on failure.
+    /// </summary>
+    private GameObject TrySpawnLightningEffect(Vector3 from, Vector3 to, Transform parent)
+    {
+        GameObject instance = null;
+        try
+        {
+            instance = Instantiate(ethernetCablePrefab);
+            instance.name = "LightningEffect";
+            instance.SetActive(true);
+
+            // Hide every renderer except those under "Lightning"
+            Transform lightningT = FindByName(instance.transform, "Lightning");
+
+            foreach (Renderer r in instance.GetComponentsInChildren<Renderer>(true))
+            {
+                bool isLightning = lightningT != null && r.transform.IsChildOf(lightningT);
+                r.enabled = isLightning;
+            }
+
+            // Position the lightning effect's anchor points if they exist
+            Transform anchorA = FindByName(instance.transform, "CableAnchor_A");
+            Transform anchorB = FindByName(instance.transform, "CableAnchor_B");
+            if (anchorA != null) anchorA.position = from;
+            if (anchorB != null) anchorB.position = to;
+
+            // Wire up LightningFlicker
+            LightningFlicker flicker = instance.GetComponentInChildren<LightningFlicker>(true);
+            if (lightningT != null)
+            {
+                if (flicker == null)
+                    flicker = lightningT.gameObject.AddComponent<LightningFlicker>();
+                flicker.enabled = true;
+                flicker.Initialize(from, to);
+                Debug.Log("[CableManager] ✓ LightningFlicker initialised");
+            }
+            else
+            {
+                Debug.LogWarning("[CableManager] No 'Lightning' child in prefab — lightning effect skipped");
+            }
+
+            // Re-parent under cableRoot
+            instance.transform.SetParent(parent, true);
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning($"[CableManager] Lightning prefab spawn failed: {e.Message}");
+            if (instance != null) Destroy(instance);
+            return null;
+        }
+
+        return instance;
+    }
+
+    // ── Running sphere animation ──────────────────────────────────────────────
+
+    /// <summary>
+    /// Adds a glowing green sphere that continuously travels along the cable
+    /// to simulate live data transmission. Runs alongside the lightning effect.
+    /// </summary>
+    private void AddRunningSphere(GameObject cableRoot, Vector3 startPos, Vector3 endPos)
+    {
+        GameObject container = new GameObject("RunningLights");
+        container.transform.SetParent(cableRoot.transform, false);
+        container.transform.position = startPos;
+
+        // End anchor (world-space target for the sphere)
+        GameObject endAnchor = new GameObject("RunningLight_Anchor");
+        endAnchor.transform.SetParent(container.transform, false);
+        endAnchor.transform.position = endPos;
+
+        // Glowing green sphere — diameter slightly larger than cable for visibility
+        GameObject sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        sphere.name = "RunningLight_Sphere";
+        sphere.transform.SetParent(container.transform, false);
+        sphere.transform.position   = startPos;
+        // Size: 2× cable diameter feels good; clamp so it's never tiny on mobile
+        float sphereSize = Mathf.Clamp(cableScale * 2.2f, 0.016f, 0.05f);
+        sphere.transform.localScale = Vector3.one * sphereSize;
+        Destroy(sphere.GetComponent<Collider>());
+
+        // Emissive green material
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit")
+                     ?? Shader.Find("Standard")
+                     ?? Shader.Find("Sprites/Default");
+        Material sphereMat = new Material(shader);
+        Color greenGlow = new Color(0f, 1f, 0.2f, 1f);
+        if (sphereMat.HasProperty("_BaseColor")) sphereMat.SetColor("_BaseColor", greenGlow);
+        if (sphereMat.HasProperty("_Color"))     sphereMat.SetColor("_Color",     greenGlow);
+        sphereMat.EnableKeyword("_EMISSION");
+        if (sphereMat.HasProperty("_EmissionColor"))
+            sphereMat.SetColor("_EmissionColor", greenGlow * 6f);
+        sphere.GetComponent<Renderer>().material = sphereMat;
+
+        RunningLight runningLight = container.AddComponent<RunningLight>();
+        runningLight.Initialize(sphere.transform, endAnchor.transform, startPos, endPos);
+
+        Debug.Log("[CableManager] ✓ Running sphere added to cable");
+    }
+
+    // ── Level-specific connection validation ──────────────────────────────────
+
+    private bool TryCreateConnection(Port fromPort, Port toPort)
+    {
+        string fromName = fromPort.name.Trim();
+        string toName   = toPort.name.Trim();
+
+        bool isSTRequired = IsStraightThroughRequired(fromName, toName);
+        if (isSTRequired && !isSTCableSelected)
+        {
+            ShowLevelError("❌ WRONG CABLE TYPE\nThis connection requires ST_Cable\nSwitch to ST and try again");
+            return false;
+        }
+
+        bool isCORequired = IsCrossoverRequired(fromName, toName);
+        if (isCORequired && isSTCableSelected)
+        {
+            ShowLevelError("❌ WRONG CABLE TYPE\nThis connection requires CO_Cable\nSwitch to CO and try again");
+            return false;
+        }
+
+        // Level 1 – WiFi AP → Router
+        if (Match(fromName, toName, "WiFi_Port_Out", "Router_Port_In"))
+        { CreateCable(fromPort, toPort, isSTCableSelected); return true; }
+
+        // Level 1 – Router → PC
+        if (fromName == "Router_Port_Out" &&
+            (toName == "PC_Port_In1" || toName == "PC_Port_In2"))
+        { CreateCable(fromPort, toPort, isSTCableSelected); return true; }
+
+        // Level 2 – Router ↔ PC1 / PC2
+        if (Match(fromName, toName, "Router_Port_Out", "PC_Port_In1"))
+        { CreateCable(fromPort, toPort, isSTCableSelected); return true; }
+        if (Match(fromName, toName, "Router_Port_In",  "PC_Port_In2"))
+        { CreateCable(fromPort, toPort, isSTCableSelected); return true; }
+
+        // Level 3 – Router → Switch (any LanPort)
+        if (fromName == "Router_Port_Out" && IsLanPort(toName))
+        { CreateCable(fromPort, toPort, isSTCableSelected); return true; }
+        if (IsLanPort(fromName) && toName == "Router_Port_Out")
+        { CreateCable(fromPort, toPort, isSTCableSelected); return true; }
+
+        // Level 3 – Switch → PC
+        if (IsLanPort(fromName) && IsPCPort(toName))
+        { CreateCable(fromPort, toPort, isSTCableSelected); return true; }
+        if (IsPCPort(fromName) && IsLanPort(toName))
+        { CreateCable(fromPort, toPort, isSTCableSelected); return true; }
+
+        // Level 4 – PC ↔ Router (ST)
+        if (IsPCPort(fromName) && IsRouterPort(toName))
+        { CreateCable(fromPort, toPort, isSTCableSelected); return true; }
+        if (IsRouterPort(fromName) && IsPCPort(toName))
+        { CreateCable(fromPort, toPort, isSTCableSelected); return true; }
+
+        // Level 4 – Router ↔ Router (CO)
+        // Ports G0/1 and G0/2 are on different physical devices, so we allow
+        // same-named ports across different devices. The device-level check
+        // (fromPort.transform.root != toPort.transform.root) prevents self-connections.
+        if (IsRouterPort(fromName) && IsRouterPort(toName) &&
+            fromPort.transform.root != toPort.transform.root)
+        { CreateCable(fromPort, toPort, isSTCableSelected); return true; }
+
+        // Level 5 – Switch ↔ Switch (CO, tree topology)
+        if (IsLanPort(fromName) && IsLanPort(toName))
+        { CreateCable(fromPort, toPort, isSTCableSelected); return true; }
+
+        Debug.LogWarning($"[CableManager] Invalid connection: {fromName} → {toName}");
+        return false;
+    }
+
+    // ── Port-type predicates ──────────────────────────────────────────────────
+
+    private static bool IsLanPort(string n) =>
+        n == "LanPort1" || n == "LanPort2" || n == "LanPort3" || n == "LanPort4";
+
+    private static bool IsPCPort(string n) =>
+        n == "PC_Port_In1" || n == "PC_Port_In2" || n.Contains("FastEthernet");
+
+    private static bool IsRouterPort(string n) =>
+        n == "Router_Port_Out" || n == "Router_Port_In" ||
+        n.Contains("G0/") || n.Contains("GigabitEthernet");
+
+    private static bool Match(string from, string to, string a, string b) =>
+        (from == a && to == b) || (from == b && to == a);
+
+    private static bool IsStraightThroughRequired(string a, string b) =>
+        (IsPCPort(a) && IsRouterPort(b)) || (IsRouterPort(a) && IsPCPort(b)) ||
+        (IsPCPort(a) && IsLanPort(b))    || (IsLanPort(a) && IsPCPort(b))    ||
+        (IsLanPort(a) && IsRouterPort(b)) || (IsRouterPort(a) && IsLanPort(b)) ||
+        Match(a, b, "WiFi_Port_Out", "Router_Port_In");
+
+    private static bool IsCrossoverRequired(string a, string b) =>
+        (IsRouterPort(a) && IsRouterPort(b)) ||
+        (IsLanPort(a) && IsLanPort(b));
+
+    // ── Error feedback ────────────────────────────────────────────────────────
+
+    public string GetConnectionErrorMessage(Port fromPort, Port toPort)
+    {
+        if (fromPort == null || toPort == null) return "INVALID CONNECTION — null port";
+        if (fromPort == toPort)                 return "INVALID CONNECTION — cannot connect port to itself";
+        return $"INVALID CONNECTION — {fromPort.name.Trim()} cannot connect to {toPort.name.Trim()}";
+    }
+
+    private void ShowLevelError(string msg)
+    {
+        Level5Manager l5 = FindAnyObjectByType<Level5Manager>();
+        if (l5 != null) { l5.ShowValidationError(msg); return; }
+
+        Level4Manager l4 = FindAnyObjectByType<Level4Manager>();
+        if (l4 != null) { l4.ShowValidationError(msg); return; }
+
+        Level3Manager l3 = FindAnyObjectByType<Level3Manager>();
+        if (l3 != null) { l3.ShowValidationError(msg); return; }
+
+        Level2Manager l2 = FindAnyObjectByType<Level2Manager>();
+        if (l2 != null) { l2.ShowValidationError(msg); return; }
+
+        Level1Manager l1 = FindAnyObjectByType<Level1Manager>();
+        if (l1 != null) { l1.ShowConnectionError(msg); }
+    }
+
+    // ── Connection queries ────────────────────────────────────────────────────
+
+    public bool IsWiFiToRouterConnected()
+    {
+        foreach (var c in connections)
+            if (c.fromPort.name.Trim() == "WiFi_Port_Out" &&
+                c.toPort.name.Trim()   == "Router_Port_In") return true;
+        return false;
+    }
+
+    public bool IsRouterToPCConnected()
+    {
+        foreach (var c in connections)
+        {
+            string f = c.fromPort.name.Trim(), t = c.toPort.name.Trim();
+            if (f == "Router_Port_Out" && (t == "PC_Port_In1" || t == "PC_Port_In2"))
+                return true;
+        }
+        return false;
+    }
+
+    public bool IsPC1ToRouterConnected()
+    {
+        foreach (var c in connections)
+        {
+            string f = c.fromPort.name.Trim(), t = c.toPort.name.Trim();
+            if (Match(f, t, "Router_Port_Out", "PC_Port_In1")) return true;
+        }
+        return false;
+    }
+
+    public bool IsPC2ToRouterConnected()
+    {
+        foreach (var c in connections)
+        {
+            string f = c.fromPort.name.Trim(), t = c.toPort.name.Trim();
+            if (Match(f, t, "Router_Port_In",  "PC_Port_In2")) return true;
+            if (Match(f, t, "Router_Port_Out", "PC_Port_In2")) return true;
+        }
+        return false;
+    }
+
+    public bool IsRouterToSwitchConnected()
+    {
+        foreach (var c in connections)
+        {
+            string f = c.fromPort.name.Trim(), t = c.toPort.name.Trim();
+            if ((f == "Router_Port_Out" && IsLanPort(t)) ||
+                (IsLanPort(f) && t == "Router_Port_Out"))
+                return true;
+        }
+        return false;
+    }
+
+    public bool IsSwitchToPCConnected(GameObject pcDevice)
+    {
+        if (pcDevice == null) return false;
+        foreach (var c in connections)
+        {
+            string f = c.fromPort.name.Trim(), t = c.toPort.name.Trim();
+            bool swToPC = IsLanPort(f) && IsPCPort(t);
+            bool pcToSw = IsPCPort(f) && IsLanPort(t);
+            if (swToPC && c.toPort.transform.root.gameObject   == pcDevice) return true;
+            if (pcToSw && c.fromPort.transform.root.gameObject == pcDevice) return true;
+        }
+        return false;
+    }
+
+    public bool IsSwitchToPC1Connected()
+    {
+        var lm = FindAnyObjectByType<Level3Manager>();
+        return lm != null && IsSwitchToPCConnected(lm.GetPC1Device());
+    }
+    public bool IsSwitchToPC2Connected()
+    {
+        var lm = FindAnyObjectByType<Level3Manager>();
+        return lm != null && IsSwitchToPCConnected(lm.GetPC2Device());
+    }
+    public bool IsSwitchToPC3Connected()
+    {
+        var lm = FindAnyObjectByType<Level3Manager>();
+        return lm != null && IsSwitchToPCConnected(lm.GetPC3Device());
+    }
+    public bool IsSwitchToPC4Connected()
+    {
+        var lm = FindAnyObjectByType<Level3Manager>();
+        return lm != null && IsSwitchToPCConnected(lm.GetPC4Device());
+    }
+
+    public bool IsPCToRouterConnected(GameObject pcDevice, GameObject routerDevice)
+    {
+        if (pcDevice == null || routerDevice == null) return false;
+        foreach (var c in connections)
+        {
+            if (!c.isSTCable || c.fromPort == null || c.toPort == null) continue;
+            GameObject fd = c.fromPort.transform.root.gameObject;
+            GameObject td = c.toPort.transform.root.gameObject;
+            string fn = c.fromPort.name.Trim(), tn = c.toPort.name.Trim();
+            bool pcToRouter  = IsPCPort(fn) && IsRouterPort(tn);
+            bool routerToPC  = IsRouterPort(fn) && IsPCPort(tn);
+            if ((pcToRouter || routerToPC) &&
+                ((fd == pcDevice && td == routerDevice) || (fd == routerDevice && td == pcDevice)))
+                return true;
+        }
+        return false;
+    }
+
+    public bool IsPC1ToRouter1Connected()
+    {
+        var lm = FindAnyObjectByType<Level4Manager>();
+        return lm != null && IsPCToRouterConnected(lm.GetPC1Device(), lm.GetRouter1Device());
+    }
+    public bool IsPC2ToRouter2Connected()
+    {
+        var lm = FindAnyObjectByType<Level4Manager>();
+        return lm != null && IsPCToRouterConnected(lm.GetPC2Device(), lm.GetRouter2Device());
+    }
+    public bool IsPC3ToRouter3Connected()
+    {
+        var lm = FindAnyObjectByType<Level4Manager>();
+        return lm != null && IsPCToRouterConnected(lm.GetPC3Device(), lm.GetRouter3Device());
+    }
+
+    public bool IsRouterToRouterConnected(GameObject router1, GameObject router2)
+    {
+        if (router1 == null || router2 == null) return false;
+        foreach (var c in connections)
+        {
+            if (c.isSTCable || c.fromPort == null || c.toPort == null) continue;
+            GameObject fd = c.fromPort.transform.root.gameObject;
+            GameObject td = c.toPort.transform.root.gameObject;
+            string fn = c.fromPort.name.Trim(), tn = c.toPort.name.Trim();
+            if (IsRouterPort(fn) && IsRouterPort(tn) &&
+                ((fd == router1 && td == router2) || (fd == router2 && td == router1)))
+                return true;
+        }
+        return false;
+    }
+
+    public bool IsRouter1ToRouter2Connected()
+    {
+        var lm = FindAnyObjectByType<Level4Manager>();
+        return lm != null && IsRouterToRouterConnected(lm.GetRouter1Device(), lm.GetRouter2Device());
+    }
+    public bool IsRouter1ToRouter3Connected()
+    {
+        var lm = FindAnyObjectByType<Level4Manager>();
+        return lm != null && IsRouterToRouterConnected(lm.GetRouter1Device(), lm.GetRouter3Device());
+    }
+    public bool IsRouter2ToRouter3Connected()
+    {
+        var lm = FindAnyObjectByType<Level4Manager>();
+        return lm != null && IsRouterToRouterConnected(lm.GetRouter2Device(), lm.GetRouter3Device());
+    }
+
+    public bool IsSwitchToSwitchConnected(GameObject switch1, GameObject switch2)
+    {
+        if (switch1 == null || switch2 == null) return false;
+        foreach (var c in connections)
+        {
+            if (c.fromPort == null || c.toPort == null) continue;
+            GameObject fd = c.fromPort.transform.root.gameObject;
+            GameObject td = c.toPort.transform.root.gameObject;
+            string fn = c.fromPort.name.Trim(), tn = c.toPort.name.Trim();
+            if (IsLanPort(fn) && IsLanPort(tn) &&
+                ((fd == switch1 && td == switch2) || (fd == switch2 && td == switch1)))
+                return true;
+        }
+        return false;
+    }
+
+    public bool IsPCToSwitchConnected(GameObject pcDevice, GameObject switchDevice)
+    {
+        if (pcDevice == null || switchDevice == null) return false;
+        foreach (var c in connections)
+        {
+            if (c.fromPort == null || c.toPort == null) continue;
+            GameObject fd = c.fromPort.transform.root.gameObject;
+            GameObject td = c.toPort.transform.root.gameObject;
+            string fn = c.fromPort.name.Trim(), tn = c.toPort.name.Trim();
+            bool pcSw = IsPCPort(fn) && IsLanPort(tn);
+            bool swPc = IsLanPort(fn) && IsPCPort(tn);
+            if (pcSw && fd == pcDevice   && td == switchDevice) return true;
+            if (swPc && fd == switchDevice && td == pcDevice)   return true;
+        }
+        return false;
+    }
+
+    // ── Connection management ─────────────────────────────────────────────────
+
+    public void ClearAllConnections()
+    {
+        foreach (var c in connections)
+        {
+            // lineRenderer lives on cableRoot — destroying it also destroys the prefab child
+            if (c.lineRenderer    != null) Destroy(c.lineRenderer.gameObject);
+            if (c.mailPacketRoot  != null) Destroy(c.mailPacketRoot);
+            // prefabCableRoot is a child of cableRoot so it's gone with the parent,
+            // but guard in case it was detached
+            if (c.prefabCableRoot != null && c.prefabCableRoot.transform.parent == null)
+                Destroy(c.prefabCableRoot);
+        }
+        connections.Clear();
+        Debug.Log("[CableManager] All cables cleared");
+    }
+
+    public void RemoveConnectionsBetween(GameObject device1, GameObject device2)
+    {
+        if (device1 == null || device2 == null) return;
+        for (int i = connections.Count - 1; i >= 0; i--)
+        {
+            var c = connections[i];
+            if (c.fromPort == null || c.toPort == null) continue;
+            GameObject fd = c.fromPort.transform.root.gameObject;
+            GameObject td = c.toPort.transform.root.gameObject;
+            if ((fd == device1 && td == device2) || (fd == device2 && td == device1))
+            {
+                if (c.lineRenderer    != null) Destroy(c.lineRenderer.gameObject);
+                if (c.mailPacketRoot  != null) Destroy(c.mailPacketRoot);
+                if (c.prefabCableRoot != null && c.prefabCableRoot.transform.parent == null)
+                    Destroy(c.prefabCableRoot);
+                connections.RemoveAt(i);
+                Debug.Log($"[CableManager] Removed cable between {device1.name} and {device2.name}");
+            }
+        }
+    }
+
+    // ── Utility ───────────────────────────────────────────────────────────────
+
+    private static Transform FindByName(Transform root, string targetName)
+    {
+        if (root == null) return null;
+        if (root.name.Equals(targetName, System.StringComparison.OrdinalIgnoreCase)) return root;
         foreach (Transform child in root)
         {
-            Transform found = FindTransformByName(child, name);
+            Transform found = FindByName(child, targetName);
             if (found != null) return found;
         }
         return null;
     }
-
-
-
-    /// <summary>
-    /// Check if WiFi→Router is connected
-    /// </summary>
-    public bool IsWiFiToRouterConnected()
-    {
-        foreach (var conn in connections)
-        {
-            string fromName = conn.fromPort.name.Trim();
-            string toName = conn.toPort.name.Trim();
-            if (fromName == "WiFi_Port_Out" && toName == "Router_Port_In")
-            {
-                Debug.Log($"WiFi to Router connection FOUND: {fromName} → {toName}");
-                return true;
-            }
-        }
-        Debug.Log($"WiFi to Router connection NOT FOUND (checked {connections.Count} connections)");
-        return false;
-    }
-
-    /// <summary>
-    /// Check if Router→PC is connected
-    /// </summary>
-    public bool IsRouterToPCConnected()
-    {
-        foreach (var conn in connections)
-        {
-            string fromName = conn.fromPort.name.Trim();
-            string toName = conn.toPort.name.Trim();
-            if (fromName == "Router_Port_Out" && (toName == "PC_Port_In1" || toName == "PC_Port_In2"))
-            {
-                Debug.Log($"Router to PC connection FOUND: {fromName} → {toName}");
-                return true;
-            }
-        }
-        Debug.Log($"Router to PC connection NOT FOUND (checked {connections.Count} connections)");
-        return false;
-    }
-
-    /// <summary>
-    /// Check if PC1→Router is connected (Level 2)
-    /// </summary>
-    public bool IsPC1ToRouterConnected()
-    {
-        foreach (var conn in connections)
-        {
-            string fromName = conn.fromPort.name.Trim();
-            string toName = conn.toPort.name.Trim();
-            // Check: Router_Port_Out → PC_Port_In1
-            if ((fromName == "Router_Port_Out" && toName == "PC_Port_In1") ||
-                (fromName == "PC_Port_In1" && toName == "Router_Port_Out"))
-            {
-                Debug.Log($"PC1 to Router connection FOUND: {fromName} → {toName}");
-                return true;
-            }
-        }
-        Debug.Log($"PC1 to Router connection NOT FOUND (checked {connections.Count} connections)");
-        return false;
-    }
-
-    /// <summary>
-    /// Check if PC2→Router is connected (Level 2)
-    /// </summary>
-    public bool IsPC2ToRouterConnected()
-    {
-        foreach (var conn in connections)
-        {
-            string fromName = conn.fromPort.name.Trim();
-            string toName = conn.toPort.name.Trim();
-            // Check: Router_Port_In → PC_Port_In2 (or reversed)
-            if ((fromName == "Router_Port_In" && toName == "PC_Port_In2") ||
-                (fromName == "PC_Port_In2" && toName == "Router_Port_In") ||
-                (fromName == "Router_Port_Out" && toName == "PC_Port_In2") ||
-                (fromName == "PC_Port_In2" && toName == "Router_Port_Out"))
-            {
-                Debug.Log($"PC2 to Router connection FOUND: {fromName} → {toName}");
-                return true;
-            }
-        }
-        Debug.Log($"PC2 to Router connection NOT FOUND (checked {connections.Count} connections)");
-        return false;
-    }
-
-    /// <summary>
-    /// Check if Router→Switch is connected (Level 3 - Task 5)
-    /// </summary>
-    public bool IsRouterToSwitchConnected()
-    {
-        foreach (var conn in connections)
-        {
-            string fromName = conn.fromPort.name.Trim();
-            string toName = conn.toPort.name.Trim();
-            // Check: Router_Port_Out → LanPort1/2/3/4 (any switch port)
-            if ((fromName == "Router_Port_Out" && (toName == "LanPort1" || toName == "LanPort2" || 
-                                                    toName == "LanPort3" || toName == "LanPort4")) ||
-                ((fromName == "LanPort1" || fromName == "LanPort2" || 
-                  fromName == "LanPort3" || fromName == "LanPort4") && toName == "Router_Port_Out"))
-            {
-                Debug.Log($"Router to Switch connection FOUND: {fromName} → {toName}");
-                return true;
-            }
-        }
-        Debug.Log($"Router to Switch connection NOT FOUND (checked {connections.Count} connections)");
-        return false;
-    }
-
-    /// <summary>
-    /// Check if Switch→PC1 is connected (Level 3 - Task 6)
-    /// </summary>
-    /// <summary>
-    /// Check if Switch→PC is connected by verifying both PC references and port names
-    /// </summary>
-    public bool IsSwitchToPCConnected(GameObject pcDevice)
-    {
-        if (pcDevice == null) return false;
-
-        foreach (var conn in connections)
-        {
-            // Get ports' parent GameObjects to identify which device they belong to
-            GameObject fromDeviceParent = conn.fromPort.transform.root.gameObject;
-            GameObject toDeviceParent = conn.toPort.transform.root.gameObject;
-
-            string fromName = conn.fromPort.name.Trim();
-            string toName = conn.toPort.name.Trim();
-
-            bool isSwitchPort = (fromName == "LanPort1" || fromName == "LanPort2" ||
-                                fromName == "LanPort3" || fromName == "LanPort4");
-            bool isPCPortIn = (toName == "PC_Port_In1" || toName == "PC_Port_In2");
-
-            // Check: Switch → Target PC
-            if (isSwitchPort && isPCPortIn && toDeviceParent == pcDevice)
-            {
-                Debug.Log($"Switch to PC connection FOUND: {fromName} → {toName}");
-                return true;
-            }
-
-            // Check: Target PC → Switch (reverse direction)
-            if (isPCPortIn && isSwitchPort && fromDeviceParent == pcDevice)
-            {
-                Debug.Log($"PC to Switch connection FOUND: {fromName} → {toName}");
-                return true;
-            }
-        }
-
-        Debug.Log($"Switch to PC connection NOT FOUND for PC (checked {connections.Count} connections)");
-        return false;
-    }
-
-    /// <summary>
-    /// Check if Switch→PC1 is connected (Level 3 - Task 6)
-    /// </summary>
-    public bool IsSwitchToPC1Connected()
-    {
-        var level3Manager = FindAnyObjectByType<Level3Manager>();
-        if (level3Manager != null)
-        {
-            return IsSwitchToPCConnected(level3Manager.GetPC1Device());
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// Check if Switch→PC2 is connected (Level 3 - Task 7)
-    /// </summary>
-    public bool IsSwitchToPC2Connected()
-    {
-        var level3Manager = FindAnyObjectByType<Level3Manager>();
-        if (level3Manager != null)
-        {
-            return IsSwitchToPCConnected(level3Manager.GetPC2Device());
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// Check if Switch→PC3 is connected (Level 3 - Task 8)
-    /// </summary>
-    public bool IsSwitchToPC3Connected()
-    {
-        var level3Manager = FindAnyObjectByType<Level3Manager>();
-        if (level3Manager != null)
-        {
-            return IsSwitchToPCConnected(level3Manager.GetPC3Device());
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// Check if Switch→PC4 is connected (Level 3 - Task 9)
-    /// </summary>
-    public bool IsSwitchToPC4Connected()
-    {
-        var level3Manager = FindAnyObjectByType<Level3Manager>();
-        if (level3Manager != null)
-        {
-            return IsSwitchToPCConnected(level3Manager.GetPC4Device());
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// Check if PC1→Router1 is connected (Level 4 - Task 7)
-    /// </summary>
-    public bool IsPC1ToRouter1Connected()
-    {
-        var level4Manager = FindAnyObjectByType<Level4Manager>();
-        if (level4Manager != null)
-        {
-            return IsPCToRouterConnected(level4Manager.GetPC1Device(), level4Manager.GetRouter1Device());
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// Check if PC2→Router2 is connected (Level 4 - Task 8)
-    /// </summary>
-    public bool IsPC2ToRouter2Connected()
-    {
-        var level4Manager = FindAnyObjectByType<Level4Manager>();
-        if (level4Manager != null)
-        {
-            return IsPCToRouterConnected(level4Manager.GetPC2Device(), level4Manager.GetRouter2Device());
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// Check if PC3→Router3 is connected (Level 4 - Task 9)
-    /// </summary>
-    public bool IsPC3ToRouter3Connected()
-    {
-        var level4Manager = FindAnyObjectByType<Level4Manager>();
-        if (level4Manager != null)
-        {
-            return IsPCToRouterConnected(level4Manager.GetPC3Device(), level4Manager.GetRouter3Device());
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// Generic check: PC device connected to Router device (Level 4)
-    /// </summary>
-    public bool IsPCToRouterConnected(GameObject pcDevice, GameObject routerDevice)
-    {
-        if (pcDevice == null || routerDevice == null)
-        {
-            Debug.LogWarning($"IsPCToRouterConnected: pcDevice={pcDevice}, routerDevice={routerDevice}");
-            return false;
-        }
-
-        Debug.Log($"Checking PC to Router connection: {pcDevice.name} to {routerDevice.name}");
-        Debug.Log($"   Total connections stored: {connections.Count}");
-
-        foreach (var conn in connections)
-        {
-            if (conn.fromPort == null || conn.toPort == null)
-                continue;
-
-            GameObject fromDeviceParent = conn.fromPort.transform.root.gameObject;
-            GameObject toDeviceParent = conn.toPort.transform.root.gameObject;
-
-            string fromName = conn.fromPort.name.Trim();
-            string toName = conn.toPort.name.Trim();
-
-            Debug.Log($"   Checking connection: {fromName} ({fromDeviceParent.name}) → {toName} ({toDeviceParent.name})");
-
-            // Check if cable is ST_Cable (required for PC-to-Router connections)
-            if (!conn.isSTCable)
-            {
-                Debug.Log($"   Cable type is CO (Cross-Over), need ST (Straight-Through)");
-                continue;
-            }
-
-            // PC port types
-            bool isPCPort = (fromName.Contains("FastEthernet") || fromName == "PC_Port_In1" || fromName == "PC_Port_In2");
-            // Router_Port_Out is specifically for PC-to-Router connections
-            bool isRouterPortForPC = (toName == "Router_Port_Out" || toName.Contains("G0/") || toName.Contains("GigabitEthernet"));
-
-            if (isPCPort && isRouterPortForPC)
-            {
-                if ((fromDeviceParent == pcDevice && toDeviceParent == routerDevice) ||
-                    (fromDeviceParent == routerDevice && toDeviceParent == pcDevice))
-                {
-                    Debug.Log($"PC to Router connection FOUND: {fromName} → {toName}");
-                    return true;
-                }
-            }
-
-            // Also check reverse connections (Router port first)
-            bool fromIsRouterPortForPC = (fromName == "Router_Port_Out" || fromName.Contains("G0/") || fromName.Contains("GigabitEthernet"));
-            bool toIsPCPort = (toName.Contains("FastEthernet") || toName == "PC_Port_In1" || toName == "PC_Port_In2");
-
-            if (fromIsRouterPortForPC && toIsPCPort)
-            {
-                if ((fromDeviceParent == routerDevice && toDeviceParent == pcDevice) ||
-                    (fromDeviceParent == pcDevice && toDeviceParent == routerDevice))
-                {
-                    Debug.Log($"Router to PC connection FOUND: {fromName} → {toName}");
-                    return true;
-                }
-            }
-        }
-
-        Debug.Log($"PC to Router connection NOT FOUND (checked {connections.Count} connections)");
-        return false;
-    }
-
-    /// <summary>
-    /// Check if Router1→Router2 is connected (Level 4 - Task 10)
-    /// Routers must be connected with Cross-Over cable
-    /// </summary>
-    public bool IsRouter1ToRouter2Connected()
-    {
-        var level4Manager = FindAnyObjectByType<Level4Manager>();
-        if (level4Manager != null)
-        {
-            return IsRouterToRouterConnected(level4Manager.GetRouter1Device(), level4Manager.GetRouter2Device());
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// Check if Router1→Router3 is connected (Level 4 - Task 11)
-    /// </summary>
-    public bool IsRouter1ToRouter3Connected()
-    {
-        var level4Manager = FindAnyObjectByType<Level4Manager>();
-        if (level4Manager != null)
-        {
-            return IsRouterToRouterConnected(level4Manager.GetRouter1Device(), level4Manager.GetRouter3Device());
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// Check if Router2→Router3 is connected (Level 4 - Task 12)
-    /// </summary>
-    public bool IsRouter2ToRouter3Connected()
-    {
-        var level4Manager = FindAnyObjectByType<Level4Manager>();
-        if (level4Manager != null)
-        {
-            return IsRouterToRouterConnected(level4Manager.GetRouter2Device(), level4Manager.GetRouter3Device());
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// Generic check: Two routers connected with Cross-Over cable (Level 4 mesh network)
-    /// </summary>
-    public bool IsRouterToRouterConnected(GameObject router1Device, GameObject router2Device)
-    {
-        if (router1Device == null || router2Device == null) return false;
-
-        Debug.Log($"Checking Router to Router connection: {router1Device.name} to {router2Device.name}");
-        Debug.Log($"Total connections stored: {connections.Count}");
-
-        foreach (var conn in connections)
-        {
-            if (conn.fromPort == null || conn.toPort == null)
-                continue;
-
-            GameObject fromDeviceParent = conn.fromPort.transform.root.gameObject;
-            GameObject toDeviceParent = conn.toPort.transform.root.gameObject;
-
-            string fromName = conn.fromPort.name.Trim();
-            string toName = conn.toPort.name.Trim();
-
-            Debug.Log($"Checking: {fromName} ({fromDeviceParent.name}) to {toName} ({toDeviceParent.name})");
-
-            // Check if cable is CO_Cable (required for Router-to-Router connections)
-            if (conn.isSTCable)
-            {
-                Debug.Log($"Cable type is ST, need CO");
-                continue; // Skip ST cables - only CO allowed for router-to-router
-            }
-
-            // Check for Router_Port_Out → Router_Port_In pattern (one router's output to another's input)
-            bool isOutToInPattern = (fromName == "Router_Port_Out" && toName == "Router_Port_In") ||
-                                   (fromName == "Router_Port_In" && toName == "Router_Port_Out");
-            
-            // Also accept G0/x patterns for compatibility
-            bool fromIsRouterPort = (fromName.Contains("G0/") || fromName.Contains("GigabitEthernet") || 
-                                    fromName == "Router_Port_Out" || fromName == "Router_Port_In");
-            bool toIsRouterPort = (toName.Contains("G0/") || toName.Contains("GigabitEthernet") || 
-                                  toName == "Router_Port_Out" || toName == "Router_Port_In");
-
-            if ((isOutToInPattern || (fromIsRouterPort && toIsRouterPort)))
-            {
-                // Check if one end connects to router1 and other to router2
-                if ((fromDeviceParent == router1Device && toDeviceParent == router2Device) ||
-                    (fromDeviceParent == router2Device && toDeviceParent == router1Device))
-                {
-                    Debug.Log($"Router to Router connection FOUND: {fromName} to {toName}");
-                    return true;
-                }
-            }
-        }
-
-        Debug.Log($"✗ Router↔Router connection NOT FOUND (checked {connections.Count} connections)");
-        return false;
-    }
-
-    /// <summary>
-    /// Clear all connections (for reset)
-    /// </summary>
-    public void ClearAllConnections()
-    {
-        foreach (var conn in connections)
-        {
-            if (conn.lineRenderer != null)
-                Destroy(conn.lineRenderer.gameObject);
-            if (conn.prefabCableRoot != null)
-                Destroy(conn.prefabCableRoot);
-        }
-        connections.Clear();
-        Debug.Log("🔧 All cables cleared");
-    }
-
-    /// <summary>
-    /// Remove cable connection between two specific devices
-    /// </summary>
-    public void RemoveConnectionsBetween(GameObject device1, GameObject device2)
-    {
-        if (device1 == null || device2 == null)
-        {
-            Debug.LogWarning($"RemoveConnectionsBetween: One or both devices are null - device1: {device1?.name}, device2: {device2?.name}");
-            return;
-        }
-
-        int device1ID = device1.GetHashCode();
-        int device2ID = device2.GetHashCode();
-
-        // Find all connections between these two devices and remove them
-        for (int i = connections.Count - 1; i >= 0; i--)
-        {
-            var conn = connections[i];
-            if (conn.fromPort == null || conn.toPort == null)
-                continue;
-
-            GameObject fromDeviceParent = conn.fromPort.transform.root.gameObject;
-            GameObject toDeviceParent = conn.toPort.transform.root.gameObject;
-
-            if (fromDeviceParent == null || toDeviceParent == null)
-                continue;
-
-            int fromDeviceID = fromDeviceParent.GetHashCode();
-            int toDeviceID = toDeviceParent.GetHashCode();
-
-            // Check if this connection is between the two devices (bidirectional)
-            if ((fromDeviceID == device1ID && toDeviceID == device2ID) ||
-                (fromDeviceID == device2ID && toDeviceID == device1ID))
-            {
-                // Destroy the visual representations
-                if (conn.lineRenderer != null)
-                    Destroy(conn.lineRenderer.gameObject);
-                if (conn.prefabCableRoot != null)
-                    Destroy(conn.prefabCableRoot);
-
-                // Remove from list
-                connections.RemoveAt(i);
-                Debug.Log($"✓ Cable connection removed between {device1.name} and {device2.name}");
-            }
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════════════
-    // LEVEL 5: TREE TOPOLOGY - Switch to Switch and PC to Switch Connections
-    // ═══════════════════════════════════════════════════════════════════════════════
-
-    /// <summary>
-    /// Generic check: Two switches connected (Level 5 tree topology)
-    /// </summary>
-    public bool IsSwitchToSwitchConnected(GameObject switch1Device, GameObject switch2Device)
-    {
-        if (switch1Device == null || switch2Device == null) 
-        {
-            Debug.Log($"IsSwitchToSwitchConnected: One or both switches are null - switch1: {switch1Device?.name}, switch2: {switch2Device?.name}");
-            return false;
-        }
-
-        int switch1ID = switch1Device.GetHashCode();
-        int switch2ID = switch2Device.GetHashCode();
-        
-        Debug.Log($"🔍 Checking Switch-to-Switch: {switch1Device.name} (ID: {switch1ID}) ↔ {switch2Device.name} (ID: {switch2ID})");
-        Debug.Log($"   Total connections: {connections.Count}");
-
-        foreach (var conn in connections)
-        {
-            if (conn.lineRenderer == null)
-            {
-                Debug.Log($"   - Skipping connection with null lineRenderer");
-                continue;
-            }
-
-            GameObject fromDeviceParent = conn.fromPort?.transform.root.gameObject;
-            GameObject toDeviceParent = conn.toPort?.transform.root.gameObject;
-
-            if (fromDeviceParent == null || toDeviceParent == null)
-            {
-                Debug.Log($"   - Skipping connection with null device parent");
-                continue;
-            }
-
-            int fromDeviceID = fromDeviceParent.GetHashCode();
-            int toDeviceID = toDeviceParent.GetHashCode();
-            
-            Debug.Log($"   - Connection: {fromDeviceParent.name} ({fromDeviceID}) → {toDeviceParent.name} ({toDeviceID})");
-            Debug.Log($"       Ports: {conn.fromPort?.GetPortName()} → {conn.toPort?.GetPortName()}");
-
-            // Check if one switch connects to the other (bidirectional)
-            if ((fromDeviceID == switch1ID && toDeviceID == switch2ID) ||
-                (fromDeviceID == switch2ID && toDeviceID == switch1ID))
-            {
-                Debug.Log($"✅ Switch to Switch connection FOUND: {switch1Device.name} ↔ {switch2Device.name}");
-                return true;
-            }
-        }
-
-        Debug.Log($"❌ Switch to Switch connection NOT FOUND");
-        return false;
-    }
-
-    /// <summary>
-    /// Generic check: PC connected to Switch (Level 5 tree topology)
-    /// </summary>
-    public bool IsPCToSwitchConnected(GameObject pcDevice, GameObject switchDevice)
-    {
-        if (pcDevice == null || switchDevice == null)
-        {
-            Debug.Log($"IsPCToSwitchConnected: One or both devices are null - PC: {pcDevice?.name}, Switch: {switchDevice?.name}");
-            return false;
-        }
-
-        int pcID = pcDevice.GetHashCode();
-        int switchID = switchDevice.GetHashCode();
-        
-        Debug.Log($"🔍 Checking PC-to-Switch: {pcDevice.name} (ID: {pcID}) ↔ {switchDevice.name} (ID: {switchID})");
-        Debug.Log($"   Total connections: {connections.Count}");
-
-        foreach (var conn in connections)
-        {
-            if (conn.lineRenderer == null)
-            {
-                Debug.Log($"   - Skipping connection with null lineRenderer");
-                continue;
-            }
-
-            GameObject fromDeviceParent = conn.fromPort?.transform.root.gameObject;
-            GameObject toDeviceParent = conn.toPort?.transform.root.gameObject;
-
-            if (fromDeviceParent == null || toDeviceParent == null)
-            {
-                Debug.Log($"   - Skipping connection with null device parent");
-                continue;
-            }
-
-            int fromDeviceID = fromDeviceParent.GetHashCode();
-            int toDeviceID = toDeviceParent.GetHashCode();
-            
-            Debug.Log($"   - Connection: {fromDeviceParent.name} ({fromDeviceID}) → {toDeviceParent.name} ({toDeviceID})");
-            Debug.Log($"       Ports: {conn.fromPort?.GetPortName()} → {conn.toPort?.GetPortName()}");
-
-            // Check if PC connects to Switch (bidirectional)
-            if ((fromDeviceID == pcID && toDeviceID == switchID) ||
-                (fromDeviceID == switchID && toDeviceID == pcID))
-            {
-                Debug.Log($"✅ PC to Switch connection FOUND: {pcDevice.name} ↔ {switchDevice.name}");
-                return true;
-            }
-        }
-
-        Debug.Log($"❌ PC to Switch connection NOT FOUND");
-        return false;
-    }
 }
-

@@ -30,9 +30,7 @@ public class PCConfigurationLevel2 : MonoBehaviour
     private const string PC2_IP = "192.168.1.3";
     private const string ROUTER_IP = "192.168.1.1";
     private const string GATEWAY_IP = "192.168.1.1";  // NEW: Gateway constant
-    private const float SUCCESS_MESSAGE_DURATION = 2f;
-
-    // Host names for each PC
+    private const float SUCCESS_MESSAGE_DURATION = 0.8f;
     private const string PC1_HOSTNAME = "CCSEPC-01";
     private const string PC2_HOSTNAME = "CCSEPC-02";
 

@@ -32,12 +32,16 @@ public class Level3Manager : MonoBehaviour
     [SerializeField] private TextMeshProUGUI taskText;
     [SerializeField] private TextMeshProUGUI progressText;
     [SerializeField] private TextMeshProUGUI checklistText;
+    [SerializeField] private ScrollRect checklistScrollRect;
     
     [SerializeField] private Button switchButton;
     [SerializeField] private Button pcButton;  // Single PC button for all 4 PCs
     [SerializeField] private Button stCableButton;
     [SerializeField] private Button coCableButton;
     [SerializeField] private Button pingButton;           // Button to test ping
+    [SerializeField] private Button switchConfigButton;   // Button to open Switch Configuration panel
+    [SerializeField] private Button pcConfigButton;       // Button to open PC Configuration panel
+    [SerializeField] private Button undoButton;           // Button to undo the last completed task
     [SerializeField] private Button evaluationButton;     // Button to redirect to Evaluation
     [SerializeField] private Button backButton;           // Button to return to Level Selection
     
@@ -100,6 +104,13 @@ public class Level3Manager : MonoBehaviour
     private string originalTaskInstruction = "";
     private Color originalTaskTextColor = new Color(0x59 / 255f, 0x16 / 255f, 0x8B / 255f, 1f); // #59168B
 
+    // Undo system
+    private float lastUndoTime = 0f;
+    private bool isUndoInProgress = false;
+
+    // Collision checker for device overlap detection
+    private CollisionChecker collisionChecker;
+
     private void Awake()
     {
         arInteractionHandler = FindAnyObjectByType<ARInteractionHandler>();
@@ -113,6 +124,12 @@ public class Level3Manager : MonoBehaviour
         if (cableManager == null)
         {
             Debug.LogWarning("CableManager not found in scene!");
+        }
+
+        collisionChecker = FindAnyObjectByType<CollisionChecker>();
+        if (collisionChecker == null)
+        {
+            Debug.LogWarning("CollisionChecker not found in scene!");
         }
     }
 
@@ -279,6 +296,64 @@ public class Level3Manager : MonoBehaviour
         // NOTE: LevelScorer.StartLevel() is already called in Start()
         // No need to call it again here - we need it active BEFORE AR loads
 
+        // CRITICAL: Ensure configuration panels are found and validated
+        // Note: Panels should start INACTIVE in the Unity scene to avoid premature OnEnable calls
+        if (switchConfigurationPanel != null)
+        {
+            Debug.Log($"✓ Switch configuration panel found, initial state: {switchConfigurationPanel.gameObject.activeSelf}");
+            // Only close if it's somehow active (shouldn't be if scene is set up correctly)
+            if (switchConfigurationPanel.gameObject.activeSelf)
+            {
+                Debug.LogWarning("⚠️ Switch panel was active in scene - closing it");
+                switchConfigurationPanel.gameObject.SetActive(false);
+            }
+        }
+        else
+        {
+            Debug.LogWarning("⚠️ switchConfigurationPanel is NULL - searching for it in scene...");
+            switchConfigurationPanel = FindAnyObjectByType<SwitchConfigurationLevel3>();
+            if (switchConfigurationPanel != null)
+            {
+                Debug.Log("✓ Found SwitchConfigurationLevel3 via FindAnyObjectByType");
+                if (switchConfigurationPanel.gameObject.activeSelf)
+                {
+                    switchConfigurationPanel.gameObject.SetActive(false);
+                }
+            }
+            else
+            {
+                Debug.LogError("❌ SwitchConfigurationLevel3 NOT FOUND in scene! Panel will not work.");
+            }
+        }
+        
+        if (pcConfigurationPanel != null)
+        {
+            Debug.Log($"✓ PC configuration panel found, initial state: {pcConfigurationPanel.gameObject.activeSelf}");
+            // Only close if it's somehow active (shouldn't be if scene is set up correctly)
+            if (pcConfigurationPanel.gameObject.activeSelf)
+            {
+                Debug.LogWarning("⚠️ PC panel was active in scene - closing it");
+                pcConfigurationPanel.gameObject.SetActive(false);
+            }
+        }
+        else
+        {
+            Debug.LogWarning("⚠️ pcConfigurationPanel is NULL - searching for it in scene...");
+            pcConfigurationPanel = FindAnyObjectByType<PCConfigurationLevel3>();
+            if (pcConfigurationPanel != null)
+            {
+                Debug.Log("✓ Found PCConfigurationLevel3 via FindAnyObjectByType");
+                if (pcConfigurationPanel.gameObject.activeSelf)
+                {
+                    pcConfigurationPanel.gameObject.SetActive(false);
+                }
+            }
+            else
+            {
+                Debug.LogError("❌ PCConfigurationLevel3 NOT FOUND in scene! Panel will not work.");
+            }
+        }
+
         // Attach button listeners
         if (switchButton != null)
             switchButton.onClick.AddListener(OnSwitchButtonClicked);
@@ -294,6 +369,29 @@ public class Level3Manager : MonoBehaviour
 
         if (evaluationButton != null)
             evaluationButton.onClick.AddListener(OnEvaluationButtonClicked);
+
+        if (switchConfigButton != null)
+        {
+            switchConfigButton.onClick.AddListener(OnSwitchConfigButtonClicked);
+            Debug.Log("✓ Switch Config button listener added");
+        }
+        else
+        {
+            Debug.LogError("❌ switchConfigButton is NULL - not assigned in Unity Inspector!");
+        }
+
+        if (pcConfigButton != null)
+        {
+            pcConfigButton.onClick.AddListener(OnPCConfigButtonClicked);
+            Debug.Log("✓ PC Config button listener added");
+        }
+        else
+        {
+            Debug.LogError("❌ pcConfigButton is NULL - not assigned in Unity Inspector!");
+        }
+
+        if (undoButton != null)
+            undoButton.onClick.AddListener(OnUndoButtonClicked);
 
         if (backButton != null)
             backButton.onClick.AddListener(OnBackButtonClicked);
@@ -561,6 +659,318 @@ public class Level3Manager : MonoBehaviour
     }
 
     /// <summary>
+    /// Switch Config button clicked - open Switch Configuration panel
+    /// </summary>
+    private void OnSwitchConfigButtonClicked()
+    {
+        Debug.Log("🔧 Switch Config button clicked");
+        Debug.Log($"🔍 Current task: {(int)currentTask} ({currentTask}), Required: {(int)TaskType.ConfigureSwitch} (ConfigureSwitch)");
+        
+        // Check if we're at least on Task 10 (ConfigureSwitch)
+        if ((int)currentTask < (int)TaskType.ConfigureSwitch)
+        {
+            int tasksRemaining = (int)TaskType.ConfigureSwitch - (int)currentTask;
+            string currentTaskName = currentTask.ToString();
+            string errorMessage = $"❌ NOT AVAILABLE\n\nYou are at Task {(int)currentTask}: {currentTaskName}\n\n" +
+                                 $"Complete {tasksRemaining} more task{(tasksRemaining > 1 ? "s" : "")} to unlock\n" +
+                                 $"Switch Configuration (Task 10)";
+            ShowValidationError(errorMessage);
+            Debug.LogWarning($"⚠️ Switch config rejected - current task {(int)currentTask} < required task {(int)TaskType.ConfigureSwitch}");
+            return;
+        }
+        
+        Debug.Log("✓ Task validation passed, attempting to open Switch Configuration panel");
+        
+        // Find and open switch configuration panel
+        if (switchConfigurationPanel == null)
+        {
+            Debug.Log("🔍 switchConfigurationPanel is null, searching for it...");
+            switchConfigurationPanel = FindAnyObjectByType<SwitchConfigurationLevel3>();
+        }
+        
+        if (switchConfigurationPanel != null)
+        {
+            Debug.Log($"✓ Found SwitchConfigurationLevel3, current state: active={switchConfigurationPanel.gameObject.activeSelf}");
+            switchConfigurationPanel.gameObject.SetActive(true);
+            Debug.Log($"✓ SetActive(true) called, new state: active={switchConfigurationPanel.gameObject.activeSelf}");
+        }
+        else
+        {
+            Debug.LogError("❌ SwitchConfigurationLevel3 panel not found in scene!");
+        }
+    }
+
+    /// <summary>
+    /// PC Config button clicked - open PC Configuration panel
+    /// </summary>
+    private void OnPCConfigButtonClicked()
+    {
+        Debug.Log("🔧 PC Config button clicked");
+        Debug.Log($"🔍 Current task: {(int)currentTask} ({currentTask}), Required: {(int)TaskType.ConfigureIPs} (ConfigureIPs)");
+        
+        // Check if we're at least on Task 11 (ConfigureIPs)
+        if ((int)currentTask < (int)TaskType.ConfigureIPs)
+        {
+            int tasksRemaining = (int)TaskType.ConfigureIPs - (int)currentTask;
+            string currentTaskName = currentTask.ToString();
+            string errorMessage = $"❌ NOT AVAILABLE\n\nYou are at Task {(int)currentTask}: {currentTaskName}\n\n" +
+                                 $"Complete {tasksRemaining} more task{(tasksRemaining > 1 ? "s" : "")} to unlock\n" +
+                                 $"PC Configuration (Task 11)";
+            ShowValidationError(errorMessage);
+            Debug.LogWarning($"⚠️ PC config rejected - current task {(int)currentTask} < required task {(int)TaskType.ConfigureIPs}");
+            return;
+        }
+        
+        Debug.Log("✓ Task validation passed, attempting to open PC Configuration panel");
+        
+        // Find and open PC configuration panel
+        if (pcConfigurationPanel == null)
+        {
+            Debug.Log("🔍 pcConfigurationPanel is null, searching for it...");
+            pcConfigurationPanel = FindAnyObjectByType<PCConfigurationLevel3>();
+        }
+        
+        if (pcConfigurationPanel != null)
+        {
+            Debug.Log($"✓ Found PCConfigurationLevel3, current state: active={pcConfigurationPanel.gameObject.activeSelf}");
+            pcConfigurationPanel.OpenConfigurationForPC(1); // Start with PC1
+            Debug.Log($"✓ OpenConfigurationForPC(1) called, new state: active={pcConfigurationPanel.gameObject.activeSelf}");
+        }
+        else
+        {
+            Debug.LogError("❌ PCConfigurationLevel3 panel not found in scene!");
+        }
+    }
+
+    /// <summary>
+    /// Undo button clicked - undo the last completed task
+    /// </summary>
+    private void OnUndoButtonClicked()
+    {
+        // Debounce: prevent undo calls within 0.5 seconds of each other
+        if (Time.time - lastUndoTime < 0.5f)
+        {
+            Debug.Log("⚠️ Undo debounced - wait before trying again");
+            return;
+        }
+        
+        Debug.Log("↶ Undo button clicked");
+        lastUndoTime = Time.time;
+        UndoCurrentTask();
+    }
+
+    private void UndoCurrentTask()
+    {
+        if (isUndoInProgress)
+        {
+            Debug.Log("⚠️ Undo already in progress - ignoring duplicate call");
+            return;
+        }
+
+        isUndoInProgress = true;
+
+        // Find the last completed task
+        int taskIndexToUndo = -1;
+        for (int i = (int)currentTask - 1; i >= 0; i--)
+        {
+            if (completedTasks[i])
+            {
+                taskIndexToUndo = i;
+                break;
+            }
+        }
+        
+        Debug.Log($"↶ Undo requested - currentTask: {currentTask}, last completed task: {taskIndexToUndo}");
+
+        // Can't undo if no task was completed
+        if (taskIndexToUndo < 0)
+        {
+            ShowValidationError("❌ UNDO ERROR\nNo completed task to undo");
+            Debug.Log("⚠️ Cannot undo - no completed tasks found");
+            isUndoInProgress = false;
+            return;
+        }
+
+        TaskType taskToUndo = (TaskType)(taskIndexToUndo + 1);  // TaskType starts at 1, not 0
+        Debug.Log($"↶ Undoing Task {(int)taskToUndo}");
+
+        // Mark the task as incomplete
+        completedTasks[taskIndexToUndo] = false;
+
+        // Destroy ONLY the specific device or connection for this task
+        if (taskToUndo == TaskType.PlaceSwitch)
+        {
+            if (switchDevice != null)
+            {
+                if (collisionChecker != null)
+                    collisionChecker.UnregisterDevice(switchDevice);
+                Destroy(switchDevice);
+                switchDevice = null;
+                Debug.Log("✓ Switch removed");
+            }
+        }
+        else if (taskToUndo == TaskType.PlacePC1)
+        {
+            if (pc1Device != null)
+            {
+                if (collisionChecker != null)
+                    collisionChecker.UnregisterDevice(pc1Device);
+                Destroy(pc1Device);
+                pc1Device = null;
+                Debug.Log("✓ PC1 removed");
+            }
+        }
+        else if (taskToUndo == TaskType.PlacePC2)
+        {
+            if (pc2Device != null)
+            {
+                if (collisionChecker != null)
+                    collisionChecker.UnregisterDevice(pc2Device);
+                Destroy(pc2Device);
+                pc2Device = null;
+                Debug.Log("✓ PC2 removed");
+            }
+        }
+        else if (taskToUndo == TaskType.PlacePC3)
+        {
+            if (pc3Device != null)
+            {
+                if (collisionChecker != null)
+                    collisionChecker.UnregisterDevice(pc3Device);
+                Destroy(pc3Device);
+                pc3Device = null;
+                Debug.Log("✓ PC3 removed");
+            }
+        }
+        else if (taskToUndo == TaskType.PlacePC4)
+        {
+            if (pc4Device != null)
+            {
+                if (collisionChecker != null)
+                    collisionChecker.UnregisterDevice(pc4Device);
+                Destroy(pc4Device);
+                pc4Device = null;
+                Debug.Log("✓ PC4 removed");
+            }
+        }
+        else if (taskToUndo == TaskType.ConnectPC1)
+        {
+            if (cableManager != null && pc1Device != null && switchDevice != null)
+            {
+                cableManager.RemoveConnectionsBetween(pc1Device, switchDevice);
+                Debug.Log("✓ PC1 → Switch cable removed");
+            }
+        }
+        else if (taskToUndo == TaskType.ConnectPC2)
+        {
+            if (cableManager != null && pc2Device != null && switchDevice != null)
+            {
+                cableManager.RemoveConnectionsBetween(pc2Device, switchDevice);
+                Debug.Log("✓ PC2 → Switch cable removed");
+            }
+        }
+        else if (taskToUndo == TaskType.ConnectPC3)
+        {
+            if (cableManager != null && pc3Device != null && switchDevice != null)
+            {
+                cableManager.RemoveConnectionsBetween(pc3Device, switchDevice);
+                Debug.Log("✓ PC3 → Switch cable removed");
+            }
+        }
+        else if (taskToUndo == TaskType.ConnectPC4)
+        {
+            if (cableManager != null && pc4Device != null && switchDevice != null)
+            {
+                cableManager.RemoveConnectionsBetween(pc4Device, switchDevice);
+                Debug.Log("✓ PC4 → Switch cable removed");
+            }
+        }
+        else if (taskToUndo == TaskType.ConfigureSwitch)
+        {
+            // Reset switch configuration completely
+            if (switchConfigurationPanel != null)
+            {
+                switchConfigurationPanel.ResetForRetry();
+                Debug.Log("✓ SwitchConfigurationLevel3: All fields cleared for undo");
+            }
+            else
+            {
+                Debug.LogWarning("⚠️ SwitchConfigurationLevel3 not found for undo");
+            }
+            
+            Debug.Log("✓ Switch configuration task undone - ready to reconfigure");
+        }
+        else if (taskToUndo == TaskType.ConfigureIPs)
+        {
+            // Reset PC configuration completely
+            if (pcConfigurationPanel != null)
+            {
+                pcConfigurationPanel.ResetConfiguration();
+                Debug.Log("✓ PCConfigurationLevel3: All fields cleared for undo");
+            }
+            else
+            {
+                Debug.LogWarning("⚠️ PCConfigurationLevel3 not found for undo");
+            }
+            
+            Debug.Log("✓ PC configuration task undone - ready to reconfigure");
+        }
+        else if (taskToUndo == TaskType.PingTest)
+        {
+            Debug.Log("↶ Resetting ping test - cables back to blue");
+            PingTest pingTest = FindAnyObjectByType<PingTest>();
+            if (pingTest != null)
+            {
+                pingTest.ResetCableColorsToBlue();
+                pingTest.ClearPingTestUI();
+                Debug.Log("✓ Ping test UI cleared");
+            }
+            Debug.Log("✓ Ping test reset");
+        }
+
+        // Go back to the task we just undid so user can redo it
+        currentTask = taskToUndo;
+        currentMode = DeviceMode.None;
+        isPlacementModeActive = false;
+
+        // Update UI to reflect undo state
+        UpdateTaskUI();
+        UpdateProgressUI();
+        UpdatePortVisibility();
+
+        // Save state to SessionManager
+        if (SessionManager.Instance != null)
+        {
+            SessionManager.Instance.SetCurrentTask((int)currentTask);
+            
+            // Calculate and save progress percentage
+            int tasksCompleted = 0;
+            for (int i = 0; i < completedTasks.Length; i++)
+            {
+                if (completedTasks[i])
+                    tasksCompleted++;
+            }
+            float progressPercentage = (tasksCompleted * 100f) / completedTasks.Length;
+            SessionManager.Instance.SetProgressPercentage(progressPercentage);
+            
+            Debug.Log($"✓ SessionManager: Task {(int)currentTask}, Progress: {progressPercentage}%");
+        }
+
+        Debug.Log("═══════════════════════════════════════════════════");
+        Debug.Log($"✅ UNDO COMPLETE - Task {(int)taskToUndo} undone, ready to redo");
+        Debug.Log("═══════════════════════════════════════════════════");
+        
+        // Deduct 1 point for using undo
+        if (LevelScorer.Instance != null)
+        {
+            LevelScorer.Instance.AddError("↶ Undo used");
+            Debug.Log("📊 Score: -1 point for undo");
+        }
+        
+        isUndoInProgress = false;
+    }
+
+    /// <summary>
     /// Evaluation button clicked - complete level and show evaluation
     /// </summary>
     private void OnEvaluationButtonClicked()
@@ -692,7 +1102,7 @@ public class Level3Manager : MonoBehaviour
 
         if (switchPrefab != null)
         {
-            switchDevice = Instantiate(switchPrefab, pose.position, pose.rotation);
+            switchDevice = PlacementUtils.InstantiateOnSurface(switchPrefab, pose.position, pose.rotation);
             // Ports are now created manually in the prefab (LanPort1, LanPort2, LanPort3, LanPort4)
             Debug.Log("✓ Switch placed successfully (ports already in prefab)");
             isPlacementModeActive = false;
@@ -714,7 +1124,7 @@ public class Level3Manager : MonoBehaviour
 
         if (pcPrefab != null)
         {
-            pc1Device = Instantiate(pcPrefab, pose.position, pose.rotation);
+            pc1Device = PlacementUtils.InstantiateOnSurface(pcPrefab, pose.position, pose.rotation);
             // Ports already exist in prefab - no need to add them
             Debug.Log("✓ PC1 placed successfully");
             isPlacementModeActive = false;
@@ -736,7 +1146,7 @@ public class Level3Manager : MonoBehaviour
 
         if (pcPrefab != null)
         {
-            pc2Device = Instantiate(pcPrefab, pose.position, pose.rotation);
+            pc2Device = PlacementUtils.InstantiateOnSurface(pcPrefab, pose.position, pose.rotation);
             // Ports already exist in prefab - no need to add them
             Debug.Log("✓ PC2 placed successfully");
             isPlacementModeActive = false;
@@ -758,7 +1168,7 @@ public class Level3Manager : MonoBehaviour
 
         if (pcPrefab != null)
         {
-            pc3Device = Instantiate(pcPrefab, pose.position, pose.rotation);
+            pc3Device = PlacementUtils.InstantiateOnSurface(pcPrefab, pose.position, pose.rotation);
             // Ports already exist in prefab - no need to add them
             Debug.Log("✓ PC3 placed successfully");
             isPlacementModeActive = false;
@@ -780,7 +1190,7 @@ public class Level3Manager : MonoBehaviour
 
         if (pcPrefab != null)
         {
-            pc4Device = Instantiate(pcPrefab, pose.position, pose.rotation);
+            pc4Device = PlacementUtils.InstantiateOnSurface(pcPrefab, pose.position, pose.rotation);
             // Ports already exist in prefab - no need to add them
             Debug.Log("✓ PC4 placed successfully");
             isPlacementModeActive = false;
@@ -862,56 +1272,142 @@ public class Level3Manager : MonoBehaviour
     {
         string taskInstruction = currentTask switch
         {
-            TaskType.PlaceSwitch => "Click Switch button, then tap to place\nNetwork Switch\n\n" +
-                                   "Central switch connects all 4 PCs\nin a star topology.",
-            
-            TaskType.PlacePC1 => "Click PC button, then tap to place\nPersonal Computer 1\n\n" +
-                                "PC1 connects to the central switch via Network Interface Card (NIC) Fa0/1.",
-            
-            TaskType.PlacePC2 => "Click PC button, then tap to place\nPersonal Computer 2\n\n" +
-                                "PC2 connects to the central switch via Network Interface Card (NIC) Fa0/1.",
-            
-            TaskType.PlacePC3 => "Click PC button, then tap to place\nPersonal Computer 3\n\n" +
-                                "PC3 connects to the central switch via Network Interface Card (NIC) Fa0/1.",
-            
-            TaskType.PlacePC4 => "Click PC button, then tap to place\nPersonal Computer 4\n\n" +
-                                "PC4 connects to the central switch via Network Interface Card (NIC) Fa0/1.",
-            
-            TaskType.ConnectPC1 => "Click Straight-Through Cable button\nDrag from Switch Access Port Fa0/1 to PC1 NIC Fa0/1\n\n" +
-                                  "ST cable connects PC1 to switch port.",
-            
-            TaskType.ConnectPC2 => "Click Straight-Through Cable button\nDrag from Switch Access Port Fa0/2 to PC2 NIC Fa0/1\n\n" +
-                                  "ST cable connects PC2 to switch port.",
-            
-            TaskType.ConnectPC3 => "Click Straight-Through Cable button\nDrag from Switch Access Port Fa0/3 to PC3 NIC Fa0/1\n\n" +
-                                  "ST cable connects PC3 to switch port.",
-            
-            TaskType.ConnectPC4 => "Click Straight-Through Cable button\nDrag from Switch Access Port Fa0/4 to PC4 NIC Fa0/1\n\n" +
-                                  "ST cable connects PC4 to switch port.",
-            
-            TaskType.ConfigureSwitch => "Configure the Switch Management Interface\n\n" +
-                                       "Enter CLI commands to set VLAN 1 IP:\n" +
-                                       "1. config t\n" +
-                                       "2. interface vlan 1\n" +
-                                       "3. ip address 192.168.1.1 255.255.255.0\n\n" +
-                                       "Then click SAVE",
+            TaskType.PlaceSwitch =>
+                "📋 WORK ORDER #L3-01\n" +
+                "Meridian Academy — Computer Lab\n\n" +
+                "The school lab gets four new\n" +
+                "student PCs this term. Before\n" +
+                "any PC goes on a desk, rack the\n" +
+                "switch that ties them together.\n\n" +
+                "▶ Tap SWITCH, then tap the floor\n" +
+                "  to position the switch.",
 
-            TaskType.ConfigureIPs => "Configure IP addresses for each PC:\n\n" +
-                                    "PC1: 192.168.1.2\n" +
-                                    "PC2: 192.168.1.3\n" +
-                                    "PC3: 192.168.1.4\n" +
-                                    "PC4: 192.168.1.5\n" +
-                                    "Subnet: 255.255.255.0\n" +
-                                    "Gateway: 192.168.1.1 (Switch)",
-            
-            TaskType.PingTest => "Click Ping button on PC1\nTest connectivity:\n\n" +
-                                "▶ Test 1: PC1 (192.168.1.2) → PC3 (192.168.1.4)\n" +
-                                "▶ Test 2: PC2 (192.168.1.3) → PC4 (192.168.1.5)\n\n" +
-                                "Each test turns cables green if successful via Switch.",
-            
-            TaskType.Complete => "✓ LEVEL 3 COMPLETE\n\n" +
-                                "Successfully built and tested a\nStar Topology network!",
-            
+            TaskType.PlacePC1 =>
+                "📋 WORK ORDER #L3-02\n" +
+                "Meridian Academy — Station 1\n\n" +
+                "Switch is up. Roll out the first\n" +
+                "student workstation — Station 1\n" +
+                "in the front-left corner.\n" +
+                "It will get IP 192.168.1.2.\n\n" +
+                "▶ Tap PC, then tap the floor\n" +
+                "  to position PC 1.",
+
+            TaskType.PlacePC2 =>
+                "📋 WORK ORDER #L3-03\n" +
+                "Meridian Academy — Station 2\n\n" +
+                "Station 1 is placed. Now set up\n" +
+                "Station 2 across the aisle.\n" +
+                "It will get IP 192.168.1.3.\n\n" +
+                "▶ Tap PC, then tap the floor\n" +
+                "  to position PC 2.",
+
+            TaskType.PlacePC3 =>
+                "📋 WORK ORDER #L3-04\n" +
+                "Meridian Academy — Station 3\n\n" +
+                "Halfway done with placements.\n" +
+                "Station 3 goes at the back-left.\n" +
+                "It will get IP 192.168.1.4.\n\n" +
+                "▶ Tap PC, then tap the floor\n" +
+                "  to position PC 3.",
+
+            TaskType.PlacePC4 =>
+                "📋 WORK ORDER #L3-05\n" +
+                "Meridian Academy — Station 4\n\n" +
+                "Last workstation! Station 4 at\n" +
+                "the back-right completes the lab\n" +
+                "layout. It gets IP 192.168.1.5.\n\n" +
+                "▶ Tap PC, then tap the floor\n" +
+                "  to position PC 4.",
+
+            TaskType.ConnectPC1 =>
+                "📋 WORK ORDER #L3-06\n" +
+                "Cabling: PC 1 → Switch Port 1\n\n" +
+                "All four stations are placed.\n" +
+                "Start cabling from Station 1.\n" +
+                "PC-to-switch is always\n" +
+                "Straight-Through cable.\n\n" +
+                "▶ Tap ST CABLE\n" +
+                "  Drag from Switch port\n" +
+                "  to PC1 NIC.",
+
+            TaskType.ConnectPC2 =>
+                "📋 WORK ORDER #L3-07\n" +
+                "Cabling: PC 2 → Switch Port 2\n\n" +
+                "Station 1 is wired. Move to\n" +
+                "Station 2. Each PC gets its\n" +
+                "own dedicated switch port.\n\n" +
+                "▶ Tap ST CABLE\n" +
+                "  Drag from Switch port\n" +
+                "  to PC2 NIC.",
+
+            TaskType.ConnectPC3 =>
+                "📋 WORK ORDER #L3-08\n" +
+                "Cabling: PC 3 → Switch Port 3\n\n" +
+                "Good progress. Cable Station 3\n" +
+                "at the back of the lab now.\n\n" +
+                "▶ Tap ST CABLE\n" +
+                "  Drag from Switch port\n" +
+                "  to PC3 NIC.",
+
+            TaskType.ConnectPC4 =>
+                "📋 WORK ORDER #L3-09\n" +
+                "Cabling: PC 4 → Switch Port 4\n\n" +
+                "Last cable run — Station 4.\n" +
+                "Once this is done all four\n" +
+                "stations have physical links.\n\n" +
+                "▶ Tap ST CABLE\n" +
+                "  Drag from Switch port\n" +
+                "  to PC4 NIC.",
+
+            TaskType.ConfigureSwitch =>
+                "📋 WORK ORDER #L3-10\n" +
+                "Switch Config — Management IP\n\n" +
+                "All cables are in. Log in to\n" +
+                "the switch and assign a\n" +
+                "management IP on VLAN 1.\n" +
+                "This will serve as the gateway\n" +
+                "for every PC in the lab.\n\n" +
+                "▶ Tap CONFIGURE\n" +
+                "  Interface: VLAN 1\n" +
+                "  IP: 192.168.1.1 / 255.255.255.0\n" +
+                "  Tap SAVE.",
+
+            TaskType.ConfigureIPs =>
+                "📋 WORK ORDER #L3-11\n" +
+                "PC Config — Assign Station IPs\n\n" +
+                "Switch management is live.\n" +
+                "Now assign static IPs to each\n" +
+                "student station one by one.\n\n" +
+                "▶ Tap CONFIGURE\n" +
+                "  PC1: 192.168.1.2\n" +
+                "  PC2: 192.168.1.3\n" +
+                "  PC3: 192.168.1.4\n" +
+                "  PC4: 192.168.1.5\n" +
+                "  Gateway: 192.168.1.1\n" +
+                "  Tap SAVE after each.",
+
+            TaskType.PingTest =>
+                "📋 WORK ORDER #L3-12\n" +
+                "Sign-Off Test — Lab Connectivity\n\n" +
+                "The teacher wants to see all\n" +
+                "stations communicate before\n" +
+                "the first class tomorrow.\n" +
+                "Run a cross-lab ping test.\n\n" +
+                "▶ Tap PING\n" +
+                "  PC1 → PC3 and PC2 → PC4\n" +
+                "  Cables turn green = pass.",
+
+            TaskType.Complete =>
+                "✅ TICKET CLOSED — Level 3 Done!\n\n" +
+                "Meridian Academy computer lab\n" +
+                "is fully wired and ready for\n" +
+                "the first day of class.\n\n" +
+                "What you just built:\n" +
+                "  Star topology — 4 PCs, 1 switch\n" +
+                "  Subnet: 192.168.1.0/24\n" +
+                "  Gateway (VLAN 1): 192.168.1.1\n\n" +
+                "▶ Tap EVALUATION to finish.",
+
             _ => "Unknown Task"
         };
 
@@ -990,6 +1486,48 @@ public class Level3Manager : MonoBehaviour
         }
 
         checklistText.text = checklist.TrimEnd(); // Remove trailing newline
+        AutoScrollChecklist();
+    }
+
+    private void AutoScrollChecklist()
+    {
+        if (checklistScrollRect == null)
+            return;
+
+        // Disable elastic scrolling to prevent bounce-back
+        checklistScrollRect.elasticity = 0f;
+
+        StartCoroutine(SmoothScrollToCurrentTask());
+    }
+
+    private System.Collections.IEnumerator SmoothScrollToCurrentTask()
+    {
+        yield return new WaitForEndOfFrame(); // Wait one frame for layout to update
+
+        // Calculate scroll position based on current task with centered viewport
+        int currentTaskLine = (int)currentTask - 1;
+        float progress = (float)currentTaskLine / 11f; // 12 tasks = 11f
+        float halfViewport = (302f / 800f) * 0.5f;
+        float targetScrollPosition = Mathf.Max(0f, progress - halfViewport);
+        targetScrollPosition = Mathf.Clamp01(targetScrollPosition);
+
+        // Smooth scroll over 0.3 seconds
+        float scrollTime = 0.3f;
+        float elapsedTime = 0f;
+        float startPosition = checklistScrollRect.verticalNormalizedPosition;
+        float endPosition = 1f - targetScrollPosition; // Invert for vertical scrolling
+
+        while (elapsedTime < scrollTime)
+        {
+            elapsedTime += Time.deltaTime;
+            float t = elapsedTime / scrollTime;
+            t = Mathf.SmoothStep(0f, 1f, t); // Ease out animation
+            checklistScrollRect.verticalNormalizedPosition = Mathf.Lerp(startPosition, endPosition, t);
+            yield return null;
+        }
+
+        // Ensure final position is set precisely
+        checklistScrollRect.verticalNormalizedPosition = endPosition;
     }
 
     /// <summary>
@@ -1018,8 +1556,8 @@ public class Level3Manager : MonoBehaviour
     /// </summary>
     public void AdvanceTask()
     {
-        // Move to next task (up to Task 12: Complete)
-        if ((int)currentTask < 12)
+        // Move to next task (up to Task 13: Complete)
+        if ((int)currentTask < 13)
         {
             currentTask = (TaskType)((int)currentTask + 1);
             Debug.Log($"▶ Advanced to Task {(int)currentTask}: {currentTask}");
@@ -1045,10 +1583,12 @@ public class Level3Manager : MonoBehaviour
             Debug.Log($"✓ SessionManager: Saved Task {(int)currentTask}, Progress: {progressPercentage}%");
         }
 
-        // NEW: Open switch configuration panel when Task 10 (ConfigureSwitch) is reached
+        // AUTO-OPEN: Task 10 (ConfigureSwitch) - Open switch config panel automatically (like Level 2)
         if (currentTask == TaskType.ConfigureSwitch)
         {
-            // Auto-find switch configuration panel if not already assigned
+            Debug.Log("📋 Task 10 reached - Auto-opening Switch Configuration panel");
+            
+            // Find and open switch configuration panel
             if (switchConfigurationPanel == null)
             {
                 switchConfigurationPanel = FindAnyObjectByType<SwitchConfigurationLevel3>();
@@ -1057,7 +1597,7 @@ public class Level3Manager : MonoBehaviour
             if (switchConfigurationPanel != null)
             {
                 switchConfigurationPanel.gameObject.SetActive(true);
-                Debug.Log("⚙️ Switch Configuration panel opened for Task 10");
+                Debug.Log("🔧 Switch Configuration panel auto-opened for Task 10");
             }
             else
             {
@@ -1065,10 +1605,12 @@ public class Level3Manager : MonoBehaviour
             }
         }
 
-        // NEW: Open PC configuration panel when Task 11 (ConfigureIPs) is reached
+        // AUTO-OPEN: Task 11 (ConfigureIPs) - Open PC config panel automatically (like Level 2)
         if (currentTask == TaskType.ConfigureIPs)
         {
-            // Auto-find PC configuration panel if not already assigned
+            Debug.Log("📋 Task 11 reached - Auto-opening PC Configuration panel");
+            
+            // Find and open PC configuration panel
             if (pcConfigurationPanel == null)
             {
                 pcConfigurationPanel = FindAnyObjectByType<PCConfigurationLevel3>();
@@ -1076,11 +1618,9 @@ public class Level3Manager : MonoBehaviour
             
             if (pcConfigurationPanel != null)
             {
-                // IMPORTANT: Reset PC configuration state when entering Task 11
-                pcConfigurationPanel.ResetConfiguration();
                 // Start with PC1
                 pcConfigurationPanel.OpenConfigurationForPC(1);
-                Debug.Log("🖥️ PC Configuration panel opened for Task 11 - starting with PC1");
+                Debug.Log("🖥️ PC Configuration panel auto-opened for Task 11 - starting with PC1");
             }
             else
             {
@@ -1130,7 +1670,7 @@ public class Level3Manager : MonoBehaviour
 
         taskText.text = errorMessage;
         taskText.color = Color.red;
-        errorDisplayEndTime = Time.time + 3f; // Show for 3 seconds
+        errorDisplayEndTime = Time.time + 1.5f; // Show for 1.5 seconds
 
         // Track error in LevelScorer
         if (LevelScorer.Instance != null)
@@ -1149,7 +1689,7 @@ public class Level3Manager : MonoBehaviour
 
         taskText.text = successMessage;
         taskText.color = Color.green;
-        errorDisplayEndTime = Time.time + 2f; // Show for 2 seconds before auto-advancing
+        errorDisplayEndTime = Time.time + 1f; // Show for 1 second before auto-advancing
     }
 
     /// <summary>
@@ -1205,10 +1745,11 @@ public class Level3Manager : MonoBehaviour
         // Hide all ports first
         HideAllPorts();
 
-        // Show ping button only during Task 11 (PingTest)
+        // Show ping button during Task 11 (PingTest) and keep it visible after success
         if (pingButton != null)
         {
-            pingButton.gameObject.SetActive(currentTask == TaskType.PingTest);
+            // Show button once PingTest task is reached, and keep it visible even after completion
+            pingButton.gameObject.SetActive((int)currentTask >= (int)TaskType.PingTest);
         }
 
         // Show evaluation button ONLY after ALL tasks are truly completed
