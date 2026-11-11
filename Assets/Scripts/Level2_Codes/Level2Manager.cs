@@ -19,7 +19,7 @@ public class Level2Manager : MonoBehaviour
         PlacePC2 = 3,
         ConnectPC1 = 4,
         ConnectPC2 = 5,
-        ConfigureRouter = 6,    // NEW: Configure Router Fa0/0 interface
+        ConfigureRouter = 6,    // NEW: Configure Router G0/0 interface
         ConfigureIPs = 7,       // Changed from 6 to 7
         PingTest = 8             // Changed from 7 to 8
     }
@@ -289,7 +289,7 @@ public class Level2Manager : MonoBehaviour
         // NEW: Auto-find PC Configuration panel if not assigned
         if (pcConfigurationPanel == null)
         {
-            pcConfigurationPanel = FindAnyObjectByType<PCConfigurationLevel2>();
+            pcConfigurationPanel = FindAnyObjectByType<PCConfigurationLevel2>(FindObjectsInactive.Include);
             if (pcConfigurationPanel != null)
                 Debug.Log("✓ PCConfigurationLevel2 panel auto-found");
             else
@@ -492,6 +492,24 @@ public class Level2Manager : MonoBehaviour
                 return;
             }
             StartPCPlacement(DeviceMode.PlacingPC2, "PC2");
+        }
+        else if (currentTask == TaskType.ConfigureIPs)
+        {
+            // Task 7 — open the PC configuration panel via button
+            if (pcConfigurationPanel == null)
+            {
+                pcConfigurationPanel = FindAnyObjectByType<PCConfigurationLevel2>(FindObjectsInactive.Include);
+            }
+
+            if (pcConfigurationPanel != null)
+            {
+                pcConfigurationPanel.OpenConfigurationForPC(1);
+                Debug.Log("💻 PC Configuration panel opened via button (Task 7)");
+            }
+            else
+            {
+                ShowValidationError("❌ PC Configuration panel not found");
+            }
         }
         else
         {
@@ -864,7 +882,7 @@ public class Level2Manager : MonoBehaviour
         }
         
         // NEW: Reset router configuration panel
-        RouterConfigurationLevel2 routerConfigPanel = FindAnyObjectByType<RouterConfigurationLevel2>();
+        RouterConfigurationLevel2 routerConfigPanel = FindAnyObjectByType<RouterConfigurationLevel2>(FindObjectsInactive.Include);
         if (routerConfigPanel != null)
         {
             routerConfigPanel.ResetForRetry();
@@ -1201,7 +1219,7 @@ public class Level2Manager : MonoBehaviour
                 "IP. This is the address both PCs\n" +
                 "will point to as their exit door.\n\n" +
                 "▶ Tap CONFIGURE\n" +
-                "  Interface: Fa0/0\n" +
+                "  Interface: G0/0\n" +
                 "  IP: 192.168.1.1 / 255.255.255.0\n" +
                 "  Tap SAVE.",
 
@@ -1212,7 +1230,7 @@ public class Level2Manager : MonoBehaviour
                 "workstation its static address\n" +
                 "so they can talk to each other\n" +
                 "through the router.\n\n" +
-                "▶ Tap CONFIGURE\n" +
+                "▶ Tap PC to open config panel\n" +
                 "  PC 1 → IP: 192.168.1.2\n" +
                 "  PC 2 → IP: 192.168.1.3\n" +
                 "  Gateway: 192.168.1.1\n" +
@@ -1256,8 +1274,7 @@ public class Level2Manager : MonoBehaviour
             taskText.color = originalTaskTextColor;
         }
 
-        UpdateProgressUI();
-        UpdatePortVisibility();
+        UpdateChecklistUI();
     }
 
     /// <summary>
@@ -1314,7 +1331,7 @@ public class Level2Manager : MonoBehaviour
             "3. Place PC2",
             "4. Connect PC1 to Router (Straight-Through Cable)",
             "5. Connect PC2 to Router (Straight-Through Cable)",
-            "6. Configure Router Gateway (Fa0/0: 192.168.1.1)",
+            "6. Configure Router Gateway (G0/0: 192.168.1.1)",
             "7. Configure PC IPs (PC1: 192.168.1.2 | PC2: 192.168.1.3)",
             "8. Ping Test (PC1 ↔ PC2)"
         };
@@ -1322,7 +1339,7 @@ public class Level2Manager : MonoBehaviour
         string checklist = "";
         for (int i = 0; i < taskNames.Length; i++)
         {
-            bool isDone = completedTasks[i];
+            bool isDone = (i < completedTasks.Length) && completedTasks[i];
             
             if (isDone)
             {
@@ -1416,44 +1433,6 @@ public class Level2Manager : MonoBehaviour
             UpdateTaskUI();
             UpdatePortVisibility();
             Debug.Log($"✓ Advanced to Task {(int)currentTask}");
-            
-            // NEW: Open router configuration panel when Task 6 (ConfigureRouter) is reached
-            if (currentTask == TaskType.ConfigureRouter)
-            {
-                RouterConfigurationLevel2 routerConfigPanel = FindAnyObjectByType<RouterConfigurationLevel2>();
-                if (routerConfigPanel != null)
-                {
-                    routerConfigPanel.gameObject.SetActive(true);
-                    Debug.Log("🔧 Router Configuration panel opened for Task 6");
-                }
-                else
-                {
-                    Debug.LogWarning("⚠️ RouterConfigurationLevel2 panel not found in scene");
-                }
-            }
-            
-            // NEW: Open PC configuration panel when Task 7 (ConfigureIPs) is reached
-            if (currentTask == TaskType.ConfigureIPs)
-            {
-                // Auto-find PC configuration panel if not already assigned
-                if (pcConfigurationPanel == null)
-                {
-                    pcConfigurationPanel = FindAnyObjectByType<PCConfigurationLevel2>();
-                }
-                
-                if (pcConfigurationPanel != null)
-                {
-                    // IMPORTANT: Reset PC configuration state when entering Task 7
-                    pcConfigurationPanel.ResetConfiguration();
-                    // Start with PC1
-                    pcConfigurationPanel.OpenConfigurationForPC(1);
-                    Debug.Log("🖥️ PC Configuration panel opened for Task 7 - starting with PC1");
-                }
-                else
-                {
-                    Debug.LogWarning("⚠️ PCConfigurationLevel2 panel not found in scene");
-                }
-            }
             
             // Save current task and progress to SessionManager
             if (SessionManager.Instance != null)

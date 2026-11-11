@@ -840,6 +840,30 @@ public class Level1Manager : MonoBehaviour
         {
             cableManager.ClearAllConnections();
         }
+
+        // Reset router configuration panel
+        RouterConfiguration routerConfig = FindAnyObjectByType<RouterConfiguration>(FindObjectsInactive.Include);
+        if (routerConfig != null)
+        {
+            routerConfig.ClearConfigurationFields();
+            Debug.Log("✓ RouterConfiguration reset");
+        }
+
+        // Reset PC configuration panel
+        if (pcConfigurationPanel != null)
+        {
+            pcConfigurationPanel.ResetForRetry();
+            Debug.Log("✓ PCConfiguration reset");
+        }
+        else
+        {
+            PCConfiguration pcConfig = FindAnyObjectByType<PCConfiguration>(FindObjectsInactive.Include);
+            if (pcConfig != null)
+            {
+                pcConfig.ResetForRetry();
+                Debug.Log("✓ PCConfiguration reset (auto-found)");
+            }
+        }
         
         Debug.Log("✓ Level 1 state fully reset");
     }
@@ -1212,7 +1236,7 @@ public class Level1Manager : MonoBehaviour
                 "Router Config — Gateway IP\n\n" +
                 "Physical cabling done. Now log in\n" +
                 "to the router CLI and assign the\n" +
-                "gateway IP on interface Fa0/1.\n\n" +
+                "gateway IP on interface G0/0.\n\n" +
                 "This address (192.168.1.1) is what\n" +
                 "every device on the floor will use\n" +
                 "as its default gateway.\n\n" +
@@ -1271,6 +1295,8 @@ public class Level1Manager : MonoBehaviour
             taskText.text = taskInstruction;
             taskText.color = originalTaskTextColor;
         }
+
+        UpdateChecklistUI();
     }
 
     /// <summary>
@@ -1345,7 +1371,7 @@ public class Level1Manager : MonoBehaviour
         string checklist = "";
         for (int i = 0; i < taskNames.Length; i++)
         {
-            bool isDone = completedTasks[i];
+            bool isDone = (i < completedTasks.Length) && completedTasks[i];
             
             if (isDone)
             {

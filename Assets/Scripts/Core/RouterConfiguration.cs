@@ -4,542 +4,377 @@ using UnityEngine.UI;
 using System.Collections;
 
 /// <summary>
-/// Handles Router Network Configuration for Level 1
-/// Professional networking panel for router interface with CLI prompt:
-/// - Shows CLI-style command prompt
-/// - User enters Cisco IOS commands to configure interface
-/// - Commands like: config t, interface Fa0/1, ip address 192.168.1.1 255.255.255.0
-/// 
-/// Learning objectives:
-/// - Router acts as gateway between networks
-/// - Understanding Cisco IOS command structure
-/// - Each interface on router needs its own IP
-/// - Fa0/1 is the LAN gateway (192.168.1.1)
+/// Router Configuration for Level 1.
+///
+/// Interface layout:
+///   G0/0  — LAN gateway (user configures: 192.168.1.1/24)
+///   Fa0/1 — PC-side port (read-only, UP when Router→PC cable is connected)
+///
+/// Fa0/0 (uplink from WiFi/ISP) is intentionally not shown — it is a WAN
+/// port that students do not need to configure in this scenario.
+///
+/// CLI flow:
+///   1. config t
+///   2. interface g0/0
+///   3. ip address 192.168.1.1 255.255.255.0
+///   4. Click SAVE
 /// </summary>
 public class RouterConfiguration : MonoBehaviour
 {
-    [SerializeField] private TextMeshProUGUI cliPromptText;         // CLI command output display
-    [SerializeField] private TMP_InputField cliInputField;          // User command input
-    [SerializeField] private TextMeshProUGUI resultPanelText;       // Result/feedback display (like PC config)
-    [SerializeField] private Button submitCommandButton;            // Send/submit command button
-    [SerializeField] private Button saveButton;                     // Save configuration button
+    // ── CLI Interface ──────────────────────────────────────────────────────
+    [SerializeField] private TextMeshProUGUI cliPromptText;
+    [SerializeField] private TMP_InputField  cliInputField;
+    [SerializeField] private TextMeshProUGUI resultPanelText;
+    [SerializeField] private Button          submitCommandButton;
+    [SerializeField] private Button          saveButton;
 
-    // Interfaces Table Fields - Fa0/0 (WAN)
-    [SerializeField] private TextMeshProUGUI fa00IPAddress_Text;    // Fa0/0 IP Address cell
-    [SerializeField] private TextMeshProUGUI fa00Status_Text;       // Fa0/0 Status cell
-    [SerializeField] private TextMeshProUGUI fa00Protocol_Text;     // Fa0/0 Protocol cell
+    // ── Interface Table — G0/0 (LAN gateway, user-configured) ─────────────
+    [SerializeField] private TextMeshProUGUI g00IPAddress_Text;
+    [SerializeField] private TextMeshProUGUI g00Status_Text;
+    [SerializeField] private TextMeshProUGUI g00Protocol_Text;
 
-    // Interfaces Table Fields - Fa0/1 (LAN)
-    [SerializeField] private TextMeshProUGUI fa01IPAddress_Text;    // Fa0/1 IP Address cell
-    [SerializeField] private TextMeshProUGUI fa01Status_Text;       // Fa0/1 Status cell
-    [SerializeField] private TextMeshProUGUI fa01Protocol_Text;     // Fa0/1 Protocol cell
+    // ── Interface Table — Fa0/1 (PC-side, read-only) ──────────────────────
+    [SerializeField] private TextMeshProUGUI fa01IPAddress_Text;
+    [SerializeField] private TextMeshProUGUI fa01Status_Text;
+    [SerializeField] private TextMeshProUGUI fa01Protocol_Text;
 
+    // ── Constants ──────────────────────────────────────────────────────────
+    private const string ROUTER_NAME      = "CCSE-ROUTER-01";
+    private const string VALID_G00_IP     = "192.168.1.1";
+    private const string VALID_SUBNET     = "255.255.255.0";
+    private const float  SUCCESS_DURATION = 0.8f;
+
+    // ── State ──────────────────────────────────────────────────────────────
     private Level1Manager level1Manager;
-    private CableManager cableManager; // NEW: To check cable connections
-    
-    // Networking constants for Fa0/1 (LAN interface)
-    private const string VALID_FA01_IP = "192.168.1.1";
-    private const string VALID_SUBNET_MASK = "255.255.255.0";
-    private const float SUCCESS_MESSAGE_DURATION = 0.8f;
-    
-    private bool isSavingInProgress = false;  // Prevent multiple concurrent saves
-    private bool isRouterConfigured = false;  // Track if router is configured
-    
-    // CLI state tracking
-    private bool isInConfigMode = false;      // Track if user is in config terminal mode
-    private bool isInInterfaceMode = false;   // Track if user is in interface Fa0/1 mode
-    private string currentMode = "router>";   // Current CLI mode prompt
-    private string cliOutput = "";            // Accumulated CLI output
+
+    private bool isRouterConfigured  = false;
+    private bool isSavingInProgress  = false;
+
+    // CLI state
+    private bool   isInConfigMode    = false;
+    private bool   isInInterfaceMode = false;
+    private string currentMode       = "router>";
+    private string cliOutput         = "";
+
+    // ── Lifecycle ──────────────────────────────────────────────────────────
 
     private void Start()
     {
         level1Manager = FindAnyObjectByType<Level1Manager>();
-        cableManager = FindAnyObjectByType<CableManager>(); // NEW: Get cable manager reference
-        
-        if (level1Manager == null)
-            Debug.LogError("❌ RouterConfiguration: Level1Manager not found!");
-        else
-            Debug.Log("✓ RouterConfiguration: Level1Manager found");
 
-        if (cableManager == null)
-            Debug.LogWarning("⚠️ RouterConfiguration: CableManager not found - Fa0/0 status will not update dynamically");
-        else
-            Debug.Log("✓ RouterConfiguration: CableManager found");
-        
+        if (level1Manager == null)
+            Debug.LogError("RouterConfiguration: Level1Manager not found!");
+
         if (submitCommandButton != null)
-        {
             submitCommandButton.onClick.AddListener(OnSubmitCommandClicked);
-            Debug.Log("✓ RouterConfiguration: Submit command button listener added");
-        }
         else
-            Debug.LogError("❌ RouterConfiguration: Submit command button not assigned!");
+            Debug.LogError("RouterConfiguration: Submit button not assigned!");
 
         if (saveButton != null)
-        {
             saveButton.onClick.AddListener(OnSaveButtonClicked);
-            Debug.Log("✓ RouterConfiguration: Save button listener added");
-        }
         else
-            Debug.LogError("❌ RouterConfiguration: Save button not assigned!");
+            Debug.LogError("RouterConfiguration: Save button not assigned!");
 
-        // Validate fields
-        if (cliPromptText == null)
-            Debug.LogError("❌ RouterConfiguration: CLI prompt text field not assigned!");
-        if (cliInputField == null)
-            Debug.LogError("❌ RouterConfiguration: CLI input field not assigned!");
-        if (resultPanelText == null)
-            Debug.LogWarning("⚠️ RouterConfiguration: Result panel text field not assigned (optional)");
-        
-        // Validate Interfaces table fields
-        if (fa00IPAddress_Text == null || fa00Status_Text == null || fa00Protocol_Text == null)
-            Debug.LogWarning("⚠️ RouterConfiguration: Some Fa0/0 interface fields not assigned (optional)");
-        if (fa01IPAddress_Text == null || fa01Status_Text == null || fa01Protocol_Text == null)
-            Debug.LogWarning("⚠️ RouterConfiguration: Some Fa0/1 interface fields not assigned (optional)");
-        
-        // Initialize with defaults
         InitializePanel();
     }
 
     private void OnEnable()
     {
-        // Display CLI welcome message when panel opens
+        // Reset CLI output on first open
         if (cliPromptText != null && string.IsNullOrEmpty(cliOutput))
         {
-            cliOutput = "Router#\n";
+            cliOutput = $"{ROUTER_NAME}#\n";
             cliPromptText.text = cliOutput;
-            Debug.Log("✓ OnEnable: Router CLI initialized");
         }
+        UpdateInterfacesTable();
     }
 
     private void InitializePanel()
     {
-        // Fa0/0 (uplink from WiFi AP) — no IP needed, physical link only
-        // Status goes UP when the AP→Router cable is connected
-        if (fa00IPAddress_Text != null) { fa00IPAddress_Text.text = "unassigned"; fa00IPAddress_Text.color = Color.white; }
-        if (fa00Status_Text    != null) { fa00Status_Text.text    = "down";       fa00Status_Text.color    = Color.red;   }
-        if (fa00Protocol_Text  != null) { fa00Protocol_Text.text  = "down";       fa00Protocol_Text.color  = Color.red;   }
+        // G0/0 — will be configured by user
+        SetCell(g00IPAddress_Text, "unassigned", Color.white);
+        SetCell(g00Status_Text,    "down",       Color.red);
+        SetCell(g00Protocol_Text,  "down",       Color.red);
 
-        // Fa0/1 (LAN gateway) — user will configure 192.168.1.1
-        if (fa01IPAddress_Text != null) { fa01IPAddress_Text.text = "unassigned"; fa01IPAddress_Text.color = Color.white; }
-        if (fa01Status_Text    != null) { fa01Status_Text.text    = "down";       fa01Status_Text.color    = Color.red;   }
-        if (fa01Protocol_Text  != null) { fa01Protocol_Text.text  = "down";       fa01Protocol_Text.color  = Color.red;   }
-
-        Debug.Log("Router interfaces table initialized");
+        // Fa0/1 — PC-side, depends on cable
+        SetCell(fa01IPAddress_Text, "unassigned", Color.white);
+        SetCell(fa01Status_Text,    "down",       Color.red);
+        SetCell(fa01Protocol_Text,  "down",       Color.red);
     }
+
+    // ── Submit command ─────────────────────────────────────────────────────
+
+    private void OnSubmitCommandClicked()
+    {
+        if (cliInputField == null) return;
+
+        string command = cliInputField.text.Trim().ToLower();
+        cliInputField.text = "";
+
+        if (string.IsNullOrEmpty(command))
+        {
+            UpdateResultPanel("Please enter a command", Color.yellow);
+            return;
+        }
+
+        ProcessCommand(command);
+        UpdateInterfacesTable();
+    }
+
+    private void ProcessCommand(string command)
+    {
+        cliOutput += $"{currentMode} {command}\n";
+        string result;
+
+        // ── config t ──────────────────────────────────────────────────────
+        if (command == "config t" || command == "configure terminal")
+        {
+            if (!isInConfigMode)
+            {
+                isInConfigMode = true;
+                currentMode    = "router(config)#";
+                cliOutput     += $"{currentMode}\n";
+                result         = "✓ Entered Global Configuration Mode";
+            }
+            else result = "❌ Already in configuration mode";
+            UpdateCLIDisplay(); UpdateResultPanel(result); return;
+        }
+
+        if (!isInConfigMode)
+        {
+            UpdateResultPanel("❌ Must start with: config t"); return;
+        }
+
+        // ── interface g0/0 ────────────────────────────────────────────────
+        if (command == "interface g0/0" || command == "interface gigabitethernet 0/0" ||
+            command == "interface gi0/0")
+        {
+            if (!isInInterfaceMode)
+            {
+                isInInterfaceMode = true;
+                currentMode       = "router(config-if)#";
+                cliOutput        += $"{currentMode}\n";
+                result            = "✓ Entered Interface G0/0 Mode\n(LAN gateway interface)";
+            }
+            else result = "❌ Already in interface mode";
+            UpdateCLIDisplay(); UpdateResultPanel(result); return;
+        }
+
+        if (!isInInterfaceMode)
+        {
+            UpdateResultPanel("❌ Must select interface first\nType: interface g0/0"); return;
+        }
+
+        // ── ip address ───────────────────────────────────────────────────
+        if (command.StartsWith("ip address"))
+        {
+            result = ValidateIPCommand(command);
+            UpdateCLIDisplay(); UpdateResultPanel(result); return;
+        }
+
+        // ── exit ──────────────────────────────────────────────────────────
+        if (command == "exit")
+        {
+            if (isInInterfaceMode)
+            {
+                isInInterfaceMode = false;
+                currentMode       = "router(config)#";
+                cliOutput        += $"{currentMode}\n";
+                result            = "✓ Exited Interface Mode";
+            }
+            else
+            {
+                isInConfigMode = false;
+                currentMode    = "router#";
+                cliOutput     += $"{currentMode}\n";
+                result         = "✓ Exited Configuration Mode";
+            }
+            UpdateCLIDisplay(); UpdateResultPanel(result); return;
+        }
+
+        // ── help ──────────────────────────────────────────────────────────
+        if (command == "help")
+        {
+            result = "CONFIGURATION STEPS:\n\n" +
+                     "1. config t\n" +
+                     "2. interface g0/0\n" +
+                     $"3. ip address {VALID_G00_IP} {VALID_SUBNET}\n\n" +
+                     "Then click Save";
+            UpdateCLIDisplay(); UpdateResultPanel(result); return;
+        }
+
+        UpdateResultPanel("❌ Unknown command — type: help");
+        UpdateCLIDisplay();
+    }
+
+    private string ValidateIPCommand(string command)
+    {
+        string[] parts = command.Split(' ');
+        if (parts.Length != 4 || parts[0] != "ip" || parts[1] != "address")
+            return $"❌ Invalid syntax\nFormat: ip address {VALID_G00_IP} {VALID_SUBNET}";
+
+        string ip   = parts[2].Trim();
+        string mask = parts[3].Trim();
+
+        if (!IsValidIP(ip))   return $"❌ Invalid IP address: {ip}";
+        if (!IsValidIP(mask)) return $"❌ Invalid subnet mask: {mask}";
+
+        if (ip != VALID_G00_IP)
+            return $"❌ Wrong IP\nEntered: {ip}\nCorrect: {VALID_G00_IP}";
+        if (mask != VALID_SUBNET)
+            return $"❌ Wrong subnet mask\nEntered: {mask}\nCorrect: {VALID_SUBNET}";
+
+        // Success
+        isRouterConfigured = true;
+        cliOutput += $"✓ Interface G0/0 configured\n{currentMode}\n";
+        Debug.Log($"RouterConfiguration: G0/0 configured — {ip} {mask}");
+        return $"✓ G0/0 Configured\nIP: {ip}\nMask: {mask}\n\nClick SAVE to apply";
+    }
+
+    private bool IsValidIP(string ip)
+    {
+        string[] p = ip.Split('.');
+        if (p.Length != 4) return false;
+        foreach (string s in p)
+            if (!int.TryParse(s, out int n) || n < 0 || n > 255) return false;
+        return true;
+    }
+
+    // ── Save ───────────────────────────────────────────────────────────────
 
     private void OnSaveButtonClicked()
     {
-        // If save already completed (isSavingInProgress stays true after success),
-        // ignore extra taps to prevent double task advancement
-        if (isSavingInProgress)
-        {
-            Debug.LogWarning("Save already completed — ignoring duplicate click");
-            return;
-        }
+        if (isSavingInProgress) return;
 
-        Debug.Log("🔘 Router configuration - Save button clicked");
-
-        // Check if router was configured via CLI
         if (!isRouterConfigured)
         {
-            ShowError("❌ Router Interface Not Configured\n\n" +
-                     "Follow these steps:\n" +
-                     "1. Type: config t\n" +
-                     "   (enters configuration mode)\n" +
-                     "2. Type: interface fa0/1\n" +
-                     "   (selects LAN gateway interface)\n" +
-                     "3. Type: ip address 192.168.1.1 255.255.255.0\n" +
-                     "   (sets gateway IP and subnet)\n\n" +
-                     "This gateway allows PCs to reach\nthe network and external devices.");
+            UpdateResultPanel("❌ G0/0 not configured\n\nSteps: config t → interface g0/0\n→ ip address 192.168.1.1 255.255.255.0 → SAVE");
+            level1Manager?.ShowValidationError("Router G0/0 not configured yet");
             return;
         }
 
-        // Mark save in progress to prevent duplicate clicks
         isSavingInProgress = true;
+        UpdateResultPanel($"✓ Router Configured\nG0/0: {VALID_G00_IP}");
+        level1Manager?.ShowValidationSuccess($"✓ Router Configured\nG0/0: {VALID_G00_IP}");
+        level1Manager?.SetRouterConfigured(true);
 
-        Debug.Log("✓ All router configuration validations passed!");
-        ShowSuccess(VALID_FA01_IP);
-    }
-
-    private void ShowError(string errorMessage)
-    {
-        if (level1Manager == null)
-            return;
-
-        level1Manager.ShowValidationError(errorMessage);
-        
-        // Track validation error in LevelScorer
-        if (LevelScorer.Instance != null)
-        {
-            LevelScorer.Instance.AddError(errorMessage.Replace("\n", " "));
-            Debug.Log($"📊 Validation error tracked - Score: -1 point");
-        }
-        
-        Debug.Log(errorMessage);
-    }
-
-    private void ShowSuccess(string routerIP)
-    {
-        if (level1Manager == null)
-            return;
-
-        level1Manager.ShowValidationSuccess($"✓ Router Configured\nFa0/1: {routerIP}");
-        level1Manager.SetRouterConfigured(true);  // ← SET THE FLAG HERE
-        Debug.Log($"✓ Router Configured - Fa0/1: {routerIP}");
-        
-        // Save configuration to SessionManager
         if (SessionManager.Instance != null)
-        {
-            SessionManager.Instance.SaveRouterConfiguration(routerIP);
-            Debug.Log($"✓ SessionManager: Router configuration saved");
-        }
+            SessionManager.Instance.SaveRouterConfiguration(VALID_G00_IP);
 
-        // Refresh gateway field visibility in PC Configuration panel
         PCConfiguration pcConfig = FindAnyObjectByType<PCConfiguration>();
-        if (pcConfig != null)
-        {
-            pcConfig.RefreshGatewayFieldVisibility();
-            Debug.Log("✓ RouterConfiguration: Called PCConfiguration.RefreshGatewayFieldVisibility()");
-        }
+        pcConfig?.RefreshGatewayFieldVisibility();
 
         StartCoroutine(AdvanceAfterDelay());
     }
 
     private IEnumerator AdvanceAfterDelay()
     {
-        yield return new WaitForSeconds(SUCCESS_MESSAGE_DURATION);
-
-        // Do NOT reset isSavingInProgress here — keep it true so duplicate
-        // Save taps after completion do nothing. It resets only on ClearConfigurationFields (undo).
-        if (level1Manager != null)
-            level1Manager.AdvanceTaskPublic();
+        yield return new WaitForSeconds(SUCCESS_DURATION);
+        level1Manager?.AdvanceTaskPublic();
     }
 
-    private void OnSubmitCommandClicked()
-    {
-        if (cliInputField == null)
-            return;
+    // ── Interface table ────────────────────────────────────────────────────
 
-        string command = cliInputField.text.Trim().ToLower();
-        cliInputField.text = ""; // Clear input field
-
-        if (string.IsNullOrEmpty(command))
-        {
-            if (resultPanelText != null)
-            {
-                resultPanelText.text = "Please enter a command";
-                resultPanelText.color = Color.yellow;
-            }
-            return;
-        }
-
-        Debug.Log($"📍 CLI Command received: {command}");
-        ProcessCommand(command);
-        UpdateInterfacesTable();  // ← UPDATE TABLE AFTER EACH COMMAND
-    }
-
-    /// <summary>
-    /// Update the Interfaces status table based on current configuration state
-    /// Updates individual cells for Fa0/0 (WAN) and Fa0/1 (LAN)
-    /// Fa0/0 is UP only if WiFi→Router cable is connected
-    /// </summary>
     private void UpdateInterfacesTable()
     {
-        // Fa0/0 — uplink from WiFi AP, no IP configured, status depends on cable
-        bool wifiToRouterConnected = cableManager != null && cableManager.IsWiFiToRouterConnected();
-
-        if (fa00IPAddress_Text != null)
-        {
-            fa00IPAddress_Text.text  = "unassigned";
-            fa00IPAddress_Text.color = Color.white;
-        }
-        if (fa00Status_Text != null)
-        {
-            fa00Status_Text.text  = wifiToRouterConnected ? "UP" : "down";
-            fa00Status_Text.color = wifiToRouterConnected ? Color.green : Color.red;
-        }
-        if (fa00Protocol_Text != null)
-        {
-            fa00Protocol_Text.text  = wifiToRouterConnected ? "UP" : "down";
-            fa00Protocol_Text.color = wifiToRouterConnected ? Color.green : Color.red;
-        }
-
-        // Fa0/1 (LAN gateway) — configured by user
+        // G0/0 — user-configured LAN gateway
         if (isRouterConfigured)
         {
-            if (fa01IPAddress_Text != null) { fa01IPAddress_Text.text = "192.168.1.1"; fa01IPAddress_Text.color = Color.green; }
-            if (fa01Status_Text    != null) { fa01Status_Text.text    = "UP";          fa01Status_Text.color    = Color.green; }
-            if (fa01Protocol_Text  != null) { fa01Protocol_Text.text  = "UP";          fa01Protocol_Text.color  = Color.green; }
+            SetCell(g00IPAddress_Text, VALID_G00_IP, Color.green);
+            SetCell(g00Status_Text,    "UP",         Color.green);
+            SetCell(g00Protocol_Text,  "UP",         Color.green);
         }
         else if (isInInterfaceMode)
         {
-            if (fa01IPAddress_Text != null) { fa01IPAddress_Text.text = "configuring..."; fa01IPAddress_Text.color = Color.yellow; }
-            if (fa01Status_Text    != null) { fa01Status_Text.text    = "config";         fa01Status_Text.color    = Color.yellow; }
-            if (fa01Protocol_Text  != null) { fa01Protocol_Text.text  = "config";         fa01Protocol_Text.color  = Color.yellow; }
+            SetCell(g00IPAddress_Text, "configuring...", Color.yellow);
+            SetCell(g00Status_Text,    "config",         Color.yellow);
+            SetCell(g00Protocol_Text,  "config",         Color.yellow);
         }
         else
         {
-            if (fa01IPAddress_Text != null) { fa01IPAddress_Text.text = "unassigned"; fa01IPAddress_Text.color = Color.white; }
-            if (fa01Status_Text    != null) { fa01Status_Text.text    = "down";       fa01Status_Text.color    = Color.red;   }
-            if (fa01Protocol_Text  != null) { fa01Protocol_Text.text  = "down";       fa01Protocol_Text.color  = Color.red;   }
+            SetCell(g00IPAddress_Text, "unassigned", Color.white);
+            SetCell(g00Status_Text,    "down",       Color.red);
+            SetCell(g00Protocol_Text,  "down",       Color.red);
         }
+
+        // Fa0/1 — PC-side, UP only when the PC has been configured with an IP
+        PCConfiguration pcConfig = FindAnyObjectByType<PCConfiguration>();
+        bool pcConfigured = pcConfig != null && pcConfig.IsPCConfigured();
+        string pcIP = pcConfigured && pcConfig != null ? pcConfig.GetConfiguredIP() : "unassigned";
+        SetCell(fa01IPAddress_Text, pcIP,                      pcConfigured ? Color.green : Color.white);
+        SetCell(fa01Status_Text,    pcConfigured ? "UP" : "down", pcConfigured ? Color.green : Color.red);
+        SetCell(fa01Protocol_Text,  pcConfigured ? "UP" : "down", pcConfigured ? Color.green : Color.red);
     }
 
-    private void ProcessCommand(string command)
+    private void SetCell(TextMeshProUGUI cell, string text, Color color)
     {
-        // Add command to output with proper prompt prefix
-        cliOutput += $"{currentMode} {command}\n";
-        string commandResult = ""; // Track result for result panel
+        if (cell == null) return;
+        cell.text  = text;
+        cell.color = color;
+    }
 
-        // Parse and validate commands
-        if (command == "config t" || command == "configure terminal")
-        {
-            if (!isInConfigMode)
-            {
-                isInConfigMode = true;
-                currentMode = "router(config)#";
-                cliOutput += $"{currentMode} \n";
-                commandResult = "✓ Entered Global Configuration Mode\n(Ready to configure interface)";
-                Debug.Log("✓ Entered configuration mode");
-            }
-            else
-            {
-                commandResult = "❌ Already in configuration mode\n(Type 'exit' to return)";
-                cliOutput += "❌ Already in configuration mode\n";
-            }
-        }
-        else if (command == "interface fa0/1" && isInConfigMode)
-        {
-            if (!isInInterfaceMode)
-            {
-                isInInterfaceMode = true;
-                currentMode = "router(config-if)#";
-                cliOutput += $"{currentMode} \n";
-                commandResult = "✓ Entered Interface Fa0/1 Mode\n(LAN Gateway Interface - for connecting PCs)";
-                Debug.Log("✓ Entered interface Fa0/1 configuration mode");
-            }
-            else
-            {
-                commandResult = "❌ Already in interface mode";
-                cliOutput += "❌ Already in interface mode\n";
-            }
-        }
-        else if (command == "interface fa0/1" && !isInConfigMode)
-        {
-            commandResult = "❌ Must enter config mode first\nType: config t";
-            cliOutput += "❌ Error: Not in configuration mode\n";
-        }
-        else if (command.StartsWith("ip address") && isInInterfaceMode)
-        {
-            commandResult = ValidateIPAddressCommand(command);
-        }
-        else if (command.StartsWith("ip address") && !isInInterfaceMode)
-        {
-            commandResult = "❌ Must select interface first\nType: interface fa0/1";
-            cliOutput += "❌ Error: Not in interface mode\n";
-        }
-        else if (command == "exit")
-        {
-            if (isInInterfaceMode)
-            {
-                isInInterfaceMode = false;
-                currentMode = "router(config)#";
-                cliOutput += $"{currentMode} \n";
-                commandResult = "✓ Exited Interface Mode";
-                Debug.Log("✓ Exited interface mode");
-            }
-            else if (isInConfigMode)
-            {
-                isInConfigMode = false;
-                currentMode = "router#";
-                cliOutput += $"{currentMode} \n";
-                commandResult = "✓ Exited Configuration Mode";
-                Debug.Log("✓ Exited configuration mode");
-            }
-            else
-            {
-                commandResult = "❌ Already at root level\n(Type 'config t' to configure)";
-                cliOutput += "❌ Already at root level\n";
-            }
-        }
-        else if (command == "show interfaces" || command == "show run")
-        {
-            commandResult = "✓ Command executed";
-            cliOutput += "Command output displayed\n";
-        }
-        else if (command == "help")
-        {
-            commandResult = "CONFIGURATION STEPS:\n\n" +
-                           "1. config t\n" +
-                           "2. interface fa0/1\n" +
-                           "3. ip address 192.168.1.1 255.255.255.0\n\n" +
-                           "Then click Save button";
-            cliOutput += "Help: Configuration steps shown in result panel\n";
-        }
-        else if (isInConfigMode || isInInterfaceMode)
-        {
-            commandResult = $"❌ Unknown command\nTry: help";
-            cliOutput += $"❌ Unknown command: {command}\n";
-        }
+    // ── CLI helpers ────────────────────────────────────────────────────────
+
+    private void UpdateCLIDisplay()
+    {
+        if (cliPromptText == null) return;
+        cliPromptText.text = cliOutput;
+        Canvas.ForceUpdateCanvases();
+        ScrollRect sr = cliPromptText.GetComponentInParent<ScrollRect>();
+        if (sr != null) sr.verticalNormalizedPosition = 0f;
+    }
+
+    private void UpdateResultPanel(string message)
+    {
+        if (resultPanelText == null) return;
+        resultPanelText.text = message;
+
+        if (message.StartsWith("✓"))
+            resultPanelText.color = Color.green;
+        else if (message.StartsWith("❌"))
+            resultPanelText.color = Color.red;
         else
-        {
-            commandResult = $"❌ Unknown command\nType 'config t' to start";
-            cliOutput += $"❌ Unknown command: {command}\n";
-        }
-
-        // Update CLI display
-        if (cliPromptText != null)
-        {
-            cliPromptText.text = cliOutput;
-            
-            // Auto-scroll to bottom
-            Canvas.ForceUpdateCanvases();
-            ScrollRect scrollRect = cliPromptText.GetComponentInParent<ScrollRect>();
-            if (scrollRect != null)
-                scrollRect.verticalNormalizedPosition = 0f;
-        }
-
-        // Update result panel
-        if (resultPanelText != null)
-        {
-            resultPanelText.text = commandResult;
-            
-            // Color code: green for success, red for error, yellow for info
-            if (commandResult.StartsWith("✓"))
-                resultPanelText.color = Color.green;
-            else if (commandResult.StartsWith("❌"))
-                resultPanelText.color = Color.red;
-            else
-                resultPanelText.color = new Color(1f, 1f, 0.5f); // Light yellow
-        }
+            resultPanelText.color = new Color(1f, 1f, 0.5f);
     }
 
-    private string ValidateIPAddressCommand(string command)
+    private void UpdateResultPanel(string message, Color color)
     {
-        // Expected format: "ip address 192.168.1.1 255.255.255.0"
-        string[] parts = command.Split(' ');
-        
-        if (parts.Length != 4 || parts[0] != "ip" || parts[1] != "address")
-        {
-            cliOutput += "❌ Invalid syntax\n";
-            return "❌ Invalid Command Syntax\n\n" +
-                   "Correct format:\n" +
-                   "ip address 192.168.1.1 255.255.255.0\n\n" +
-                   "Where:\n" +
-                   "• 192.168.1.1 = Gateway IP (Router)\n" +
-                   "• 255.255.255.0 = Subnet Mask";
-        }
-
-        string ipAddress = parts[2];
-        string subnetMask = parts[3];
-
-        // Validate IP format
-        if (!IsValidIPAddress(ipAddress))
-        {
-            cliOutput += $"❌ Invalid IP: {ipAddress}\n";
-            return $"❌ Invalid IP Address: {ipAddress}\n\n" +
-                   "Format: XXX.XXX.XXX.XXX\n" +
-                   "Each number must be 0-255";
-        }
-
-        // Validate subnet mask format
-        if (!IsValidIPAddress(subnetMask))
-        {
-            cliOutput += $"❌ Invalid subnet: {subnetMask}\n";
-            return $"❌ Invalid Subnet Mask: {subnetMask}\n\n" +
-                   "Format: XXX.XXX.XXX.XXX\n" +
-                   "Each number must be 0-255";
-        }
-
-        // Check if IP and subnet are correct
-        if (ipAddress != VALID_FA01_IP || subnetMask != VALID_SUBNET_MASK)
-        {
-            cliOutput += $"❌ Wrong IP/Subnet\n";
-            return $"❌ Incorrect Gateway Configuration\n\n" +
-                   $"Expected:\n" +
-                   $"IP: {VALID_FA01_IP}\n" +
-                   $"Subnet: {VALID_SUBNET_MASK}\n\n" +
-                   $"You entered:\n" +
-                   $"IP: {ipAddress}\n" +
-                   $"Subnet: {subnetMask}";
-        }
-
-        // Success - configuration accepted
-        cliOutput += $"✓ Interface Fa0/1 configured successfully\n";
-        isRouterConfigured = true;  // ← SET FLAG HERE after successful validation
-        currentMode = "router(config-if)#";
-        cliOutput += $"{currentMode} \n";
-        
-        Debug.Log($"✓ Router Fa0/1 configured (CLI): {ipAddress} {subnetMask}");
-        return $"✓ Gateway Successfully Configured\n\n" +
-               $"Interface Fa0/1 (LAN Gateway):\n" +
-               $"IP Address: {ipAddress}\n" +
-               $"Subnet Mask: {subnetMask}\n\n" +
-               $"Click Save to apply configuration.";
+        if (resultPanelText == null) return;
+        resultPanelText.text  = message;
+        resultPanelText.color = color;
     }
 
-    private bool IsValidIPAddress(string ip)
-    {
-        string[] parts = ip.Split('.');
-        if (parts.Length != 4)
-            return false;
+    // ── Public API ─────────────────────────────────────────────────────────
 
-        foreach (string part in parts)
-        {
-            if (!int.TryParse(part, out int num) || num < 0 || num > 255)
-                return false;
-        }
-
-        return true;
-    }
+    public bool IsRouterConfigured() => isRouterConfigured;
 
     /// <summary>
-    /// Clear all configuration fields when undoing router configuration task
+    /// Called by PCConfiguration when the PC is saved — refreshes the
+    /// Fa0/1 row to show the PC's configured IP and UP status.
     /// </summary>
+    public void RefreshInterfaceTable()
+    {
+        UpdateInterfacesTable();
+    }
+
     public void ClearConfigurationFields()
     {
-        if (cliInputField != null)
-        {
-            cliInputField.text = "";
-        }
-
-        if (cliPromptText != null)
-        {
-            cliOutput = "Router#\n";
-            cliPromptText.text = cliOutput;
-        }
-
-        if (resultPanelText != null)
-        {
-            resultPanelText.text = "";
-            resultPanelText.color = Color.white;
-        }
-
         isRouterConfigured = false;
-        isInConfigMode = false;
-        isInInterfaceMode = false;
-        currentMode = "router>";
+        isInConfigMode     = false;
+        isInInterfaceMode  = false;
         isSavingInProgress = false;
+        currentMode        = "router>";
+        cliOutput          = $"{ROUTER_NAME}#\n";
 
-        // Refresh table — Fa0/0 keeps its WAN IP, Fa0/1 resets to unassigned
+        if (cliPromptText  != null) cliPromptText.text  = cliOutput;
+        if (cliInputField  != null) cliInputField.text  = "";
+        if (resultPanelText != null) { resultPanelText.text = "Ready · Type: config t"; resultPanelText.color = Color.white; }
+
         UpdateInterfacesTable();
-        
-        // Also hide gateway field in PC Configuration since router is no longer configured
-        PCConfiguration pcConfig = FindAnyObjectByType<PCConfiguration>();
-        if (pcConfig != null)
-        {
-            pcConfig.ResetGatewayFieldVisibility();
-            Debug.Log("✓ RouterConfiguration: Also reset gateway field visibility in PCConfiguration");
-        }
-        
-        Debug.Log("✓ Router CLI configuration cleared and ready for re-entry");
-    }
 
-    /// <summary>
-    /// Check if router configuration is complete (for undo logic)
-    /// </summary>
-    public bool IsRouterConfigured()
-    {
-        return isRouterConfigured;
+        PCConfiguration pcConfig = FindAnyObjectByType<PCConfiguration>();
+        pcConfig?.ResetGatewayFieldVisibility();
+
+        Debug.Log("RouterConfiguration: Cleared");
     }
 }

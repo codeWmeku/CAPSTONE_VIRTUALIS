@@ -42,15 +42,14 @@ public class RotationSliderController : MonoBehaviour
     private float lastCacheRefresh = -999f;
     private const float CACHE_REFRESH_INTERVAL = 2f;
 
-    // AR plane detection toggle — turns off detection when all devices are
-    // placed (no new devices for 5 seconds), turns back on when devices are
-    // removed (undo/reset) or count is 0 (level start).
-    private ARPlaneManager cachedARPlaneManager;
-    private int lastIndicatorCount = 0;
-    private float lastPlacementTime = 0f;
-    private float lastPlaneCheck = 0f;
-    private const float PLANE_CHECK_INTERVAL = 1f;
-    private const float PLACEMENT_GRACE_PERIOD = 5f;
+    // AR plane detection toggle — off after 5 s of no placement activity.
+    // Always ON at start and whenever a device is placed or removed.
+    private ARPlaneManager cachedPlaneManager;
+    private int   lastDeviceCount    = -1;   // -1 = not yet checked
+    private float lastPlacementTime  = -1f;  // -1 = no device placed yet
+    private float lastPlaneCheckTime =  0f;
+    private const float PLANE_CHECK_INTERVAL  = 1f;
+    private const float PLACEMENT_GRACE       = 5f;
 
     // ── Lifecycle ──────────────────────────────────────────────────────────────
 
@@ -98,7 +97,7 @@ public class RotationSliderController : MonoBehaviour
         if (selectedDevice != null && !selectedDevice.activeInHierarchy)
             DeselectDevice();
 
-        // Toggle AR plane detection based on placement activity (reduces heat).
+        // Turn plane detection off when all devices are placed and stable.
         UpdatePlaneDetection();
 
         HandleInput();
@@ -259,46 +258,68 @@ public class RotationSliderController : MonoBehaviour
     }
 
     /// <summary>
-    /// Toggles AR plane detection to reduce CPU/GPU load on mobile.
-    /// Detection is ON when: no devices placed yet, a device was just removed
-    /// (undo/reset), or a device was placed within the last 5 seconds.
-    /// Detection is OFF when: all devices are placed and stable for 5+ seconds.
+    /// Keeps AR plane detection ON while the user needs to place devices,
+    /// and turns it OFF after all devices have been placed and stable for
+    /// PLACEMENT_GRACE seconds (saves CPU/heat during config and cable tasks).
+    /// Turns back ON immediately whenever a device is removed (undo/reset).
     /// </summary>
     private void UpdatePlaneDetection()
     {
-        if (Time.time - lastPlaneCheck < PLANE_CHECK_INTERVAL) return;
-        lastPlaneCheck = Time.time;
+        if (Time.time - lastPlaneCheckTime < PLANE_CHECK_INTERVAL) return;
+        lastPlaneCheckTime = Time.time;
 
-        if (cachedARPlaneManager == null)
-            cachedARPlaneManager = FindAnyObjectByType<ARPlaneManager>();
-        if (cachedARPlaneManager == null) return;
+        // Lazy-find the ARPlaneManager once.
+        if (cachedPlaneManager == null)
+            cachedPlaneManager = FindAnyObjectByType<ARPlaneManager>();
+        if (cachedPlaneManager == null) return;
 
         EnsureIndicatorCache();
+        int currentCount = cachedIndicators == null ? 0 : cachedIndicators.Length;
 
-        int currentCount = 0;
-        foreach (RotationIndicator ri in cachedIndicators)
-            if (ri != null) currentCount++;
-
-        // A new device was placed
-        if (currentCount > lastIndicatorCount)
+        // A device was placed — reset the grace timer.
+        if (currentCount > lastDeviceCount && lastDeviceCount >= 0)
             lastPlacementTime = Time.time;
 
-        bool shouldDetect =
-            currentCount == 0 ||                          // no devices yet
-            currentCount < lastIndicatorCount ||          // a device was removed (undo/reset)
-            Time.time - lastPlacementTime < PLACEMENT_GRACE_PERIOD; // recent placement
+        bool needsDetection;
 
-        var desiredMode = shouldDetect ? PlaneDetectionMode.Horizontal : PlaneDetectionMode.None;
-
-        if (cachedARPlaneManager.requestedDetectionMode != desiredMode)
+        if (lastDeviceCount < 0)
         {
-            cachedARPlaneManager.requestedDetectionMode = desiredMode;
-            Debug.Log($"[RotationSlider] Plane detection → {(shouldDetect ? "ON" : "OFF")} (devices: {currentCount})");
+            // First check ever — always ON at level start.
+            needsDetection = true;
+        }
+        else if (currentCount == 0)
+        {
+            // No devices placed yet — always ON.
+            needsDetection = true;
+        }
+        else if (currentCount < lastDeviceCount)
+        {
+            // A device was removed (undo/reset) — turn ON and reset grace.
+            lastPlacementTime = Time.time;
+            needsDetection = true;
+        }
+        else if (lastPlacementTime < 0f)
+        {
+            // Grace timer not started yet — stay ON.
+            needsDetection = true;
+        }
+        else
+        {
+            // All devices stable — OFF after grace period.
+            needsDetection = (Time.time - lastPlacementTime) < PLACEMENT_GRACE;
         }
 
-        lastIndicatorCount = currentCount;
+        lastDeviceCount = currentCount;
+
+        var desired = needsDetection ? PlaneDetectionMode.Horizontal : PlaneDetectionMode.None;
+        if (cachedPlaneManager.requestedDetectionMode != desired)
+        {
+            cachedPlaneManager.requestedDetectionMode = desired;
+            Debug.Log($"[RotationSlider] Plane detection → {(needsDetection ? "ON" : "OFF")} ({currentCount} devices)");
+        }
     }
 
+    /// <summary>
     // ── Select / Deselect ─────────────────────────────────────────────────────
 
     private void SelectDevice(GameObject device)

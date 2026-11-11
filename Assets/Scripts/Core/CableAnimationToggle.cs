@@ -4,14 +4,12 @@ using TMPro;
 
 /// <summary>
 /// Toggle button for cable running-light and lightning animations.
-/// Attach to the animation toggle button GameObject in the HUD.
 /// Shown alongside the Evaluation button once all level tasks are done.
 ///
-/// IMPORTANT — Unity setup:
-///   The button's GameObject should start ACTIVE in the scene.
-///   This script hides it immediately in Awake so it starts invisible,
-///   but Awake still runs and wires everything correctly.
-///   If you start it inactive, Awake won't run and nothing will work.
+/// Unity setup:
+///   The button's GameObject can start either ACTIVE or INACTIVE in the scene.
+///   The level manager calls Show() / Hide() to control visibility.
+///   No special setup required — just assign toggleButton and buttonLabel.
 /// </summary>
 public class CableAnimationToggle : MonoBehaviour
 {
@@ -22,11 +20,14 @@ public class CableAnimationToggle : MonoBehaviour
     private bool         animationsActive = false;
     private bool         initialized      = false;
 
+    // ── Lifecycle ──────────────────────────────────────────────────────────
+
     private void Awake()
     {
+        // Wire up listeners — runs even when starting inactive because
+        // Awake fires on first activation (which may be triggered by Show()).
+        // We do NOT hide here anymore — the level manager controls visibility.
         Initialize();
-        // Hide immediately — we start active so Awake runs, then hide
-        gameObject.SetActive(false);
     }
 
     private void Initialize()
@@ -43,6 +44,8 @@ public class CableAnimationToggle : MonoBehaviour
 
         UpdateLabel();
     }
+
+    // ── Toggle logic ───────────────────────────────────────────────────────
 
     private void OnToggleClicked()
     {
@@ -68,9 +71,11 @@ public class CableAnimationToggle : MonoBehaviour
             buttonLabel.text = animationsActive ? "Anim: ON" : "Anim: OFF";
     }
 
+    // ── Public API ─────────────────────────────────────────────────────────
+
     public void Show()
     {
-        Initialize(); // safe to call multiple times
+        Initialize();
 
         if (cableManager == null)
             cableManager = FindAnyObjectByType<CableManager>();

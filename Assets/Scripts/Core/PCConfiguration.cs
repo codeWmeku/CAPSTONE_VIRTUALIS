@@ -276,6 +276,11 @@ public class PCConfiguration : MonoBehaviour
             Debug.Log($"✓ SessionManager: Configuration saved for {hostName}");
         }
 
+        // Notify the router interface table so Fa0/1 shows UP with the PC's IP
+        RouterConfiguration routerConfig = FindAnyObjectByType<RouterConfiguration>(FindObjectsInactive.Include);
+        if (routerConfig != null)
+            routerConfig.RefreshInterfaceTable();
+
         StartCoroutine(AdvanceAfterDelay());
     }
 
@@ -283,8 +288,8 @@ public class PCConfiguration : MonoBehaviour
     {
         yield return new WaitForSeconds(SUCCESS_MESSAGE_DURATION);
 
-        // Reset the save flag so user can save again after undo
-        isSavingInProgress = false;
+        // Keep isSavingInProgress = true so duplicate Save taps after success do nothing.
+        // It resets only on ClearConfigurationFields() (undo/reset path).
 
         if (level1Manager != null)
         {
@@ -292,6 +297,17 @@ public class PCConfiguration : MonoBehaviour
             level1Manager.AdvanceTaskPublic();
             Debug.Log("✓ PC Configuration saved - Advancing to Task 7 (Ping Test)");
         }
+    }
+
+    /// <summary>
+    /// Full reset for level retry — clears all fields and resets save state.
+    /// </summary>
+    public void ResetForRetry()
+    {
+        ClearConfigurationFields();
+        ResetGatewayFieldVisibility();
+        isSavingInProgress = false;
+        Debug.Log("✓ PCConfiguration reset for retry");
     }
 
     /// <summary>

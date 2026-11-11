@@ -42,6 +42,15 @@ public class RunningLight : MonoBehaviour
         Debug.Log($"✓ RunningLight initialized: {startPosition} → {endPosition}");
     }
 
+    /// <summary>
+    /// Update the cable endpoints at runtime (e.g. when the connected device is rotated).
+    /// </summary>
+    public void UpdateEndpoints(Vector3 start, Vector3 end)
+    {
+        startPosition = start;
+        endPosition   = end;
+    }
+
     private void Update()
     {
         if (!initialized || sphereTransform == null) return;

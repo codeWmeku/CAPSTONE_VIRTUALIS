@@ -822,6 +822,28 @@ public class Level4Manager : MonoBehaviour
             cableManager.ClearAllConnections();
         }
 
+        // Reset router configuration panel
+        if (routerConfigurationPanel != null)
+        {
+            routerConfigurationPanel.ResetForRetry();
+        }
+        else
+        {
+            RouterConfigurationLevel4 routerConfig = FindAnyObjectByType<RouterConfigurationLevel4>(FindObjectsInactive.Include);
+            if (routerConfig != null) routerConfig.ResetForRetry();
+        }
+
+        // Reset PC configuration panel
+        if (pcConfigurationPanel != null)
+        {
+            pcConfigurationPanel.ResetForRetry();
+        }
+        else
+        {
+            PCConfigurationLevel4 pcConfig = FindAnyObjectByType<PCConfigurationLevel4>(FindObjectsInactive.Include);
+            if (pcConfig != null) pcConfig.ResetForRetry();
+        }
+
         if (evaluationButton != null)
         {
             evaluationButton.gameObject.SetActive(false);

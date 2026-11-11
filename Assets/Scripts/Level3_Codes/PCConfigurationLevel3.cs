@@ -379,6 +379,22 @@ public class PCConfigurationLevel3 : MonoBehaviour
     public bool IsPC4Configured() => pc4Configured;
 
     /// <summary>
+    /// Returns the configured IP for a given PC index (1–4).
+    /// Falls back to the expected IP constant if called before save.
+    /// </summary>
+    public string GetConfiguredIP(int pcIndex)
+    {
+        return pcIndex switch
+        {
+            1 => PC1_IP,
+            2 => PC2_IP,
+            3 => PC3_IP,
+            4 => PC4_IP,
+            _ => ""
+        };
+    }
+
+    /// <summary>
     /// Check if all 4 PCs are configured
     /// </summary>
     public bool AreAllPCsConfigured()

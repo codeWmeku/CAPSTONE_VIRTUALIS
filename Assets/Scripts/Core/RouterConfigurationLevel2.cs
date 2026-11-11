@@ -9,14 +9,14 @@ using System.Collections;
 /// 
 /// Professional networking panel for router interfaces with CLI prompt:
 /// - Shows CLI-style command prompt
-/// - User enters Cisco IOS commands to configure interface Fa0/0 (gateway)
-/// - Commands like: config t, interface fa0/0, ip address 192.168.1.1 255.255.255.0
+/// - User enters Cisco IOS commands to configure interface G0/0 (gateway)
+/// - Commands like: config t, interface g0/0, ip address 192.168.1.1 255.255.255.0
 /// 
 /// Learning objectives:
 /// - Router acts as gateway for LAN with multiple devices
 /// - Understanding Cisco IOS command structure
 /// - Each interface needs its own IP address
-/// - Fa0/0 is the LAN gateway (192.168.1.1)
+/// - G0/0 is the LAN gateway (192.168.1.1)
 /// - Fa0/1 and Fa0/2 connect to PC1 and PC2
 /// </summary>
 public class RouterConfigurationLevel2 : MonoBehaviour
@@ -28,17 +28,17 @@ public class RouterConfigurationLevel2 : MonoBehaviour
     [SerializeField] private Button submitCommandButton;            // Send/submit command button
     [SerializeField] private Button saveButton;                     // Save/confirm configuration button
 
-    // Interfaces Table Fields - Fa0/0 (Gateway)
-    [SerializeField] private TextMeshProUGUI fa00IPAddress_Text;    // Fa0/0 IP Address cell
-    [SerializeField] private TextMeshProUGUI fa00Status_Text;       // Fa0/0 Status cell
-    [SerializeField] private TextMeshProUGUI fa00Protocol_Text;     // Fa0/0 Protocol cell
+    // ── Interface Table — G0/0 (LAN gateway, user-configured) ─────────────
+    [SerializeField] private TextMeshProUGUI g00IPAddress_Text;     // G0/0 IP Address cell
+    [SerializeField] private TextMeshProUGUI g00Status_Text;        // G0/0 Status cell
+    [SerializeField] private TextMeshProUGUI g00Protocol_Text;      // G0/0 Protocol cell
 
     // Interfaces Table Fields - Fa0/1 (PC1)
     [SerializeField] private TextMeshProUGUI fa01IPAddress_Text;    // Fa0/1 IP Address cell
     [SerializeField] private TextMeshProUGUI fa01Status_Text;       // Fa0/1 Status cell
     [SerializeField] private TextMeshProUGUI fa01Protocol_Text;     // Fa0/1 Protocol cell
 
-    // Interfaces Table Fields - Fa0/2 (PC2) - NEW
+    // Interfaces Table Fields - Fa0/2 (PC2)
     [SerializeField] private TextMeshProUGUI fa02IPAddress_Text;    // Fa0/2 IP Address cell
     [SerializeField] private TextMeshProUGUI fa02Status_Text;       // Fa0/2 Status cell
     [SerializeField] private TextMeshProUGUI fa02Protocol_Text;     // Fa0/2 Protocol cell
@@ -99,8 +99,8 @@ public class RouterConfigurationLevel2 : MonoBehaviour
             Debug.LogError("❌ RouterConfigurationLevel2: CLI prompt text not assigned!");
 
         // Validate interface table fields
-        if (fa00IPAddress_Text == null || fa00Status_Text == null || fa00Protocol_Text == null)
-            Debug.LogWarning("⚠️ RouterConfigurationLevel2: Some Fa0/0 interface fields not assigned");
+        if (g00IPAddress_Text == null || g00Status_Text == null || g00Protocol_Text == null)
+            Debug.LogWarning("⚠️ RouterConfigurationLevel2: Some G0/0 interface fields not assigned");
         if (fa01IPAddress_Text == null || fa01Status_Text == null || fa01Protocol_Text == null)
             Debug.LogWarning("⚠️ RouterConfigurationLevel2: Some Fa0/1 interface fields not assigned");
         if (fa02IPAddress_Text == null || fa02Status_Text == null || fa02Protocol_Text == null)
@@ -111,19 +111,6 @@ public class RouterConfigurationLevel2 : MonoBehaviour
 
     private void OnEnable()
     {
-        // VALIDATION: Check if this panel should be open (only for Task 6)
-        if (level2Manager != null)
-        {
-            Level2Manager.TaskType currentTask = level2Manager.GetCurrentTask();
-            if (currentTask != Level2Manager.TaskType.ConfigureRouter)
-            {
-                Debug.LogWarning($"⚠️ Router configuration opened during Task {(int)currentTask}, not Task 6!");
-                Debug.LogWarning("🔒 Disabling router configuration panel - Task 6 not reached yet");
-                gameObject.SetActive(false);
-                return;
-            }
-        }
-
         // Display CLI welcome message when panel opens
         if (cliPromptText != null && string.IsNullOrEmpty(cliOutput))
         {
@@ -135,21 +122,21 @@ public class RouterConfigurationLevel2 : MonoBehaviour
 
     private void InitializePanel()
     {
-        // Initialize Fa0/0 (Gateway) - Will be configured (RED = down initially)
-        if (fa00IPAddress_Text != null) 
+        // Initialize G0/0 (Gateway) - Will be configured (RED = down initially)
+        if (g00IPAddress_Text != null) 
         { 
-            fa00IPAddress_Text.text = "unassigned";
-            fa00IPAddress_Text.color = Color.white;
+            g00IPAddress_Text.text = "unassigned";
+            g00IPAddress_Text.color = Color.white;
         }
-        if (fa00Status_Text != null) 
+        if (g00Status_Text != null) 
         { 
-            fa00Status_Text.text = "down";
-            fa00Status_Text.color = Color.red;
+            g00Status_Text.text = "down";
+            g00Status_Text.color = Color.red;
         }
-        if (fa00Protocol_Text != null) 
+        if (g00Protocol_Text != null) 
         { 
-            fa00Protocol_Text.text = "down";
-            fa00Protocol_Text.color = Color.red;
+            g00Protocol_Text.text = "down";
+            g00Protocol_Text.color = Color.red;
         }
 
         // Initialize Fa0/1 (PC1 connection) - Passive (RED = down)
@@ -186,7 +173,7 @@ public class RouterConfigurationLevel2 : MonoBehaviour
             fa02Protocol_Text.color = Color.red;
         }
 
-        Debug.Log("✓ Router Interfaces table initialized (Fa0/0, Fa0/1, Fa0/2) - all RED (down)");
+        Debug.Log("✓ Router Interfaces table initialized (G0/0, Fa0/1, Fa0/2) - all RED (down)");
     }
 
     /// <summary>
@@ -247,13 +234,13 @@ public class RouterConfigurationLevel2 : MonoBehaviour
         // Check if router was configured via CLI
         if (!isRouterConfigured)
         {
-            UpdateResultPanel("❌ Router Interface Not Configured\n\n" +
+            UpdateResultPanel("❌ G0/0 not configured\n\n" +
                              "Follow these steps:\n" +
                              "1. Type: config t\n" +
                              "   (enters configuration mode)\n" +
-                             "2. Type: interface fa0/0\n" +
+                             "2. Type: interface g0/0\n" +
                              "   (selects gateway interface)\n" +
-                             "3. Type: ip address 192.168.1.1 255.255.255.0\n" +
+                             $"3. Type: ip address {GATEWAY_IP} {SUBNET_MASK}\n" +
                              "   (sets gateway IP and subnet)\n\n" +
                              "Then click Save");
             Debug.Log("❌ Router not configured yet");
@@ -272,7 +259,7 @@ public class RouterConfigurationLevel2 : MonoBehaviour
     /// </summary>
     private void ProcessCommand(string command)
     {
-        string commandResult = ""; // Result panel feedback
+        string commandResult = "";
 
         // Step 1: Enter config mode
         if (command == "config t" || command == "configure terminal")
@@ -282,7 +269,7 @@ public class RouterConfigurationLevel2 : MonoBehaviour
                 isInConfigMode = true;
                 currentMode = "router(config)#";
                 cliOutput += $"{currentMode}\n";
-                commandResult = "✓ Entered Global Configuration Mode\n(Ready to configure interface Fa0/0)";
+                commandResult = "✓ Entered Global Configuration Mode";
                 Debug.Log("✓ Config mode enabled");
             }
             else
@@ -301,15 +288,16 @@ public class RouterConfigurationLevel2 : MonoBehaviour
             return;
         }
 
-        // Step 2: Select interface Fa0/0
-        if (command == "interface fa0/0" || command == "interface fastethernet 0/0")
+        // Step 2: Select interface G0/0
+        if (command == "interface g0/0" || command == "interface gigabitethernet 0/0" ||
+            command == "interface gi0/0")
         {
             if (!isInInterfaceMode)
             {
                 isInInterfaceMode = true;
                 currentMode = "router(config-if)#";
                 cliOutput += $"{currentMode}\n";
-                commandResult = "✓ Entered Interface Fa0/0 Mode\n(LAN Gateway Interface - for connecting PCs)";
+                commandResult = "✓ Entered Interface G0/0 Mode\n(LAN gateway interface)";
                 Debug.Log("✓ Interface mode enabled");
             }
             else
@@ -323,7 +311,7 @@ public class RouterConfigurationLevel2 : MonoBehaviour
 
         if (!isInInterfaceMode)
         {
-            commandResult = "❌ Must select interface first\n\nType: interface fa0/0\n(Fa0/0 = Gateway port for the LAN)";
+            commandResult = "❌ Must select interface first\nType: interface g0/0";
             UpdateResultPanel(commandResult);
             return;
         }
@@ -335,32 +323,59 @@ public class RouterConfigurationLevel2 : MonoBehaviour
             
             if (commandResult.StartsWith("✓"))
             {
-                // Success - mark as configured but DON'T complete task yet
                 isRouterConfigured = true;
-                cliOutput += $"{currentMode}\n";
+                cliOutput += $"✓ Interface G0/0 configured\n{currentMode}\n";
                 UpdateCLIDisplay();
                 UpdateInterfaceTable();
-                // IMPORTANT: Do NOT call ShowSuccess() here - only call it when Save button is clicked
-                commandResult = $"✓ Gateway Successfully Configured\n\n" +
-                               $"Interface Fa0/0 (LAN Gateway):\n" +
-                               $"IP Address: 192.168.1.1\n" +
-                               $"Subnet Mask: 255.255.255.0\n\n" +
-                               $"Now click SAVE button to apply configuration.";
+                commandResult = $"✓ G0/0 Configured\n\n" +
+                               $"IP: {GATEWAY_IP}\nMask: {SUBNET_MASK}\n\n" +
+                               "Click SAVE to apply configuration.";
             }
             else
             {
-                // Error
                 UpdateCLIDisplay();
             }
             UpdateResultPanel(commandResult);
             return;
         }
 
+        // ── exit ──────────────────────────────────────────────────────────
+        if (command == "exit")
+        {
+            if (isInInterfaceMode)
+            {
+                isInInterfaceMode = false;
+                currentMode = "router(config)#";
+                cliOutput += $"{currentMode}\n";
+                commandResult = "✓ Exited Interface Mode";
+            }
+            else
+            {
+                isInConfigMode = false;
+                currentMode = "router#";
+                cliOutput += $"{currentMode}\n";
+                commandResult = "✓ Exited Configuration Mode";
+            }
+            UpdateCLIDisplay();
+            UpdateResultPanel(commandResult);
+            return;
+        }
+
+        // ── help ──────────────────────────────────────────────────────────
+        if (command == "help")
+        {
+            commandResult = "CONFIGURATION STEPS:\n\n" +
+                           "1. config t\n" +
+                           "2. interface g0/0\n" +
+                           $"3. ip address {GATEWAY_IP} {SUBNET_MASK}\n\n" +
+                           "Then click Save";
+            UpdateCLIDisplay();
+            UpdateResultPanel(commandResult);
+            return;
+        }
+
         // Unknown command
-        commandResult = $"❌ Unknown command\n\nValid commands:\n" +
-                       "• config t\n" +
-                       "• interface fa0/0\n" +
-                       "• ip address 192.168.1.1 255.255.255.0";
+        commandResult = $"❌ Unknown command — type: help";
         UpdateCLIDisplay();
         UpdateResultPanel(commandResult);
     }
@@ -374,39 +389,23 @@ public class RouterConfigurationLevel2 : MonoBehaviour
         
         if (parts.Length != 4 || parts[0] != "ip" || parts[1] != "address")
         {
-            return "❌ Invalid Command Syntax\n\n" +
-                   "Correct format:\n" +
-                   "ip address 192.168.1.1 255.255.255.0\n\n" +
-                   "Where:\n" +
-                   "• 192.168.1.1 = Gateway IP (Router)\n" +
-                   "• 255.255.255.0 = Subnet Mask";
+            return $"❌ Invalid syntax\nFormat: ip address {GATEWAY_IP} {SUBNET_MASK}";
         }
 
         string inputIP = parts[2].Trim();
         string inputMask = parts[3].Trim();
 
-        // Validate IP
         if (inputIP != GATEWAY_IP)
         {
-            return $"❌ Incorrect IP Address\n\n" +
-                   $"You entered: {inputIP}\n" +
-                   $"Correct IP: {GATEWAY_IP}\n\n" +
-                   "This is the gateway all PCs will use";
+            return $"❌ Wrong IP\nEntered: {inputIP}\nCorrect: {GATEWAY_IP}";
         }
 
-        // Validate subnet mask
         if (inputMask != SUBNET_MASK)
         {
-            return $"❌ Incorrect Subnet Mask\n\n" +
-                   $"You entered: {inputMask}\n" +
-                   $"Correct Mask: {SUBNET_MASK}\n\n" +
-                   "This /24 network supports up to 254 hosts";
+            return $"❌ Wrong subnet mask\nEntered: {inputMask}\nCorrect: {SUBNET_MASK}";
         }
 
-        return $"✓ Interface Fa0/0 Configured\n\n" +
-               $"Gateway IP: {GATEWAY_IP}\n" +
-               $"Subnet Mask: {SUBNET_MASK}\n\n" +
-               "Router is now ready for PC connections!";
+        return $"✓ G0/0 Configured\n\nGateway IP: {GATEWAY_IP}\nSubnet Mask: {SUBNET_MASK}";
     }
 
     /// <summary>
@@ -418,13 +417,12 @@ public class RouterConfigurationLevel2 : MonoBehaviour
         {
             resultPanelText.text = message;
             
-            // Color code based on message prefix
             if (message.StartsWith("✓"))
                 resultPanelText.color = Color.green;
             else if (message.StartsWith("❌"))
                 resultPanelText.color = Color.red;
             else
-                resultPanelText.color = new Color(1f, 1f, 0.5f); // Light yellow
+                resultPanelText.color = new Color(1f, 1f, 0.5f);
         }
     }
 
@@ -441,39 +439,38 @@ public class RouterConfigurationLevel2 : MonoBehaviour
     }
 
     /// <summary>
-    /// Update the interface status table based on current configuration state
-    /// Shows Fa0/0 status based on router config
-    /// Shows Fa0/1 and Fa0/2 status based on PC configuration
-    /// PUBLIC so PCConfigurationLevel2 can trigger updates when PCs are configured
+    /// Update the interface status table based on current configuration state.
+    /// G0/0 status based on router config; Fa0/1 and Fa0/2 based on PC configuration.
+    /// PUBLIC so PCConfigurationLevel2 can trigger updates when PCs are configured.
     /// </summary>
     public void UpdateInterfaceTable()
     {
         if (isRouterConfigured)
         {
-            // Fa0/0 is now configured and UP
-            if (fa00IPAddress_Text != null) 
+            // G0/0 is now configured and UP
+            if (g00IPAddress_Text != null) 
             { 
-                fa00IPAddress_Text.text = GATEWAY_IP;
-                fa00IPAddress_Text.color = Color.green;
+                g00IPAddress_Text.text = GATEWAY_IP;
+                g00IPAddress_Text.color = Color.green;
             }
-            if (fa00Status_Text != null) 
+            if (g00Status_Text != null) 
             { 
-                fa00Status_Text.text = "UP ✓";
-                fa00Status_Text.color = Color.green;
+                g00Status_Text.text = "UP ✓";
+                g00Status_Text.color = Color.green;
             }
-            if (fa00Protocol_Text != null) 
+            if (g00Protocol_Text != null) 
             { 
-                fa00Protocol_Text.text = "UP ✓";
-                fa00Protocol_Text.color = Color.green;
+                g00Protocol_Text.text = "UP ✓";
+                g00Protocol_Text.color = Color.green;
             }
+            Debug.Log("🟢 Interface G0/0 is configured and UP");
 
-            // NEW: Check PC1 configuration status for Fa0/1
+            // Check PC1 configuration status for Fa0/1
             PCConfigurationLevel2 pcConfig = FindAnyObjectByType<PCConfigurationLevel2>();
             bool pc1Configured = pcConfig != null && pcConfig.IsPC1Configured();
             
             if (pc1Configured)
             {
-                // PC1 is configured - Fa0/1 is UP
                 if (fa01IPAddress_Text != null) 
                 { 
                     fa01IPAddress_Text.text = "192.168.1.2";
@@ -493,7 +490,6 @@ public class RouterConfigurationLevel2 : MonoBehaviour
             }
             else
             {
-                // PC1 not configured - Fa0/1 is DOWN
                 if (fa01IPAddress_Text != null) 
                 { 
                     fa01IPAddress_Text.text = "unassigned";
@@ -512,12 +508,11 @@ public class RouterConfigurationLevel2 : MonoBehaviour
                 Debug.Log("🔴 Fa0/1: DOWN (PC1 not configured)");
             }
 
-            // NEW: Check PC2 configuration status for Fa0/2
+            // Check PC2 configuration status for Fa0/2
             bool pc2Configured = pcConfig != null && pcConfig.IsPC2Configured();
             
             if (pc2Configured)
             {
-                // PC2 is configured - Fa0/2 is UP
                 if (fa02IPAddress_Text != null) 
                 { 
                     fa02IPAddress_Text.text = "192.168.1.3";
@@ -537,7 +532,6 @@ public class RouterConfigurationLevel2 : MonoBehaviour
             }
             else
             {
-                // PC2 not configured - Fa0/2 is DOWN
                 if (fa02IPAddress_Text != null) 
                 { 
                     fa02IPAddress_Text.text = "unassigned";
@@ -558,24 +552,23 @@ public class RouterConfigurationLevel2 : MonoBehaviour
         }
         else if (isInInterfaceMode)
         {
-            // Currently configuring Fa0/0 - show as YELLOW
-            if (fa00IPAddress_Text != null) 
+            // Currently configuring G0/0 - show as YELLOW
+            if (g00IPAddress_Text != null) 
             { 
-                fa00IPAddress_Text.text = "configuring...";
-                fa00IPAddress_Text.color = Color.yellow;
+                g00IPAddress_Text.text = "configuring...";
+                g00IPAddress_Text.color = Color.yellow;
             }
-            if (fa00Status_Text != null) 
+            if (g00Status_Text != null) 
             { 
-                fa00Status_Text.text = "config";
-                fa00Status_Text.color = Color.yellow;
+                g00Status_Text.text = "config";
+                g00Status_Text.color = Color.yellow;
             }
-            if (fa00Protocol_Text != null) 
+            if (g00Protocol_Text != null) 
             { 
-                fa00Protocol_Text.text = "config";
-                fa00Protocol_Text.color = Color.yellow;
+                g00Protocol_Text.text = "config";
+                g00Protocol_Text.color = Color.yellow;
             }
-
-            Debug.Log("🟡 Interface Fa0/0 is being configured");
+            Debug.Log("🟡 Interface G0/0 is being configured");
         }
     }
 
@@ -587,7 +580,7 @@ public class RouterConfigurationLevel2 : MonoBehaviour
         if (resultPanelText != null)
         {
             resultPanelText.text = "✓ Router Configuration Complete!\n\n" +
-                                  $"Gateway (Fa0/0): {GATEWAY_IP}\n" +
+                                  $"Gateway (G0/0): {GATEWAY_IP}\n" +
                                   $"Subnet: {SUBNET_MASK}\n\n" +
                                   "Now configure PC IPs";
             resultPanelText.color = Color.green;
@@ -595,12 +588,10 @@ public class RouterConfigurationLevel2 : MonoBehaviour
 
         if (level2Manager != null)
         {
-            // Set router configured flag in Level2Manager (following Level 1 pattern)
             level2Manager.SetRouterConfigured(true);
             level2Manager.ShowValidationSuccess("✓ Router Configuration Complete");
             Debug.Log("✓ Router configuration successful");
             
-            // Refresh gateway field visibility in PC Configuration panel
             PCConfigurationLevel2 pcConfig = FindAnyObjectByType<PCConfigurationLevel2>();
             if (pcConfig != null)
             {
@@ -621,7 +612,6 @@ public class RouterConfigurationLevel2 : MonoBehaviour
         
         if (level2Manager != null)
         {
-            // Mark current task (Task 6) as completed, then advance to Task 7
             level2Manager.CompleteCurrentTask();
             Debug.Log("✓ Task 6 completed - advancing to Task 7 (Configure IPs)");
         }
@@ -635,6 +625,7 @@ public class RouterConfigurationLevel2 : MonoBehaviour
         isInConfigMode = false;
         isInInterfaceMode = false;
         isRouterConfigured = false;
+        isSavingInProgress = false;
         currentMode = "router>";
         cliOutput = "Router#\n";
 
@@ -678,8 +669,6 @@ public class RouterConfigurationLevel2 : MonoBehaviour
     public void ResetForRetry()
     {
         ClearConfigurationFields();
-        // Don't hide the panel here - let Level2Manager control visibility
-        // gameObject.SetActive(false);
         Debug.Log("🔄 RouterConfigurationLevel2 reset for retry");
     }
 }

@@ -73,6 +73,84 @@ public class CableManager : MonoBehaviour
     {
         HandleMouseDrag();
         HandleTouchDrag();
+        UpdateCablePositions();
+    }
+
+    /// <summary>
+    /// Every frame, push the current world-space port positions into every connected
+    /// cable's LineRenderer, connector caps, lightning anchors, RunningLight, and
+    /// MailPacket.  This ensures cables follow their ports when a device is rotated.
+    /// </summary>
+    private void UpdateCablePositions()
+    {
+        for (int i = 0; i < connections.Count; i++)
+        {
+            CableConnection conn = connections[i];
+            if (conn.lineRenderer == null || conn.fromPort == null || conn.toPort == null)
+                continue;
+
+            Vector3 from = conn.fromPort.transform.position;
+            Vector3 to   = conn.toPort.transform.position;
+
+            // ── LineRenderer endpoints ─────────────────────────────────────
+            conn.lineRenderer.SetPosition(0, from);
+            conn.lineRenderer.SetPosition(1, to);
+
+            // ── Connector caps — reposition and reorient ───────────────────
+            Transform cableRoot = conn.lineRenderer.transform;
+
+            Transform capStart = cableRoot.Find("ConnectorCap_Start");
+            if (capStart != null)
+            {
+                capStart.position = from;
+                Vector3 dirStart = (from - to).normalized;
+                if (dirStart != Vector3.zero)
+                    capStart.rotation = Quaternion.FromToRotation(Vector3.up, dirStart);
+            }
+
+            Transform capEnd = cableRoot.Find("ConnectorCap_End");
+            if (capEnd != null)
+            {
+                capEnd.position = to;
+                Vector3 dirEnd = (to - from).normalized;
+                if (dirEnd != Vector3.zero)
+                    capEnd.rotation = Quaternion.FromToRotation(Vector3.up, dirEnd);
+            }
+
+            // ── Lightning anchors ──────────────────────────────────────────
+            if (conn.prefabCableRoot != null)
+            {
+                Transform anchorA = FindChildByName(conn.prefabCableRoot.transform, "CableAnchor_A");
+                Transform anchorB = FindChildByName(conn.prefabCableRoot.transform, "CableAnchor_B");
+                if (anchorA != null) anchorA.position = from;
+                if (anchorB != null) anchorB.position = to;
+            }
+
+            // ── RunningLight endpoints ─────────────────────────────────────
+            RunningLight[] runners = conn.lineRenderer.GetComponentsInChildren<RunningLight>(true);
+            foreach (var r in runners)
+                r.UpdateEndpoints(from, to);
+
+            // ── MailPacket endpoints ───────────────────────────────────────
+            if (conn.mailPacketRoot != null)
+            {
+                MailPacket packet = conn.mailPacketRoot.GetComponent<MailPacket>();
+                if (packet != null)
+                    packet.SetEndpoints(from, to);
+            }
+        }
+    }
+
+    /// <summary>Recursive child search by name (used for lightning anchors).</summary>
+    private static Transform FindChildByName(Transform parent, string name)
+    {
+        if (parent.name == name) return parent;
+        foreach (Transform child in parent)
+        {
+            Transform found = FindChildByName(child, name);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     // ── Public control ────────────────────────────────────────────────────────
@@ -106,7 +184,6 @@ public class CableManager : MonoBehaviour
             }
 
             // RunningLights — child of cableRoot (the LineRenderer's GameObject)
-            // The LineRenderer is ON cableRoot, so its transform IS cableRoot
             if (conn.lineRenderer != null)
             {
                 RunningLight[] runners = conn.lineRenderer.GetComponentsInChildren<RunningLight>(true);
@@ -114,6 +191,17 @@ public class CableManager : MonoBehaviour
                     r.gameObject.SetActive(active);
 
                 if (runners.Length > 0) count++;
+            }
+
+            // MailPacket — the data packet icon that glides along the cable
+            if (conn.mailPacketRoot != null)
+            {
+                MailPacket packet = conn.mailPacketRoot.GetComponent<MailPacket>();
+                if (packet != null)
+                {
+                    packet.enabled = active;
+                    count++;
+                }
             }
         }
         Debug.Log($"[CableManager] Cable animations {(active ? "ENABLED" : "DISABLED")} on {count} cables (total: {connections.Count})");
@@ -383,6 +471,7 @@ public class CableManager : MonoBehaviour
         MailPacket packet = mailContainer.AddComponent<MailPacket>();
         packet.SetColor(cableColor);
         packet.SetEndpoints(from, to);
+        packet.enabled = false;   // hidden until user enables via toggle button
 
         connections.Add(new CableConnection
         {

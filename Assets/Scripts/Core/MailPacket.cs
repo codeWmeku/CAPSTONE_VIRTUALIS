@@ -31,6 +31,7 @@ public class MailPacket : MonoBehaviour
     private float   timer    = 0f;
     private bool    reverse  = false;
     private bool    ready    = false;
+    private bool    isAnimating = true; // false = hidden; controlled by CableManager toggle
 
     private Vector3 ptA, ptB;           // world-space endpoints set by CableManager
     private Camera  mainCam;
@@ -60,12 +61,26 @@ public class MailPacket : MonoBehaviour
         // Detach so the cable root's non-uniform stretch scale never reaches us.
         transform.SetParent(null, true);
 
-        if (ready) BeginTravel();
+        if (ready && isAnimating) BeginTravel();
+    }
+
+    private void OnEnable()
+    {
+        isAnimating = true;
+        if (icon != null && ready)
+            BeginTravel();
+    }
+
+    private void OnDisable()
+    {
+        isAnimating = false;
+        if (icon != null)
+            icon.SetActive(false);
     }
 
     private void LateUpdate()
     {
-        if (!ready || icon == null) return;
+        if (!ready || icon == null || !isAnimating) return;
 
         timer += Time.deltaTime;
 
@@ -116,9 +131,14 @@ public class MailPacket : MonoBehaviour
         float dist = Vector3.Distance(startWorld, endWorld);
         packetSize = Mathf.Clamp(dist * 0.06f, 0.012f, 0.08f);
 
-        ready = true;
-        if (gameObject.activeInHierarchy)
-            BeginTravel();
+        // Only start travel on first call; subsequent calls (per-frame cable updates)
+        // just update ptA/ptB — LateUpdate uses them live.
+        if (!ready)
+        {
+            ready = true;
+            if (gameObject.activeInHierarchy && isAnimating)
+                BeginTravel();
+        }
     }
 
     /// <summary>Tint the icon to match the cable colour.</summary>

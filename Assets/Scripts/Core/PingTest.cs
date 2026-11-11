@@ -85,23 +85,29 @@ public class PingTest : MonoBehaviour
         }
         else if (level3Active)
         {
+            PCConfigurationLevel3 pcCfg3 =
+                FindAnyObjectByType<PCConfigurationLevel3>(FindObjectsInactive.Include);
+
+            string pc1IP = pcCfg3 != null ? pcCfg3.GetConfiguredIP(1) : "192.168.1.2";
+            string pc3IP = pcCfg3 != null ? pcCfg3.GetConfiguredIP(3) : "192.168.1.4";
+
             if (!IsNetworkValidLevel3())
             {
                 ShowResult(
-                    "C:\\Users\\Admin>ping 192.168.1.4\n\n" +
-                    "Pinging 192.168.1.4 with 32 bytes of data:\n" +
+                    $"C:\\Users\\Admin>ping {pc3IP}\n\n" +
+                    $"Pinging {pc3IP} with 32 bytes of data:\n" +
                     "Request timed out.\n" +
                     "Request timed out.\n" +
                     "Request timed out.\n" +
                     "Request timed out.\n\n" +
-                    "Ping statistics for 192.168.1.4:\n" +
+                    $"Ping statistics for {pc3IP}:\n" +
                     "    Packets: Sent = 4, Received = 0, Lost = 4 (100% loss)\n\n" +
                     "Check all cable connections and PC configurations.",
                     Color.red);
                 level3Manager.ShowValidationError("Ping failed\nCheck all connections");
                 return;
             }
-            StartCoroutine(PingLevel3());
+            StartCoroutine(PingLevel3(pc1IP, pc3IP));
         }
         else if (level2Active)
         {
@@ -207,6 +213,37 @@ public class PingTest : MonoBehaviour
         string pc1IP = pcConfig != null ? pcConfig.GetConfiguredPC1IP() : "192.168.1.2";
         string pc2IP = pcConfig != null ? pcConfig.GetConfiguredPC2IP() : "192.168.1.3";
 
+        // Read what the user actually typed
+        string enteredTarget = targetIPField != null ? targetIPField.text.Trim() : "";
+
+        // Validate: target must be one of the configured PC IPs and must NOT be PC1's own IP
+        // (PC1 is pinging, so it cannot ping itself)
+        bool targetIsPC2 = enteredTarget == pc2IP;
+        bool targetIsPC1Self = enteredTarget == pc1IP;
+
+        if (!targetIsPC2)
+        {
+            string reason = targetIsPC1Self
+                ? $"Cannot ping own IP ({pc1IP})\nEnter {pc2IP} to reach PC-02"
+                : $"Incorrect target IP: {enteredTarget}\nExpected: {pc2IP} (PC-02)";
+
+            ShowResult(
+                $"C:\\Users\\Admin>ping {enteredTarget}\n\n" +
+                $"Pinging {enteredTarget} with 32 bytes of data:\n" +
+                "Request timed out.\n" +
+                "Request timed out.\n" +
+                "Request timed out.\n" +
+                "Request timed out.\n\n" +
+                $"Ping statistics for {enteredTarget}:\n" +
+                "    Packets: Sent = 4, Received = 0, Lost = 4 (100% loss)\n\n" +
+                reason,
+                Color.red);
+            level2Manager.ShowValidationError($"Ping failed\n{reason}");
+            ChangeCableColors(failureColor);
+            yield break;
+        }
+
+        // Correct target — simulate successful ping
         ShowResult(
             $"C:\\Users\\Admin>ping {pc2IP}\n\n" +
             $"Pinging {pc2IP} with 32 bytes of data:",
@@ -241,12 +278,12 @@ public class PingTest : MonoBehaviour
 
     // ── Level 3 ────────────────────────────────────────────────────────────
 
-    private IEnumerator PingLevel3()
+    private IEnumerator PingLevel3(string pc1IP, string pc3IP)
     {
         // PC1 → PC3 through the managed switch
         ShowResult(
-            "C:\\Users\\Admin>ping 192.168.1.4\n\n" +
-            "Pinging 192.168.1.4 with 32 bytes of data:",
+            $"C:\\Users\\Admin>ping {pc3IP}\n\n" +
+            $"Pinging {pc3IP} with 32 bytes of data:",
             Color.white);
 
         level3Manager.ShowValidationSuccess("Testing PC1 → PC3...");
@@ -255,20 +292,20 @@ public class PingTest : MonoBehaviour
         ChangeCableColors(successColor);
 
         ShowResult(
-            "C:\\Users\\Admin>ping 192.168.1.4\n\n" +
-            "Pinging 192.168.1.4 with 32 bytes of data:\n" +
-            "Reply from 192.168.1.4: bytes=32 time=4ms TTL=64\n" +
-            "Reply from 192.168.1.4: bytes=32 time=3ms TTL=64\n" +
-            "Reply from 192.168.1.4: bytes=32 time=4ms TTL=64\n" +
-            "Reply from 192.168.1.4: bytes=32 time=3ms TTL=64\n\n" +
-            "Ping statistics for 192.168.1.4:\n" +
+            $"C:\\Users\\Admin>ping {pc3IP}\n\n" +
+            $"Pinging {pc3IP} with 32 bytes of data:\n" +
+            $"Reply from {pc3IP}: bytes=32 time=4ms TTL=64\n" +
+            $"Reply from {pc3IP}: bytes=32 time=3ms TTL=64\n" +
+            $"Reply from {pc3IP}: bytes=32 time=4ms TTL=64\n" +
+            $"Reply from {pc3IP}: bytes=32 time=3ms TTL=64\n\n" +
+            $"Ping statistics for {pc3IP}:\n" +
             "    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),\n" +
             "Approximate round trip times in milli-seconds:\n" +
             "    Minimum = 3ms, Maximum = 4ms, Average = 3ms\n\n" +
             "--- Connection Path ---\n" +
-            "PC-01 (192.168.1.2)\n" +
+            $"PC-01 ({pc1IP})\n" +
             "  └─ Switch (VLAN 1: 192.168.1.1)\n" +
-            "       └─ PC-03 (192.168.1.4)  REACHABLE\n\n" +
+            $"       └─ PC-03 ({pc3IP})  REACHABLE\n\n" +
             "All 4 stations reachable through the switch.\n" +
             "Star topology: VERIFIED.",
             Color.green);

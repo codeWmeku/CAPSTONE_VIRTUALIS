@@ -42,7 +42,11 @@ public class Port : MonoBehaviour
         if (createVisualIndicator && existing == null)
             CreatePortVisualSphere();
         else if (existing != null)
+        {
             sphereRenderer = existing;
+            // Ports start hidden — level managers call SetPortVisible(true) for relevant tasks
+            sphereRenderer.enabled = false;
+        }
     }
 
     private void CreatePortVisualSphere()
@@ -85,24 +89,41 @@ public class Port : MonoBehaviour
 
     public void SetPortVisible(bool visible)
     {
-        if (visualSphere != null) visualSphere.SetActive(visible);
+        if (visualSphere != null)
+            visualSphere.SetActive(visible);
+        else if (sphereRenderer != null)
+            sphereRenderer.enabled = visible;
+
         if (sphereCollider != null) sphereCollider.enabled = visible;
     }
 
     public void SetPortEmphasized(bool emphasized)
     {
-        if (visualSphere == null) return;
+        // Get whichever renderer is active
+        Renderer r = sphereRenderer;
+        if (r == null && visualSphere != null)
+            r = visualSphere.GetComponent<Renderer>();
 
         if (emphasized)
         {
-            visualSphere.transform.localScale = Vector3.one * 0.06f;
-            if (sphereRenderer != null) sphereRenderer.material.color = Color.yellow;
+            if (visualSphere != null) visualSphere.transform.localScale = Vector3.one * 0.06f;
+            if (r != null) r.material.color = Color.yellow;
         }
         else
         {
-            visualSphere.transform.localScale = Vector3.one * 0.04f;
-            if (sphereRenderer != null) sphereRenderer.material.color = portColor;
+            if (visualSphere != null) visualSphere.transform.localScale = Vector3.one * 0.04f;
+            if (r != null) r.material.color = portColor;
         }
+    }
+
+    /// <summary>
+    /// Override the visual sphere scale directly (called after SetPortEmphasized
+    /// when a specific size is needed, e.g. larger switch ports in Level 3).
+    /// </summary>
+    public void SetPortScale(float scale)
+    {
+        if (visualSphere != null)
+            visualSphere.transform.localScale = Vector3.one * scale;
     }
 
     public bool IsConnected() => isConnected;

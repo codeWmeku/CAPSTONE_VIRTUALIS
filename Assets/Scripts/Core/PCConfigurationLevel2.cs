@@ -81,19 +81,8 @@ public class PCConfigurationLevel2 : MonoBehaviour
     /// </summary>
     private void OnEnable()
     {
-        // Check if current task is ConfigureIPs (Task 7)
-        if (level2Manager != null)
-        {
-            Level2Manager.TaskType currentTask = level2Manager.GetCurrentTask();
-            if (currentTask != Level2Manager.TaskType.ConfigureIPs)
-            {
-                Debug.LogWarning($"⚠️ PC Configuration opened during Task {(int)currentTask}, not Task 7!");
-                Debug.LogWarning("🔒 Disabling PC configuration panel - Task 7 not reached yet");
-                gameObject.SetActive(false);
-                return;
-            }
-            Debug.Log("✓ OnEnable: PC Configuration panel enabled for Task 7");
-        }
+        // Panel is controlled by Level2Manager — no task guard needed here
+        Debug.Log("✓ OnEnable: PC Configuration Level 2 panel enabled");
     }
 
     /// <summary>

@@ -1100,7 +1100,7 @@ public class Level3Manager : MonoBehaviour
         // NEW: Reset switch configuration panel
         if (switchConfigurationPanel == null)
         {
-            switchConfigurationPanel = FindAnyObjectByType<SwitchConfigurationLevel3>();
+            switchConfigurationPanel = FindAnyObjectByType<SwitchConfigurationLevel3>(FindObjectsInactive.Include);
         }
         
         if (switchConfigurationPanel != null)
@@ -1471,8 +1471,7 @@ public class Level3Manager : MonoBehaviour
             taskText.color = originalTaskTextColor;
         }
 
-        UpdateProgressUI();
-        UpdatePortVisibility();
+        UpdateChecklistUI();
     }
 
     /// <summary>
@@ -1522,7 +1521,7 @@ public class Level3Manager : MonoBehaviour
         string checklist = "";
         for (int i = 0; i < taskNames.Length; i++)
         {
-            bool isDone = completedTasks[i];
+            bool isDone = (i < completedTasks.Length) && completedTasks[i];
             
             if (isDone)
             {
@@ -1615,6 +1614,8 @@ public class Level3Manager : MonoBehaviour
         }
 
         UpdateTaskUI();
+        UpdateProgressUI();
+        UpdatePortVisibility();
         
         // Save current task and progress to SessionManager
         if (SessionManager.Instance != null)
@@ -1821,28 +1822,28 @@ public class Level3Manager : MonoBehaviour
             case TaskType.ConnectPC1:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC1");
                 // Show ONLY LanPort1 on Switch + PC1_Port_In1
-                ShowPort(switchDevice, "LanPort1");
+                ShowPort(switchDevice, "LanPort1", 0.09f);
                 ShowPort(pc1Device, "PC_Port_In1");
                 break;
 
             case TaskType.ConnectPC2:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC2");
                 // Show ONLY LanPort2 on Switch + PC2_Port_In1
-                ShowPort(switchDevice, "LanPort2");
+                ShowPort(switchDevice, "LanPort2", 0.09f);
                 ShowPort(pc2Device, "PC_Port_In1");
                 break;
 
             case TaskType.ConnectPC3:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC3");
                 // Show ONLY LanPort3 on Switch + PC3_Port_In1
-                ShowPort(switchDevice, "LanPort3");
+                ShowPort(switchDevice, "LanPort3", 0.09f);
                 ShowPort(pc3Device, "PC_Port_In1");
                 break;
 
             case TaskType.ConnectPC4:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC4");
                 // Show ONLY LanPort4 on Switch + PC4_Port_In1
-                ShowPort(switchDevice, "LanPort4");
+                ShowPort(switchDevice, "LanPort4", 0.09f);
                 ShowPort(pc4Device, "PC_Port_In1");
                 break;
 
@@ -1877,7 +1878,7 @@ public class Level3Manager : MonoBehaviour
     /// <summary>
     /// Show a specific port by name on a device
     /// </summary>
-    private void ShowPort(GameObject device, string portName)
+    private void ShowPort(GameObject device, string portName, float scale = 0.06f)
     {
         if (device == null)
         {
@@ -1898,8 +1899,9 @@ public class Level3Manager : MonoBehaviour
             if (portNameTrimmed.Equals(portName.Trim(), System.StringComparison.OrdinalIgnoreCase))
             {
                 port.SetPortVisible(true);
-                port.SetPortEmphasized(true); // Emphasize it - yellow and bigger
-                Debug.Log($"✅ Showing & emphasizing port: {portName}");
+                port.SetPortEmphasized(true);
+                port.SetPortScale(scale);
+                Debug.Log($"✅ Showing & emphasizing port: {portName} (scale: {scale})");
                 found = true;
             }
         }
