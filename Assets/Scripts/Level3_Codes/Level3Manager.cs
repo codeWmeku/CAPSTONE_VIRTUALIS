@@ -1822,28 +1822,28 @@ public class Level3Manager : MonoBehaviour
             case TaskType.ConnectPC1:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC1");
                 // Show ONLY LanPort1 on Switch + PC1_Port_In1
-                ShowPort(switchDevice, "LanPort1", 0.09f);
+                ShowPort(switchDevice, "LanPort1", 0.12f);
                 ShowPort(pc1Device, "PC_Port_In1");
                 break;
 
             case TaskType.ConnectPC2:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC2");
                 // Show ONLY LanPort2 on Switch + PC2_Port_In1
-                ShowPort(switchDevice, "LanPort2", 0.09f);
+                ShowPort(switchDevice, "LanPort2", 0.12f);
                 ShowPort(pc2Device, "PC_Port_In1");
                 break;
 
             case TaskType.ConnectPC3:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC3");
                 // Show ONLY LanPort3 on Switch + PC3_Port_In1
-                ShowPort(switchDevice, "LanPort3", 0.09f);
+                ShowPort(switchDevice, "LanPort3", 0.12f);
                 ShowPort(pc3Device, "PC_Port_In1");
                 break;
 
             case TaskType.ConnectPC4:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC4");
                 // Show ONLY LanPort4 on Switch + PC4_Port_In1
-                ShowPort(switchDevice, "LanPort4", 0.09f);
+                ShowPort(switchDevice, "LanPort4", 0.12f);
                 ShowPort(pc4Device, "PC_Port_In1");
                 break;
 

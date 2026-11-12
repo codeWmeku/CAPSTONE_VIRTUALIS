@@ -1803,62 +1803,61 @@ public class Level5Manager : MonoBehaviour
         // Show only the ports needed for current cable connection task
         switch (currentTask)
         {
-            // Switch-to-Switch connections (Main switch uses LanPort1 for outgoing)
             case TaskType.ConnectMainToAdmin:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectMainToAdmin");
-                ShowPort(mainSwitch, "LanPort1");      // Main switch output
-                ShowPort(adminSwitch, "LanPort1");     // Admin switch input
+                ShowPort(mainSwitch, "LanPort1", 0.12f);
+                ShowPort(adminSwitch, "LanPort1", 0.12f);
                 break;
 
             case TaskType.ConnectMainToLab:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectMainToLab");
-                ShowPort(mainSwitch, "LanPort2");      // Main switch output
-                ShowPort(labSwitch, "LanPort1");       // Lab switch input
+                ShowPort(mainSwitch, "LanPort2", 0.12f);
+                ShowPort(labSwitch, "LanPort1", 0.12f);
                 break;
 
             case TaskType.ConnectMainToLibrary:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectMainToLibrary");
-                ShowPort(mainSwitch, "LanPort3");      // Main switch output
-                ShowPort(librarySwitch, "LanPort1");   // Library switch input
+                ShowPort(mainSwitch, "LanPort3", 0.12f);
+                ShowPort(librarySwitch, "LanPort1", 0.12f);
                 break;
 
             // PC-to-Admin Switch connections (Admin switch LanPort2 and LanPort3)
             case TaskType.ConnectPC1:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC1");
                 ShowPort(pc1Device, "PC_Port_In1");
-                ShowPort(adminSwitch, "LanPort2");
+                ShowPort(adminSwitch, "LanPort2", 0.12f);
                 break;
 
             case TaskType.ConnectPC2:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC2");
                 ShowPort(pc2Device, "PC_Port_In1");
-                ShowPort(adminSwitch, "LanPort3");
+                ShowPort(adminSwitch, "LanPort3", 0.12f);
                 break;
 
             // PC-to-Lab Switch connections (Lab switch LanPort2 and LanPort3)
             case TaskType.ConnectPC3:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC3");
                 ShowPort(pc3Device, "PC_Port_In1");
-                ShowPort(labSwitch, "LanPort2");
+                ShowPort(labSwitch, "LanPort2", 0.12f);
                 break;
 
             case TaskType.ConnectPC4:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC4");
                 ShowPort(pc4Device, "PC_Port_In1");
-                ShowPort(labSwitch, "LanPort3");
+                ShowPort(labSwitch, "LanPort3", 0.12f);
                 break;
 
             // PC-to-Library Switch connections (Library switch LanPort2 and LanPort3)
             case TaskType.ConnectPC5:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC5");
                 ShowPort(pc5Device, "PC_Port_In1");
-                ShowPort(librarySwitch, "LanPort2");
+                ShowPort(librarySwitch, "LanPort2", 0.12f);
                 break;
 
             case TaskType.ConnectPC6:
                 Debug.Log("🔄 UpdatePortVisibility - Task: ConnectPC6");
                 ShowPort(pc6Device, "PC_Port_In1");
-                ShowPort(librarySwitch, "LanPort3");
+                ShowPort(librarySwitch, "LanPort3", 0.12f);
                 break;
 
             default:
@@ -1870,7 +1869,7 @@ public class Level5Manager : MonoBehaviour
     /// <summary>
     /// Show a specific port by name on a device (with emphasis)
     /// </summary>
-    private void ShowPort(GameObject device, string portName)
+    private void ShowPort(GameObject device, string portName, float scale = 0.06f)
     {
         if (device == null)
         {
@@ -1891,8 +1890,9 @@ public class Level5Manager : MonoBehaviour
             if (portNameTrimmed.Equals(portName.Trim(), System.StringComparison.OrdinalIgnoreCase))
             {
                 port.SetPortVisible(true);
-                port.SetPortEmphasized(true); // Make port glow/highlighted with yellow circle
-                Debug.Log($"✅ Showing & emphasizing port: {portName}");
+                port.SetPortEmphasized(true);
+                port.SetPortScale(scale);
+                Debug.Log($"✅ Showing & emphasizing port: {portName} (scale: {scale})");
                 found = true;
             }
         }
