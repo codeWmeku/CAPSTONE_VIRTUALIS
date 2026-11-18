@@ -180,6 +180,14 @@ public class PCConfigurationLevel5 : MonoBehaviour
     {
         if (isSavingInProgress) return;
 
+        // Guard: only allow saving during the ConfigureIPs task
+        if (level5Manager != null && level5Manager.GetCurrentTask() != Level5Manager.TaskType.ConfigureIPs)
+        {
+            level5Manager.ShowValidationError("❌ NOT AVAILABLE\nPC configuration is only for Task 21\nComplete earlier tasks first");
+            Debug.LogWarning("⚠️ Save rejected — current task is not ConfigureIPs");
+            return;
+        }
+
         string entered  = ipAddressField != null ? ipAddressField.text.Trim() : "";
         string expected = PC_IPS[currentIndex];
         string pcName   = $"PC-{currentIndex + 1:D2}";

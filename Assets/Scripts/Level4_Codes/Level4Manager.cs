@@ -1485,8 +1485,8 @@ public class Level4Manager : MonoBehaviour
 
         if (configureButton != null)
         {
-            // Always show configure button so user can open panels at any time
-            configureButton.gameObject.SetActive(true);
+            // Only show configure button from ConfigureRouters (Task 13) onwards
+            configureButton.gameObject.SetActive(currentTask >= TaskType.ConfigureRouters);
         }
 
         if (evaluationButton != null)

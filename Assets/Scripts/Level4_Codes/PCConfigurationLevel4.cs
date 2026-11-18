@@ -238,6 +238,14 @@ public class PCConfigurationLevel4 : MonoBehaviour
     {
         if (isSavingInProgress) return;
 
+        // Guard: only allow saving during the ConfigureIPs task
+        if (level4Manager != null && level4Manager.GetCurrentTask() != Level4Manager.TaskType.ConfigureIPs)
+        {
+            level4Manager.ShowValidationError("❌ NOT AVAILABLE\nPC configuration is only for Task 14\nComplete earlier tasks first");
+            Debug.LogWarning("⚠️ Save rejected — current task is not ConfigureIPs");
+            return;
+        }
+
         string entered  = ipAddressField != null ? ipAddressField.text.Trim() : "";
         string expected = GetIPForPC(currentPCIndex);
 
