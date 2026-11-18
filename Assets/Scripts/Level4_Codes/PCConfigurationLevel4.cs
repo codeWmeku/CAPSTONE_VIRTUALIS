@@ -352,6 +352,50 @@ public class PCConfigurationLevel4 : MonoBehaviour
             return;
         }
 
+        // Validate the IP the user typed matches the expected target for this task
+        string expectedTarget = task switch
+        {
+            Level4Manager.TaskType.TestPC1toPC2      => PC2_IP,
+            Level4Manager.TaskType.TestPC1toPC3      => PC3_IP,
+            Level4Manager.TaskType.TestAfterFailure  => PC2_IP,
+            _                                        => ""
+        };
+
+        string enteredTarget = pingTest != null ? pingTest.GetTargetIP() : "";
+
+        if (!string.IsNullOrEmpty(expectedTarget))
+        {
+            if (string.IsNullOrEmpty(enteredTarget))
+            {
+                ShowPingResult(
+                    $"C:\\Users\\Admin>ping\n\n" +
+                    $"❌ No target IP entered.\n" +
+                    $"Expected: {expectedTarget}",
+                    Color.red);
+                level4Manager.ShowValidationError($"Enter target IP: {expectedTarget}");
+                return;
+            }
+
+            if (enteredTarget != expectedTarget)
+            {
+                ShowPingResult(
+                    $"C:\\Users\\Admin>ping {enteredTarget}\n\n" +
+                    $"Pinging {enteredTarget} with 32 bytes of data:\n" +
+                    $"Request timed out.\n" +
+                    $"Request timed out.\n" +
+                    $"Request timed out.\n" +
+                    $"Request timed out.\n\n" +
+                    $"Ping statistics for {enteredTarget}:\n" +
+                    $"    Packets: Sent = 4, Received = 0, Lost = 4 (100% loss)\n\n" +
+                    $"❌ Wrong target IP.\n" +
+                    $"   Entered:  {enteredTarget}\n" +
+                    $"   Expected: {expectedTarget}",
+                    Color.red);
+                level4Manager.ShowValidationError($"Wrong IP\nExpected: {expectedTarget}");
+                return;
+            }
+        }
+
         switch (task)
         {
             case Level4Manager.TaskType.TestPC1toPC2:
@@ -366,8 +410,7 @@ public class PCConfigurationLevel4 : MonoBehaviour
             default:
                 Debug.LogError($"Ping not available for task: {task}");
                 break;
-        }
-    }
+        }    }
 
     private IEnumerator PingPC1toPC2()
     {

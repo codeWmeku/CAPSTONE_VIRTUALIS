@@ -25,7 +25,7 @@ const Il2CppMetadataRegistration g_MetadataRegistration =
 	g_Il2CppGenericMethodFunctions,
 	38423,
 	g_Il2CppTypeTable,
-	148695,
+	148701,
 	g_Il2CppMethodSpecTable,
 	10444,
 	g_FieldOffsetTable,

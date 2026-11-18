@@ -441,6 +441,14 @@ public class PingTest : MonoBehaviour
         pingResultText.color = color;
     }
 
+    /// <summary>
+    /// Returns whatever the user typed into the target IP field.
+    /// </summary>
+    public string GetTargetIP()
+    {
+        return targetIPField != null ? targetIPField.text.Trim() : "";
+    }
+
     private void ChangeCableColors(Color color)
     {
         if (cableManager == null) return;
